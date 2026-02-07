@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -14,6 +14,7 @@ import {
   Cpu,
   Link2,
   Users,
+  Shield,
   Gauge,
   Calculator,
   Ruler,
@@ -23,6 +24,7 @@ import {
   TrendingUp,
   Pin,
   Layers,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -78,7 +80,7 @@ function CategoryGroup({ category, reports, collapsed, onNavigate }: CategoryGro
     return report.href.split('?')[0];
   };
 
-  const isActiveCategory = reports.some(r => 
+  const isActiveCategory = reports.some(r =>
     location.pathname === getParentHref(r)
   );
 
@@ -121,7 +123,7 @@ function CategoryGroup({ category, reports, collapsed, onNavigate }: CategoryGro
         <span>{CATEGORY_LABELS[category]}</span>
         <ChevronDown className={cn('h-3 w-3 transition-transform', isOpen && 'rotate-180')} />
       </button>
-      
+
       <AnimatePresence initial={false}>
         {isOpen && (
           <motion.div
@@ -135,7 +137,7 @@ function CategoryGroup({ category, reports, collapsed, onNavigate }: CategoryGro
               {reports.map((report) => {
                 const Icon = getIcon(report.icon);
                 const isActive = location.pathname === getParentHref(report);
-                
+
                 return (
                   <NavLink
                     key={report.id}
@@ -143,8 +145,8 @@ function CategoryGroup({ category, reports, collapsed, onNavigate }: CategoryGro
                     onClick={onNavigate}
                     className={cn(
                       'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
-                      isActive 
-                        ? 'bg-primary text-primary-foreground' 
+                      isActive
+                        ? 'bg-primary text-primary-foreground'
                         : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                     )}
                   >
@@ -168,8 +170,16 @@ interface SidebarProps {
 export function Sidebar({ className }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mastersOpen, setMastersOpen] = useState(false);
   const location = useLocation();
   const { pinnedReportDefinitions } = usePinnedReportsContext();
+
+  // Auto-expand masters menu if active
+  useEffect(() => {
+    if (location.pathname.startsWith('/masters') || location.pathname.startsWith('/users')) {
+      setMastersOpen(true);
+    }
+  }, [location.pathname]);
 
   const sidebarContent = (
     <nav className="flex flex-col gap-1 py-2 overflow-y-auto flex-1">
@@ -188,95 +198,162 @@ export function Sidebar({ className }: SidebarProps) {
         </NavLink>
       </div>
 
-      {/* Pinned Reports - Only show if there are pinned items */}
-      {pinnedReportDefinitions.length > 0 && (
-        <div className="mb-2">
-          {!collapsed && (
-            <div className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1">
-              <Pin className="h-3 w-3" />
-              <span>Pinned</span>
-            </div>
+      {/* Reports Link */}
+      <div className="px-2 mb-2">
+        <NavLink
+          to="/reports"
+          onClick={() => setMobileOpen(false)}
+          className={({ isActive }) => cn(
+            'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
+            isActive
+              ? 'bg-primary text-primary-foreground'
+              : 'text-muted-foreground hover:bg-accent hover:text-foreground'
           )}
-          <div className="px-2 space-y-0.5">
-            {pinnedReportDefinitions.map((report) => {
-              const Icon = getIcon(report.icon);
-              const parentHref = report.href.split('?')[0];
-              const isActive = location.pathname === parentHref;
-              
-              return (
-                <NavLink
-                  key={report.id}
-                  to={report.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={cn(
-                    'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
-                    isActive 
-                      ? 'bg-primary text-primary-foreground' 
-                      : 'text-foreground hover:bg-accent'
-                  )}
-                >
-                  <Icon className="h-4 w-4 flex-shrink-0" />
-                  {!collapsed && <span className="truncate">{report.shortTitle}</span>}
-                </NavLink>
-              );
-            })}
-          </div>
-          {!collapsed && <div className="mx-4 my-2 border-t border-border/50" />}
-        </div>
-      )}
+        >
+          <FileSpreadsheet className="h-5 w-5 flex-shrink-0" />
+          {!collapsed && <span>Reports</span>}
+        </NavLink>
+      </div>
 
-      {/* Report Categories */}
-      <CategoryGroup 
-        category="core" 
-        reports={CORE_REPORTS} 
-        collapsed={collapsed}
-        onNavigate={() => setMobileOpen(false)}
-      />
-      <CategoryGroup 
-        category="averages" 
-        reports={[{ 
-          id: 'averages-all', 
-          title: 'Average Reports', 
-          shortTitle: 'Averages', 
-          href: '/reports/averages', 
-          icon: 'Calculator', 
-          category: 'averages' 
-        }]} 
-        collapsed={collapsed}
-        onNavigate={() => setMobileOpen(false)}
-      />
-      <CategoryGroup 
-        category="reed-space" 
-        reports={[{ 
-          id: 'reed-space-all', 
-          title: 'Reed Space Reports', 
-          shortTitle: 'Reed Space', 
-          href: '/reports/reed-space', 
-          icon: 'Maximize2', 
-          category: 'reed-space' 
-        }]} 
-        collapsed={collapsed}
-        onNavigate={() => setMobileOpen(false)}
-      />
-      <CategoryGroup 
-        category="count-loom" 
-        reports={COUNT_LOOM_REPORTS} 
-        collapsed={collapsed}
-        onNavigate={() => setMobileOpen(false)}
-      />
-      <CategoryGroup 
-        category="summary" 
-        reports={[{ 
-          id: 'summary-all', 
-          title: 'Summary Reports', 
-          shortTitle: 'Summary', 
-          href: '/reports/summary', 
-          icon: 'TrendingUp', 
-          category: 'summary' 
-        }]} 
-        collapsed={collapsed}
-        onNavigate={() => setMobileOpen(false)}
-      />
+      {/* Masters */}
+      <div className="mb-2">
+        {!collapsed ? (
+          <>
+            <button
+              onClick={() => setMastersOpen(!mastersOpen)}
+              className={cn(
+                'w-full flex items-center justify-between px-4 py-2 text-xs font-semibold uppercase tracking-wider',
+                'text-muted-foreground hover:text-foreground transition-colors',
+                'text-muted-foreground hover:text-foreground transition-colors',
+                location.pathname.startsWith('/masters') && 'text-primary'
+              )}
+            >
+              <span>Masters</span>
+              <ChevronDown className={cn('h-3 w-3 transition-transform', mastersOpen && 'rotate-180')} />
+            </button>
+            <AnimatePresence initial={false}>
+              {mastersOpen && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  className="overflow-hidden"
+                >
+                  <div className="space-y-0.5 px-2">
+                    <NavLink
+                      to="/masters/loom"
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) => cn(
+                        'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
+                        isActive
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                      )}
+                    >
+                      <Cpu className="h-4 w-4 flex-shrink-0" />
+                      <span>Loom Master</span>
+                    </NavLink>
+                    <NavLink
+                      to="/masters/sort"
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) => cn(
+                        'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
+                        isActive
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                      )}
+                    >
+                      <Layers className="h-4 w-4 flex-shrink-0" />
+                      <span>Sort Master</span>
+                    </NavLink>
+                    <NavLink
+                      to="/masters/shift"
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) => cn(
+                        'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
+                        isActive
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                      )}
+                    >
+                      <Timer className="h-4 w-4 flex-shrink-0" />
+                      <span>Shift Master</span>
+                    </NavLink>
+
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </>
+        ) : (
+          <div className="flex flex-col gap-1 px-2">
+            <NavLink
+              to="/masters/loom"
+              onClick={() => setMobileOpen(false)}
+              className={({ isActive }) => cn(
+                'flex items-center justify-center p-2 rounded-lg transition-colors',
+                isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'
+              )}
+              title="Loom Master"
+            >
+              <Cpu className="h-4 w-4" />
+            </NavLink>
+            <NavLink
+              to="/masters/sort"
+              onClick={() => setMobileOpen(false)}
+              className={({ isActive }) => cn(
+                'flex items-center justify-center p-2 rounded-lg transition-colors',
+                isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'
+              )}
+              title="Sort Master"
+            >
+              <Layers className="h-4 w-4" />
+            </NavLink>
+            <NavLink
+              to="/masters/shift"
+              onClick={() => setMobileOpen(false)}
+              className={({ isActive }) => cn(
+                'flex items-center justify-center p-2 rounded-lg transition-colors',
+                isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'
+              )}
+              title="Shift Master"
+            >
+              <Timer className="h-4 w-4" />
+            </NavLink>
+
+          </div>
+        )}
+      </div>
+
+      {/* User Management */}
+      <div className="px-2 mb-2">
+        <NavLink
+          to="/users"
+          onClick={() => setMobileOpen(false)}
+          className={({ isActive }) => cn(
+            'nav-link',
+            isActive && 'active'
+          )}
+        >
+          <Users className="h-5 w-5 flex-shrink-0" />
+          {!collapsed && <span>User Management</span>}
+        </NavLink>
+      </div>
+
+      {/* Role Management */}
+      <div className="px-2 mb-2">
+        <NavLink
+          to="/roles"
+          onClick={() => setMobileOpen(false)}
+          className={({ isActive }) => cn(
+            'nav-link',
+            isActive && 'active'
+          )}
+        >
+          <Shield className="h-5 w-5 flex-shrink-0" />
+          {!collapsed && <span>Role Management</span>}
+        </NavLink>
+      </div>
 
       {/* Import Data */}
       <div className="px-2 mt-2 pt-2 border-t border-border/50">
