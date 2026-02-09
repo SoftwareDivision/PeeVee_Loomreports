@@ -5,7 +5,10 @@ import { GlassCard } from '@/components/ui/glass-card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { parseExcelFile } from '@/utils/excelParser';
+import { parseCSVFile } from '@/utils/csvParser';
+import { uploadProductionData } from '@/services/productionService';
 import type { ExcelImportResult } from '@/types';
+import { toast } from 'sonner';
 
 interface ExcelUploadProps {
   onImportComplete?: (result: ExcelImportResult) => void;
@@ -14,6 +17,7 @@ interface ExcelUploadProps {
 export function ExcelUpload({ onImportComplete }: ExcelUploadProps) {
   const [isDragActive, setIsDragActive] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [result, setResult] = useState<ExcelImportResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -35,14 +39,17 @@ export function ExcelUpload({ onImportComplete }: ExcelUploadProps) {
   }, []);
 
   const processFile = async (file: File) => {
-    if (!file.name.endsWith('.xlsx') && !file.name.endsWith('.xls')) {
+    const isCSV = file.name.endsWith('.csv');
+    const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
+
+    if (!isCSV && !isExcel) {
       setResult({
         success: false,
         filename: file.name,
         parsedDate: '',
         parsedShift: 'A',
         rowsImported: 0,
-        errors: [{ row: 0, message: 'Please upload an Excel file (.xlsx or .xls)' }],
+        errors: [{ row: 0, message: 'Please upload a CSV or Excel file (.csv, .xlsx, or .xls)' }],
         preview: [],
       });
       return;
@@ -50,7 +57,9 @@ export function ExcelUpload({ onImportComplete }: ExcelUploadProps) {
 
     setIsProcessing(true);
     try {
-      const importResult = await parseExcelFile(file);
+      const importResult = isCSV
+        ? await parseCSVFile(file)
+        : await parseExcelFile(file);
       setResult(importResult);
       onImportComplete?.(importResult);
     } catch (err) {
@@ -93,6 +102,27 @@ export function ExcelUpload({ onImportComplete }: ExcelUploadProps) {
     }
   };
 
+  const handleConfirmImport = async () => {
+    if (!result || !result.success || result.preview.length === 0) {
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const response = await uploadProductionData(result.preview);
+      toast.success('Data uploaded successfully!', {
+        description: `${response.count} records saved to database`,
+      });
+      handleClear();
+    } catch (error: any) {
+      toast.error('Upload failed', {
+        description: error.message || 'Failed to save data to database',
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -117,11 +147,11 @@ export function ExcelUpload({ onImportComplete }: ExcelUploadProps) {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".xlsx,.xls"
+              accept=".xlsx,.xls,.csv"
               className="hidden"
               onChange={handleFileChange}
             />
-            
+
             {isProcessing ? (
               <div className="flex flex-col items-center gap-3">
                 <div className="animate-spin h-10 w-10 border-4 border-primary border-t-transparent rounded-full" />
@@ -131,14 +161,15 @@ export function ExcelUpload({ onImportComplete }: ExcelUploadProps) {
               <>
                 <Upload className="h-12 w-12 text-primary/60 mx-auto mb-4" />
                 <p className="text-lg font-medium text-foreground mb-2">
-                  Drop your Excel file here
+                  Drop your CSV or Excel file here
                 </p>
                 <p className="text-sm text-muted-foreground mb-4">
                   or click to browse
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  Expected format: <code className="bg-accent px-2 py-1 rounded">yyyy-MM-dd_Shift.xlsx</code>
-                </p>
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <p>CSV format: <code className="bg-accent px-2 py-1 rounded">DD.MM.YY X.csv</code></p>
+                  <p>Excel format: <code className="bg-accent px-2 py-1 rounded">yyyy-MM-dd_Shift.xlsx</code></p>
+                </div>
               </>
             )}
           </div>
@@ -237,12 +268,12 @@ export function ExcelUpload({ onImportComplete }: ExcelUploadProps) {
 
             {/* Actions */}
             <div className="flex gap-3 pt-2">
-              <Button variant="outline" onClick={handleClear} className="flex-1">
+              <Button variant="outline" onClick={handleClear} className="flex-1" disabled={isUploading}>
                 Upload Another
               </Button>
               {result.success && (
-                <Button className="flex-1">
-                  Confirm Import
+                <Button className="flex-1" onClick={handleConfirmImport} disabled={isUploading}>
+                  {isUploading ? 'Uploading...' : 'Confirm Import'}
                 </Button>
               )}
             </div>

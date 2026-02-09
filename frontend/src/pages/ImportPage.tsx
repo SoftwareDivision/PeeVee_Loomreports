@@ -25,8 +25,8 @@ export default function ImportPage() {
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <h1 className="text-3xl font-bold gradient-text">Import Production Data</h1>
-        <p className="text-muted-foreground">Upload Excel files from TMS to import shift data</p>
+        <h1 className="text-3xl font-bold">Import Production Data</h1>
+        <p className="text-muted-foreground">Upload CSV or Excel files from TMS to import shift data</p>
       </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -48,15 +48,24 @@ export default function ImportPage() {
                 <h3 className="font-semibold text-foreground">File Format</h3>
               </div>
               <div className="space-y-3 text-sm text-muted-foreground">
-                <p>
-                  Filename must follow the pattern:
-                </p>
-                <code className="block bg-accent px-3 py-2 rounded-lg text-foreground">
-                  yyyy-MM-dd_Shift.xlsx
-                </code>
-                <p className="text-xs">
-                  Example: <code>2024-01-15_A.xlsx</code>
-                </p>
+                <div>
+                  <p className="mb-2">CSV filename pattern:</p>
+                  <code className="block bg-accent px-3 py-2 rounded-lg text-foreground">
+                    DD.MM.YY X.csv
+                  </code>
+                  <p className="text-xs mt-1">
+                    Example: <code>01.12.25 A.csv</code>
+                  </p>
+                </div>
+                <div>
+                  <p className="mb-2">Excel filename pattern:</p>
+                  <code className="block bg-accent px-3 py-2 rounded-lg text-foreground">
+                    yyyy-MM-dd_Shift.xlsx
+                  </code>
+                  <p className="text-xs mt-1">
+                    Example: <code>2024-01-15_A.xlsx</code>
+                  </p>
+                </div>
               </div>
             </GlassCard>
           </motion.div>
@@ -71,14 +80,30 @@ export default function ImportPage() {
                 <FileSpreadsheet className="h-5 w-5 text-primary" />
                 <h3 className="font-semibold text-foreground">Required Columns</h3>
               </div>
-              <ul className="space-y-2 text-sm">
-                {['Loom No', 'Sort No', 'Meter', 'Efficiency', 'Pick', 'Time'].map((col) => (
-                  <li key={col} className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-success" />
-                    <span className="text-muted-foreground">{col}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="space-y-3 text-sm">
+                <div>
+                  <p className="font-medium text-foreground mb-2">CSV Columns:</p>
+                  <ul className="space-y-1">
+                    {['srno', 'loom', 'style', 'beam', 'RPM', 'effi', 'run', 'stop', 'prodpick', 'production'].map((col) => (
+                      <li key={col} className="flex items-center gap-2">
+                        <CheckCircle2 className="h-3 w-3 text-success" />
+                        <span className="text-muted-foreground">{col}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <p className="font-medium text-foreground mb-2">Excel Columns:</p>
+                  <ul className="space-y-1">
+                    {['Loom No', 'Sort No', 'Meter', 'Efficiency', 'Pick', 'Time'].map((col) => (
+                      <li key={col} className="flex items-center gap-2">
+                        <CheckCircle2 className="h-3 w-3 text-success" />
+                        <span className="text-muted-foreground">{col}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             </GlassCard>
           </motion.div>
 

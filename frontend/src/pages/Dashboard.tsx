@@ -4,9 +4,9 @@ import { StatCard } from '@/components/dashboard/StatCard';
 import { ChartWidget } from '@/components/dashboard/ChartWidget';
 import { ShiftCard } from '@/components/dashboard/ShiftCard';
 import { GlassCard } from '@/components/ui/glass-card';
-import { 
-  getDashboardStats, 
-  getProductionTrend, 
+import {
+  getDashboardStats,
+  getProductionTrend,
   getShiftEfficiencyReport,
   getMajorDetentions,
 } from '@/services/mockData';
@@ -28,12 +28,12 @@ export default function Dashboard() {
         animate={{ opacity: 1, y: 0 }}
         className="mb-2"
       >
-        <h1 className="text-3xl font-bold gradient-text">Production Dashboard</h1>
+        <h1 className="text-3xl font-bold">Production Dashboard</h1>
         <p className="text-muted-foreground">Real-time manufacturing insights</p>
       </motion.div>
 
       {/* Critical Alert */}
-      {powerFailure && powerFailure.today > 0 && (
+      {/* {powerFailure && powerFailure.today > 0 && (
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -50,7 +50,7 @@ export default function Dashboard() {
             </div>
           </GlassCard>
         </motion.div>
-      )}
+      )} */}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

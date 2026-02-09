@@ -50,6 +50,10 @@ export interface ProductionLog {
   pick: number;
   rpmCalculated: number;
   timeRunningHours: number;
+  // Additional fields for CSV import
+  beamNo?: string;
+  runMinutes?: number;
+  stopMinutes?: number;
 }
 
 export interface MachineProduction {
@@ -63,14 +67,14 @@ export interface MachineProduction {
   isManualEntry: boolean;
 }
 
-export type DetentionType = 
-  | 'BeamKnotting' 
-  | 'BeamGaitting' 
-  | 'Electrical' 
-  | 'General' 
-  | 'PowerFailure' 
-  | 'Compressor' 
-  | 'LabourShort' 
+export type DetentionType =
+  | 'BeamKnotting'
+  | 'BeamGaitting'
+  | 'Electrical'
+  | 'General'
+  | 'PowerFailure'
+  | 'Compressor'
+  | 'LabourShort'
   | 'Other';
 
 export interface Detention {
@@ -116,7 +120,7 @@ export interface DashboardShortcut {
 }
 
 // Report Types
-export type ReportType = 
+export type ReportType =
   | 'monthly-loom'
   | 'sort-production'
   | 'machine-wise'

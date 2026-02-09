@@ -15,7 +15,6 @@ import Reports from "./pages/Reports";
 import UserManagement from "./pages/UserManagement";
 import RoleManagement from "./pages/RoleManagement"; // Import RoleManagement
 import SignIn from "./pages/auth/SignIn";
-import SignUp from "./pages/auth/SignUp";
 
 // Core Reports
 import MonthlyLoomReport from "./pages/reports/MonthlyLoomReport";
@@ -51,7 +50,6 @@ const App = () => (
           <Routes>
             {/* Public Auth Routes */}
             <Route path="/signin" element={<SignIn />} />
-            <Route path="/signup" element={<SignUp />} />
 
             {/* Protected Routes */}
             <Route element={<ProtectedRoute />}>
