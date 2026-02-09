@@ -23,7 +23,7 @@ export default function MonthlyLoomReport() {
   // Prepare chart data - aggregate all looms by date
   const chartData = useMemo(() => {
     const dateMap = new Map<string, { date: string; totalProduction: number; avgEfficiency: number; count: number }>();
-    
+
     data.forEach((loom) => {
       loom.dailyProduction.forEach((day) => {
         const existing = dateMap.get(day.date);
@@ -58,9 +58,9 @@ export default function MonthlyLoomReport() {
 
   const columns = [
     { key: 'loomNo', header: 'Loom No', align: 'center' as const },
-    { 
-      key: 'totalProduction', 
-      header: 'Total Production (m)', 
+    {
+      key: 'totalProduction',
+      header: 'Total Production (m)',
       align: 'right' as const,
       render: (value: unknown) => (value as number).toLocaleString(),
       highlight: (value: unknown) => {
@@ -69,9 +69,9 @@ export default function MonthlyLoomReport() {
         return null;
       },
     },
-    { 
-      key: 'averageEfficiency', 
-      header: 'Avg Efficiency', 
+    {
+      key: 'averageEfficiency',
+      header: 'Avg Efficiency',
       align: 'right' as const,
       render: (value: unknown) => formatEfficiency(value as number),
     },
@@ -110,8 +110,8 @@ export default function MonthlyLoomReport() {
               <LineChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorProd" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(4, 90%, 58%)" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="hsl(4, 90%, 58%)" stopOpacity={0} />
+                    <stop offset="5%" stopColor="hsl(201, 68%, 51%)" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="hsl(201, 68%, 51%)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -130,9 +130,9 @@ export default function MonthlyLoomReport() {
                   yAxisId="left"
                   type="monotone"
                   dataKey="production"
-                  stroke="hsl(4, 90%, 58%)"
+                  stroke="hsl(201, 68%, 51%)"
                   strokeWidth={2}
-                  dot={{ fill: 'hsl(4, 90%, 58%)', strokeWidth: 2 }}
+                  dot={{ fill: 'hsl(201, 68%, 51%)', strokeWidth: 2 }}
                   name="Production (m)"
                 />
                 <Line

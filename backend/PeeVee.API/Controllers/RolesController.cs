@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
 using PeeVee.API.Models;
+using PeeVee.API.Models.DTOs;
 
 namespace PeeVee.API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    //[Authorize] // Temporarily disabled for easier testing if auth is flaky as per user request history
     public class RolesController : ControllerBase
     {
         private readonly AppDbContext _context;
@@ -18,14 +21,41 @@ namespace PeeVee.API.Controllers
 
         // GET: api/Roles
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Role>>> GetRoles()
+        public async Task<ActionResult<IEnumerable<RoleDto>>> GetRoles()
         {
-            return await _context.Roles.Include(r => r.Permissions).ThenInclude(p => p.AppPage).ToListAsync();
+            var roleEntities = await _context.Roles
+                .Include(r => r.Permissions)
+                .ThenInclude(p => p.AppPage)
+                .ToListAsync();
+
+            var roleDtos = roleEntities.Select(r => new RoleDto
+            {
+                Id = r.Id,
+                Name = r.Name,
+                Description = r.Description,
+                Permissions = r.Permissions.Select(p => new RolePermissionDto
+                {
+                    Id = p.Id,
+                    RoleId = p.RoleId,
+                    AppPageId = p.AppPageId,
+                    AppPage = p.AppPage != null ? new AppPageDto
+                    {
+                        Id = p.AppPage.Id,
+                        Name = p.AppPage.Name,
+                        Route = p.AppPage.Route
+                    } : null,
+                    CanView = p.CanView,
+                    CanEdit = p.CanEdit,
+                    CanDelete = p.CanDelete
+                }).ToList()
+            }).ToList();
+
+            return roleDtos;
         }
 
         // GET: api/Roles/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Role>> GetRole(int id)
+        public async Task<ActionResult<RoleDto>> GetRole(int id)
         {
             var role = await _context.Roles
                 .Include(r => r.Permissions)
@@ -37,27 +67,68 @@ namespace PeeVee.API.Controllers
                 return NotFound();
             }
 
-            return role;
+            var roleDto = new RoleDto
+            {
+                Id = role.Id,
+                Name = role.Name,
+                Description = role.Description,
+                Permissions = role.Permissions.Select(p => new RolePermissionDto
+                {
+                    Id = p.Id,
+                    RoleId = p.RoleId,
+                    AppPageId = p.AppPageId,
+                    AppPage = p.AppPage != null ? new AppPageDto
+                    {
+                        Id = p.AppPage.Id,
+                        Name = p.AppPage.Name,
+                        Route = p.AppPage.Route
+                    } : null,
+                    CanView = p.CanView,
+                    CanEdit = p.CanEdit,
+                    CanDelete = p.CanDelete
+                }).ToList()
+            };
+
+            return roleDto;
         }
 
         // POST: api/Roles
         [HttpPost]
-        public async Task<ActionResult<Role>> PostRole(Role role)
+        public async Task<ActionResult<RoleDto>> PostRole([FromBody] CreateRoleDto roleDto)
         {
+            var role = new Role
+            {
+                Name = roleDto.Name,
+                Description = roleDto.Description
+            };
+
             _context.Roles.Add(role);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction("GetRole", new { id = role.Id }, role);
+            // Return the created role as DTO
+            var createdRoleDto = new RoleDto
+            {
+                Id = role.Id,
+                Name = role.Name,
+                Description = role.Description,
+                Permissions = new List<RolePermissionDto>()
+            };
+
+            return CreatedAtAction(nameof(GetRole), new { id = role.Id }, createdRoleDto);
         }
 
         // PUT: api/Roles/5
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutRole(int id, Role role)
+        public async Task<IActionResult> PutRole(int id, [FromBody] CreateRoleDto roleDto)
         {
-            if (id != role.Id)
+            var role = await _context.Roles.FindAsync(id);
+            if (role == null)
             {
-                return BadRequest();
+                return NotFound();
             }
+
+            role.Name = roleDto.Name;
+            role.Description = roleDto.Description;
 
             _context.Entry(role).State = EntityState.Modified;
 
@@ -98,30 +169,35 @@ namespace PeeVee.API.Controllers
 
         // POST: api/Roles/Permissions
         [HttpPost("Permissions")]
-        public async Task<IActionResult> UpdatePermissions(List<RolePermission> permissions)
+        public async Task<IActionResult> UpdatePermissions([FromBody] List<UpdateRolePermissionDto> permissions)
         {
             if (permissions == null || !permissions.Any())
             {
                 return BadRequest("No permissions provided.");
             }
 
-            // Simple strategy: remove existing permissions for these roles/pages and add new ones
-            // Actually, better to update if exists, add if not.
-            
-            foreach (var perm in permissions)
+            foreach (var permDto in permissions)
             {
                 var existing = await _context.RolePermissions
-                    .FirstOrDefaultAsync(p => p.RoleId == perm.RoleId && p.AppPageId == perm.AppPageId);
+                    .FirstOrDefaultAsync(p => p.RoleId == permDto.RoleId && p.AppPageId == permDto.AppPageId);
 
                 if (existing != null)
                 {
-                    existing.CanView = perm.CanView;
-                    existing.CanEdit = perm.CanEdit;
-                    existing.CanDelete = perm.CanDelete;
+                    existing.CanView = permDto.CanView;
+                    existing.CanEdit = permDto.CanEdit;
+                    existing.CanDelete = permDto.CanDelete;
                 }
                 else
                 {
-                    _context.RolePermissions.Add(perm);
+                    var newPerm = new RolePermission
+                    {
+                        RoleId = permDto.RoleId,
+                        AppPageId = permDto.AppPageId,
+                        CanView = permDto.CanView,
+                        CanEdit = permDto.CanEdit,
+                        CanDelete = permDto.CanDelete
+                    };
+                    _context.RolePermissions.Add(newPerm);
                 }
             }
 

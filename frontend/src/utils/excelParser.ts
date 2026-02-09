@@ -10,11 +10,13 @@ export function parseFilename(filename: string): { date: string; shift: Shift } 
   // Pattern: YYYY-MM-DD_X.xlsx where X is A, B, or C
   const pattern = /^(\d{4}-\d{2}-\d{2})_([ABC])\.xlsx$/i;
   const match = filename.match(pattern);
-  
+
   if (!match) {
+    // Also try DD.MM.YY X format (e.g. 14.01.26 A)
+    // Actually the Shift Report file contains date inside, so filename might not matter.
     return null;
   }
-  
+
   return {
     date: match[1],
     shift: match[2].toUpperCase() as Shift,
@@ -29,16 +31,109 @@ const REQUIRED_COLUMNS = ['Loom No', 'Sort No', 'Meter', 'Efficiency', 'Pick', '
 export function validateColumns(headers: string[]): { valid: boolean; missing: string[] } {
   const normalizedHeaders = headers.map(h => h.toLowerCase().trim());
   const missing: string[] = [];
-  
+
   REQUIRED_COLUMNS.forEach(col => {
     if (!normalizedHeaders.includes(col.toLowerCase())) {
       missing.push(col);
     }
   });
-  
+
   return {
     valid: missing.length === 0,
     missing,
+  };
+}
+
+/**
+ * Parse standard Shift Report Excel file (where data starts row 7)
+ */
+async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string): Promise<ExcelImportResult> {
+  const data = XLSX.utils.sheet_to_json<unknown[]>(worksheet, { header: 1 });
+  const preview: ProductionLog[] = [];
+  const errors: { row: number; message: string }[] = [];
+
+  // Headers should be at row index 6 (0-based)
+  // [0] SORTKEY, [1] Shiftname, [2] Loom, [3] Style, [4] Beam, [5] RPM, [6] Effic, [7] Run, [8] Stop, [9] Product(1000pick), [10] Product(meter)
+
+  const HEADER_ROW_IDX = 6;
+  if (data.length <= HEADER_ROW_IDX) {
+    return {
+      success: false,
+      filename,
+      parsedDate: '',
+      parsedShift: 'A',
+      rowsImported: 0,
+      errors: [{ row: 0, message: 'Invalid Shift Report format: Header row not found at index 6' }],
+      preview: []
+    };
+  }
+
+  // Iterate data rows starting from row 7
+  for (let i = HEADER_ROW_IDX + 1; i < data.length; i++) {
+    const row = data[i];
+    if (!row || !Array.isArray(row) || row.length < 10) continue;
+
+    try {
+      // Col 1: Shiftname (Date + Shift) e.g., "2026/01/14.A"
+      const shiftNameRaw = String(row[1] || '').trim();
+      if (!shiftNameRaw) continue;
+
+      const [datePart, shiftPart] = shiftNameRaw.split('.');
+      if (!datePart || !shiftPart) {
+        // Skip invalid rows (maybe totals or empty)
+        continue;
+      }
+
+      // Convert date "2026/01/14" to "yyyy-MM-dd" if needed
+      // It matches yyyy/MM/dd, close enough.
+      const date = datePart.replace(/\//g, '-');
+      const shift = shiftPart.toUpperCase() as Shift;
+
+      const loomNo = Number(row[2]);
+      const sortNo = String(row[3] || '').trim();
+      const beamNo = String(row[4] || '').trim();
+      const rpm = Number(row[5]); // Actual RPM from machine
+      const efficiency = Number(row[6]);
+      const runMinutes = Number(row[7]);
+      const stopMinutes = Number(row[8]);
+      const productionPickThousand = Number(row[9]); // 1000 picks unit
+      const productionMeters = Number(row[10]);
+
+      if (isNaN(loomNo)) continue;
+
+      preview.push({
+        id: `import-${date}-${loomNo}-${shift}`,
+        date,
+        shift,
+        loomId: `loom-${loomNo}`,
+        loomNo,
+        sortId: `sort-${sortNo}`,
+        sortNo,
+        meter: productionMeters,
+        efficiency: efficiency > 1 ? efficiency / 100 : efficiency, // Normalize to 0-1
+        pick: productionPickThousand * 1000,
+        rpmCalculated: rpm, // Use machine RPM
+        timeRunningHours: runMinutes / 60,
+        beamNo,
+        runMinutes,
+        stopMinutes
+      });
+    } catch (err) {
+      // Ignore row parsing errors for now or log
+    }
+  }
+
+  // Determine primary date/shift from first record for summary
+  const firstRecord = preview[0];
+
+  return {
+    success: preview.length > 0,
+    filename,
+    parsedDate: firstRecord?.date || '',
+    parsedShift: firstRecord?.shift || 'A',
+    rowsImported: preview.length,
+    errors,
+    preview
   };
 }
 
@@ -48,32 +143,49 @@ export function validateColumns(headers: string[]): { valid: boolean; missing: s
 export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
   const errors: { row: number; message: string }[] = [];
   const preview: ProductionLog[] = [];
-  
+
   // Parse filename
+  // Parse filename logic remains for standard files
   const fileInfo = parseFilename(file.name);
-  if (!fileInfo) {
-    return {
-      success: false,
-      filename: file.name,
-      parsedDate: '',
-      parsedShift: 'A',
-      rowsImported: 0,
-      errors: [{ row: 0, message: 'Invalid filename format. Expected: yyyy-MM-dd_Shift.xlsx' }],
-      preview: [],
-    };
-  }
-  
+
+  // We don't return error immediately if filename doesn't match, 
+  // because we might support the Shift Report format which has varying filenames.
+  // We'll check the content first.
+
   try {
     const arrayBuffer = await file.arrayBuffer();
     const workbook = XLSX.read(arrayBuffer, { type: 'array' });
-    
+
+    // Check for "Data" sheet (Shift Report format)
+    const dataSheetName = "Data";
+    if (workbook.SheetNames.includes(dataSheetName)) {
+      const worksheet = workbook.Sheets[dataSheetName];
+      // Quick check if it looks like Shift Report header at row 6
+      // We can delegate to parseShiftReportExcel
+      return await parseShiftReportExcel(worksheet, file.name);
+    }
+
+    // Fallback to standard parsing (Sheet 0)
+    // If filename didn't match standard pattern, and it's not a Shift Report, then fail.
+    if (!fileInfo) {
+      return {
+        success: false,
+        filename: file.name,
+        parsedDate: '',
+        parsedShift: 'A',
+        rowsImported: 0,
+        errors: [{ row: 0, message: 'Invalid filename format (expected yyyy-MM-dd_Shift.xlsx) and not a valid Shift Report file.' }],
+        preview: [],
+      };
+    }
+
     // Get first sheet
     const sheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];
-    
+
     // Convert to JSON - using header: 1 returns array of arrays
     const data = XLSX.utils.sheet_to_json<unknown[]>(worksheet, { header: 1 });
-    
+
     if (data.length < 2) {
       return {
         success: false,
@@ -85,11 +197,11 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
         preview: [],
       };
     }
-    
+
     // Validate headers - first row is array of header strings
     const headers = (data[0] as unknown[]).map(h => String(h || ''));
     const columnValidation = validateColumns(headers);
-    
+
     if (!columnValidation.valid) {
       return {
         success: false,
@@ -97,14 +209,14 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
         parsedDate: fileInfo.date,
         parsedShift: fileInfo.shift,
         rowsImported: 0,
-        errors: [{ 
-          row: 0, 
-          message: `Missing required columns: ${columnValidation.missing.join(', ')}` 
+        errors: [{
+          row: 0,
+          message: `Missing required columns: ${columnValidation.missing.join(', ')}`
         }],
         preview: [],
       };
     }
-    
+
     // Map column indices
     const colIndex: Record<string, number> = {};
     headers.forEach((h, i) => {
@@ -116,13 +228,13 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
       else if (key.includes('pick')) colIndex['pick'] = i;
       else if (key.includes('time')) colIndex['time'] = i;
     });
-    
+
     // Parse data rows
     for (let i = 1; i < data.length; i++) {
       const row = data[i];
-      
+
       if (!row || !Array.isArray(row) || row.length === 0) continue;
-      
+
       try {
         const loomNo = Number(row[colIndex['loomNo']]);
         const sortNo = String(row[colIndex['sortNo']] || '');
@@ -130,30 +242,30 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
         const efficiency = Number(row[colIndex['efficiency']]);
         const pick = Number(row[colIndex['pick']]);
         const time = Number(row[colIndex['time']]);
-        
+
         // Validation
         if (isNaN(loomNo) || loomNo <= 0) {
           errors.push({ row: i + 1, message: 'Invalid Loom No' });
           continue;
         }
-        
+
         if (isNaN(meter) || meter < 0) {
           errors.push({ row: i + 1, message: 'Invalid Meter value' });
           continue;
         }
-        
+
         if (isNaN(efficiency) || efficiency < 0 || efficiency > 100) {
           errors.push({ row: i + 1, message: 'Efficiency must be between 0 and 100' });
           continue;
         }
-        
+
         if (isNaN(time) || time < 0 || time > 24) {
           errors.push({ row: i + 1, message: 'Time cannot exceed 24 hours' });
           continue;
         }
-        
+
         const normalizedEfficiency = efficiency > 1 ? efficiency / 100 : efficiency;
-        
+
         preview.push({
           id: `import-${fileInfo.date}-${loomNo}-${fileInfo.shift}`,
           date: fileInfo.date,
@@ -163,7 +275,7 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
           sortId: `sort-${sortNo}`,
           sortNo,
           meter,
-          efficiency: normalizedEfficiency,
+          efficiency: normalizedEfficiency, // Standard format normalized (0-1)
           pick,
           rpmCalculated: calculateRPM(pick, meter, normalizedEfficiency, time),
           timeRunningHours: time,
@@ -172,7 +284,7 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
         errors.push({ row: i + 1, message: 'Failed to parse row data' });
       }
     }
-    
+
     return {
       success: errors.length === 0,
       filename: file.name,

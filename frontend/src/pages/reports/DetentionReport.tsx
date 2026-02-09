@@ -21,11 +21,11 @@ import { exportToExcel } from '@/utils/excelParser';
 import type { DetentionSummary } from '@/types';
 
 const COLORS = [
-  'hsl(4, 90%, 58%)',    // Primary
-  'hsl(0, 69%, 67%)',    // Secondary
+  'hsl(201, 68%, 51%)',  // Primary blue
+  'hsl(202, 57%, 70%)',  // Lighter blue
   'hsl(36, 100%, 50%)',  // Warning
   'hsl(122, 39%, 49%)',  // Success
-  'hsl(0, 58%, 26%)',    // Dark
+  'hsl(213, 50%, 35%)',  // Dark blue
   'hsl(210, 40%, 50%)',  // Blue
   'hsl(280, 60%, 50%)',  // Purple
   'hsl(45, 80%, 50%)',   // Yellow
@@ -100,9 +100,9 @@ export default function DetentionReport() {
     { key: 'compressor', header: 'Compressor', align: 'right' as const },
     { key: 'labourShort', header: 'Labour Short', align: 'right' as const },
     { key: 'other', header: 'Other', align: 'right' as const },
-    { 
-      key: 'total', 
-      header: 'Total (min)', 
+    {
+      key: 'total',
+      header: 'Total (min)',
       align: 'right' as const,
       render: (value: unknown) => (
         <span className="font-semibold text-primary">{value as number}</span>

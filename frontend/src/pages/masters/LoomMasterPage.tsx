@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Search, Edit, Trash2, Download, Upload } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Download, Upload, Server, Layers, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { GlassCard } from '@/components/ui/glass-card';
+import { StatCard, StatsGrid } from '@/components/ui/stat-card';
+import { TablePagination } from '@/components/ui/table-pagination';
 import {
     Table,
     TableBody,
@@ -41,6 +43,10 @@ export default function LoomMasterPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
 
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(25);
+
     // Form State
     const [formData, setFormData] = useState<LoomMaster>({
         loomNo: 0,
@@ -50,6 +56,32 @@ export default function LoomMasterPage() {
         noOfFrames: '',
         ags: 'No'
     });
+
+    // Calculate statistics
+    const stats = useMemo(() => {
+        const shedCounts = looms.reduce((acc, loom) => {
+            const shed = loom.wvgShed || 'Unknown';
+            acc[shed] = (acc[shed] || 0) + 1;
+            return acc;
+        }, {} as Record<string, number>);
+
+        const typeCounts = looms.reduce((acc, loom) => {
+            const type = loom.loomType || 'Unknown';
+            acc[type] = (acc[type] || 0) + 1;
+            return acc;
+        }, {} as Record<string, number>);
+
+        const agsEnabled = looms.filter(l => l.ags?.toLowerCase() === 'yes').length;
+
+        return {
+            total: looms.length,
+            shedCounts,
+            typeCounts,
+            agsEnabled,
+            uniqueSheds: Object.keys(shedCounts).length,
+            uniqueTypes: Object.keys(typeCounts).length,
+        };
+    }, [looms]);
 
     const fetchLooms = async () => {
         setIsLoading(true);
@@ -132,11 +164,32 @@ export default function LoomMasterPage() {
         }
     };
 
-    const filteredLooms = looms.filter(l =>
-        l.loomNo.toString().includes(searchQuery) ||
-        (l.wvgShed && l.wvgShed.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (l.loomType && l.loomType.toLowerCase().includes(searchQuery.toLowerCase()))
-    );
+    const filteredLooms = useMemo(() => {
+        return looms.filter(l =>
+            l.loomNo.toString().includes(searchQuery) ||
+            (l.wvgShed && l.wvgShed.toLowerCase().includes(searchQuery.toLowerCase())) ||
+            (l.loomType && l.loomType.toLowerCase().includes(searchQuery.toLowerCase()))
+        );
+    }, [looms, searchQuery]);
+
+    // Paginated looms
+    const paginatedLooms = useMemo(() => {
+        const startIndex = (currentPage - 1) * itemsPerPage;
+        const endIndex = startIndex + itemsPerPage;
+        return filteredLooms.slice(startIndex, endIndex);
+    }, [filteredLooms, currentPage, itemsPerPage]);
+
+    const totalPages = Math.ceil(filteredLooms.length / itemsPerPage);
+
+    // Reset to page 1 when search changes
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery]);
+
+    const handleItemsPerPageChange = (newItemsPerPage: number) => {
+        setItemsPerPage(newItemsPerPage);
+        setCurrentPage(1);
+    };
 
     return (
         <div className="space-y-6 container mx-auto p-6">
@@ -160,87 +213,105 @@ export default function LoomMasterPage() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* Main List */}
-                <div className="md:col-span-2 space-y-4">
-                    <GlassCard className="p-4">
-                        <div className="flex items-center gap-2 mb-4">
-                            <Search className="h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Search by Loom No, Shed..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="max-w-sm"
-                            />
-                        </div>
+            {/* Overall Summary Statistics */}
+            <GlassCard className="p-4 mb-6">
+                <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Overall Summary</h3>
+                <StatsGrid columns={4}>
+                    <StatCard
+                        title="Total Looms"
+                        value={stats.total}
+                        icon={Server}
+                    />
+                    <StatCard
+                        title="Unique Sheds"
+                        value={stats.uniqueSheds}
+                        icon={Layers}
+                    />
+                    <StatCard
+                        title="Loom Types"
+                        value={stats.uniqueTypes}
+                        icon={Settings}
+                    />
+                    <StatCard
+                        title="AGS Enabled"
+                        value={stats.agsEnabled}
+                        subtitle={`${stats.total > 0 ? ((stats.agsEnabled / stats.total) * 100).toFixed(1) : 0}% of total`}
+                    />
+                </StatsGrid>
+            </GlassCard>
 
-                        <div className="rounded-md border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Loom No</TableHead>
-                                        <TableHead>Shed</TableHead>
-                                        <TableHead>Type</TableHead>
-                                        <TableHead>Frames</TableHead>
-                                        <TableHead>Width</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
+            {/* Main Table */}
+            <GlassCard className="p-4">
+                <div className="flex items-center gap-2 mb-4">
+                    <Search className="h-4 w-4 text-muted-foreground" />
+                    <Input
+                        placeholder="Search by Loom No, Shed, Type..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="max-w-sm"
+                    />
+                </div>
+
+                <div className="rounded-md border">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Loom No</TableHead>
+                                <TableHead>Shed</TableHead>
+                                <TableHead>Type</TableHead>
+                                <TableHead>Frames</TableHead>
+                                <TableHead>Width</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {isLoading ? (
+                                <TableRow>
+                                    <TableCell colSpan={6} className="text-center h-24 text-muted-foreground">
+                                        Loading...
+                                    </TableCell>
+                                </TableRow>
+                            ) : paginatedLooms.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={6} className="text-center h-24 text-muted-foreground">
+                                        No looms found
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                paginatedLooms.map((loom) => (
+                                    <TableRow key={loom.loomId}>
+                                        <TableCell className="font-medium">{loom.loomNo}</TableCell>
+                                        <TableCell>{loom.wvgShed}</TableCell>
+                                        <TableCell>{loom.loomType}</TableCell>
+                                        <TableCell>{loom.noOfFrames}</TableCell>
+                                        <TableCell>{loom.loomWidth}</TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex justify-end gap-2">
+                                                <Button variant="ghost" size="icon" onClick={() => handleEdit(loom)}>
+                                                    <Edit className="h-4 w-4" />
+                                                </Button>
+                                                <Button variant="ghost" size="icon" onClick={() => handleDelete(loom.loomId!)}>
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
+                                            </div>
+                                        </TableCell>
                                     </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {isLoading ? (
-                                        <TableRow>
-                                            <TableCell colSpan={6} className="text-center h-24 text-muted-foreground">
-                                                Loading...
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : filteredLooms.length === 0 ? (
-                                        <TableRow>
-                                            <TableCell colSpan={6} className="text-center h-24 text-muted-foreground">
-                                                No looms found
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : (
-                                        filteredLooms.map((loom) => (
-                                            <TableRow key={loom.loomId}>
-                                                <TableCell className="font-medium">{loom.loomNo}</TableCell>
-                                                <TableCell>{loom.wvgShed}</TableCell>
-                                                <TableCell>{loom.loomType}</TableCell>
-                                                <TableCell>{loom.noOfFrames}</TableCell>
-                                                <TableCell>{loom.loomWidth}</TableCell>
-                                                <TableCell className="text-right">
-                                                    <div className="flex justify-end gap-2">
-                                                        <Button variant="ghost" size="icon" onClick={() => handleEdit(loom)}>
-                                                            <Edit className="h-4 w-4" />
-                                                        </Button>
-                                                        <Button variant="ghost" size="icon" onClick={() => handleDelete(loom.loomId!)}>
-                                                            <Trash2 className="h-4 w-4 text-destructive" />
-                                                        </Button>
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </GlassCard>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
                 </div>
 
-                {/* Sidebar Actions */}
-                <div className="space-y-6">
-
-
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-2">Statistics</h3>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="p-4 rounded-lg bg-primary/5 border border-primary/10">
-                                <div className="text-2xl font-bold text-primary">{looms.length}</div>
-                                <div className="text-xs text-muted-foreground">Total Looms</div>
-                            </div>
-                        </div>
-                    </GlassCard>
-                </div>
-            </div>
+                {/* Pagination */}
+                <TablePagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalItems={filteredLooms.length}
+                    itemsPerPage={itemsPerPage}
+                    onPageChange={setCurrentPage}
+                    onItemsPerPageChange={handleItemsPerPageChange}
+                />
+            </GlassCard>
 
             {/* Add/Edit Dialog */}
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>

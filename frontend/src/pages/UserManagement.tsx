@@ -6,10 +6,14 @@ import {
     Shield,
     ShieldAlert,
     Search,
-    Filter,
+    RefreshCw,
     Loader2,
     Trash2,
-    Edit2
+    Edit2,
+    Mail,
+    User as UserIcon,
+    CheckCircle2,
+    XCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +50,7 @@ import {
     DialogTitle,
     DialogTrigger,
     DialogFooter,
+    DialogDescription,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
@@ -55,6 +60,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { api } from "@/lib/api";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface User {
     id: number;
@@ -69,6 +76,7 @@ interface User {
 interface Role {
     id: number;
     name: string;
+    description?: string;
 }
 
 export default function UserManagement() {
@@ -79,6 +87,7 @@ export default function UserManagement() {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
 
     // Form State
     const [formData, setFormData] = useState({
@@ -89,14 +98,22 @@ export default function UserManagement() {
         status: "Active"
     });
 
+    const [formErrors, setFormErrors] = useState({
+        name: "",
+        email: "",
+        password: "",
+        roleId: ""
+    });
+
     const fetchUsers = async () => {
         setIsLoading(true);
         try {
-            const response = await fetch("https://localhost:7133/api/Users");
+            const response = await api.get("/api/Users");
             if (!response.ok) throw new Error("Failed to fetch users");
             const data = await response.json();
             setUsers(data);
         } catch (error) {
+            console.error("Error fetching users:", error);
             toast.error("Error fetching users");
         } finally {
             setIsLoading(false);
@@ -105,7 +122,7 @@ export default function UserManagement() {
 
     const fetchRoles = async () => {
         try {
-            const response = await fetch("https://localhost:7133/api/Roles");
+            const response = await api.get("/api/Roles");
             if (!response.ok) throw new Error("Failed to fetch roles");
             const data = await response.json();
             setRoles(data);
@@ -115,6 +132,7 @@ export default function UserManagement() {
             }
         } catch (error) {
             console.error("Error fetching roles", error);
+            toast.error("Could not load roles");
         }
     };
 
@@ -123,83 +141,124 @@ export default function UserManagement() {
         fetchRoles();
     }, []);
 
+    const validateForm = () => {
+        const errors = {
+            name: "",
+            email: "",
+            password: "",
+            roleId: ""
+        };
+
+        let isValid = true;
+
+        if (!formData.name.trim()) {
+            errors.name = "Name is required";
+            isValid = false;
+        }
+
+        if (!formData.email.trim()) {
+            errors.email = "Email is required";
+            isValid = false;
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+            errors.email = "Invalid email format";
+            isValid = false;
+        }
+
+        if (!isEditMode && !formData.password) {
+            errors.password = "Password is required";
+            isValid = false;
+        } else if (!isEditMode && formData.password.length < 6) {
+            errors.password = "Password must be at least 6 characters";
+            isValid = false;
+        }
+
+        if (!formData.roleId || formData.roleId === 0) {
+            errors.roleId = "Please select a role";
+            isValid = false;
+        }
+
+        setFormErrors(errors);
+        return isValid;
+    };
+
     const handleCreateUser = async () => {
+        if (!validateForm()) {
+            toast.error("Please fix the form errors");
+            return;
+        }
+
+        setIsSaving(true);
         try {
-            const response = await fetch("https://localhost:7133/api/Auth/register", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: formData.name,
-                    email: formData.email,
-                    password: formData.password,
-                    roleId: formData.roleId
-                }),
+            const response = await api.post("/api/Auth/register", {
+                name: formData.name,
+                email: formData.email,
+                password: formData.password,
+                roleId: formData.roleId
             });
 
-            if (!response.ok) throw new Error("Failed to create user");
+            if (!response.ok) {
+                const errorData = await response.text();
+                throw new Error(errorData || "Failed to create user");
+            }
 
             toast.success("User created successfully");
             setIsDialogOpen(false);
+            resetForm();
             fetchUsers();
-        } catch (error) {
-            toast.error("Failed to create user");
+        } catch (error: any) {
+            console.error("Error creating user:", error);
+            toast.error(error.message || "Failed to create user");
+        } finally {
+            setIsSaving(false);
         }
     };
 
     const handleUpdateUser = async () => {
         if (!selectedUser) return;
+
+        if (!formData.name.trim()) {
+            toast.error("Name is required");
+            return;
+        }
+
+        setIsSaving(true);
         try {
-            const response = await fetch(`https://localhost:7133/api/Users/${selectedUser.id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: formData.name,
-                    roleId: formData.roleId,
-                    status: formData.status
-                }),
+            const response = await api.put(`/api/Users/${selectedUser.id}`, {
+                name: formData.name,
+                roleId: formData.roleId,
+                status: formData.status
             });
 
             if (!response.ok) throw new Error("Failed to update user");
 
             toast.success("User updated successfully");
             setIsDialogOpen(false);
+            resetForm();
             fetchUsers();
         } catch (error) {
+            console.error("Error updating user:", error);
             toast.error("Failed to update user");
+        } finally {
+            setIsSaving(false);
         }
     };
 
     const handleDeleteUser = async (id: number) => {
-        if (!confirm("Are you sure you want to delete this user?")) return;
+        if (!confirm("Are you sure you want to delete this user? This action cannot be undone.")) return;
         try {
-            const response = await fetch(`https://localhost:7133/api/Users/${id}`, {
-                method: "DELETE",
-            });
+            const response = await api.delete(`/api/Users/${id}`);
 
             if (!response.ok) throw new Error("Failed to delete user");
 
             toast.success("User deleted successfully");
             fetchUsers();
         } catch (error) {
+            console.error("Error deleting user:", error);
             toast.error("Failed to delete user");
         }
     };
 
-    const openEditDialog = (user: User) => {
-        setSelectedUser(user);
-        setFormData({
-            name: user.name,
-            email: user.email,
-            password: "", // Password not editable directly here usually
-            roleId: user.roleId || (roles.length > 0 ? roles[0].id : 0),
-            status: user.status
-        });
-        setIsEditMode(true);
-        setIsDialogOpen(true);
-    };
-
-    const openCreateDialog = () => {
-        setSelectedUser(null);
+    const resetForm = () => {
         setFormData({
             name: "",
             email: "",
@@ -207,6 +266,36 @@ export default function UserManagement() {
             roleId: roles.length > 0 ? roles[0].id : 0,
             status: "Active"
         });
+        setFormErrors({
+            name: "",
+            email: "",
+            password: "",
+            roleId: ""
+        });
+    };
+
+    const openEditDialog = (user: User) => {
+        setSelectedUser(user);
+        setFormData({
+            name: user.name,
+            email: user.email,
+            password: "",
+            roleId: user.roleId || (roles.length > 0 ? roles[0].id : 0),
+            status: user.status
+        });
+        setFormErrors({
+            name: "",
+            email: "",
+            password: "",
+            roleId: ""
+        });
+        setIsEditMode(true);
+        setIsDialogOpen(true);
+    };
+
+    const openCreateDialog = () => {
+        setSelectedUser(null);
+        resetForm();
         setIsEditMode(false);
         setIsDialogOpen(true);
     };
@@ -218,12 +307,15 @@ export default function UserManagement() {
     );
 
     return (
-        <div className="container mx-auto p-6 space-y-8 animate-in fade-in duration-500">
+        <div className="container mx-auto p-6 space-y-6 h-[calc(100vh-4rem)] flex flex-col">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">User Management</h1>
-                    <p className="text-muted-foreground">
-                        Manage user access, roles, and permissions.
+                    <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+                        <Users className="h-8 w-8 text-primary" />
+                        User Management
+                    </h1>
+                    <p className="text-muted-foreground mt-1">
+                        Manage user accounts, roles, and access permissions.
                     </p>
                 </div>
                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -233,58 +325,120 @@ export default function UserManagement() {
                             Add User
                         </Button>
                     </DialogTrigger>
-                    <DialogContent>
+                    <DialogContent className="sm:max-w-[500px]">
                         <DialogHeader>
-                            <DialogTitle>{isEditMode ? "Edit User" : "Add New User"}</DialogTitle>
+                            <DialogTitle className="flex items-center gap-2">
+                                {isEditMode ? (
+                                    <>
+                                        <Edit2 className="h-5 w-5" />
+                                        Edit User
+                                    </>
+                                ) : (
+                                    <>
+                                        <UserPlus className="h-5 w-5" />
+                                        Add New User
+                                    </>
+                                )}
+                            </DialogTitle>
+                            <DialogDescription>
+                                {isEditMode
+                                    ? "Update user information and permissions."
+                                    : "Create a new user account with role assignment."}
+                            </DialogDescription>
                         </DialogHeader>
                         <div className="space-y-4 py-4">
                             <div className="space-y-2">
-                                <Label>Name</Label>
+                                <Label htmlFor="name" className="flex items-center gap-2">
+                                    <UserIcon className="h-4 w-4" />
+                                    Name
+                                </Label>
                                 <Input
+                                    id="name"
                                     value={formData.name}
-                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                    onChange={(e) => {
+                                        setFormData({ ...formData, name: e.target.value });
+                                        setFormErrors({ ...formErrors, name: "" });
+                                    }}
                                     placeholder="John Doe"
+                                    className={formErrors.name ? "border-destructive" : ""}
                                 />
+                                {formErrors.name && (
+                                    <p className="text-xs text-destructive">{formErrors.name}</p>
+                                )}
                             </div>
                             <div className="space-y-2">
-                                <Label>Email</Label>
+                                <Label htmlFor="email" className="flex items-center gap-2">
+                                    <Mail className="h-4 w-4" />
+                                    Email
+                                </Label>
                                 <Input
+                                    id="email"
+                                    type="email"
                                     value={formData.email}
-                                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                    onChange={(e) => {
+                                        setFormData({ ...formData, email: e.target.value });
+                                        setFormErrors({ ...formErrors, email: "" });
+                                    }}
                                     placeholder="john@example.com"
-                                    disabled={isEditMode} // Prevent email update for simplicity
+                                    disabled={isEditMode}
+                                    className={formErrors.email ? "border-destructive" : ""}
                                 />
+                                {formErrors.email && (
+                                    <p className="text-xs text-destructive">{formErrors.email}</p>
+                                )}
                             </div>
                             {!isEditMode && (
                                 <div className="space-y-2">
-                                    <Label>Password</Label>
+                                    <Label htmlFor="password">Password</Label>
                                     <Input
+                                        id="password"
                                         type="password"
                                         value={formData.password}
-                                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                                        placeholder="••••••"
+                                        onChange={(e) => {
+                                            setFormData({ ...formData, password: e.target.value });
+                                            setFormErrors({ ...formErrors, password: "" });
+                                        }}
+                                        placeholder="••••••••"
+                                        className={formErrors.password ? "border-destructive" : ""}
                                     />
+                                    {formErrors.password && (
+                                        <p className="text-xs text-destructive">{formErrors.password}</p>
+                                    )}
                                 </div>
                             )}
                             <div className="space-y-2">
-                                <Label>Role</Label>
+                                <Label htmlFor="role" className="flex items-center gap-2">
+                                    <Shield className="h-4 w-4" />
+                                    Role
+                                </Label>
                                 <Select
                                     value={formData.roleId.toString()}
-                                    onValueChange={(value) => setFormData({ ...formData, roleId: parseInt(value) })}
+                                    onValueChange={(value) => {
+                                        setFormData({ ...formData, roleId: parseInt(value) });
+                                        setFormErrors({ ...formErrors, roleId: "" });
+                                    }}
                                 >
-                                    <SelectTrigger>
+                                    <SelectTrigger className={formErrors.roleId ? "border-destructive" : ""}>
                                         <SelectValue placeholder="Select Role" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {roles.map(role => (
-                                            <SelectItem key={role.id} value={role.id.toString()}>{role.name}</SelectItem>
+                                            <SelectItem key={role.id} value={role.id.toString()}>
+                                                <div className="flex items-center gap-2">
+                                                    <Shield className="h-3.5 w-3.5" />
+                                                    {role.name}
+                                                </div>
+                                            </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
+                                {formErrors.roleId && (
+                                    <p className="text-xs text-destructive">{formErrors.roleId}</p>
+                                )}
                             </div>
                             {isEditMode && (
                                 <div className="space-y-2">
-                                    <Label>Status</Label>
+                                    <Label htmlFor="status">Status</Label>
                                     <Select
                                         value={formData.status}
                                         onValueChange={(value) => setFormData({ ...formData, status: value })}
@@ -293,53 +447,83 @@ export default function UserManagement() {
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="Active">Active</SelectItem>
-                                            <SelectItem value="Inactive">Inactive</SelectItem>
+                                            <SelectItem value="Active">
+                                                <div className="flex items-center gap-2">
+                                                    <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
+                                                    Active
+                                                </div>
+                                            </SelectItem>
+                                            <SelectItem value="Inactive">
+                                                <div className="flex items-center gap-2">
+                                                    <XCircle className="h-3.5 w-3.5 text-gray-400" />
+                                                    Inactive
+                                                </div>
+                                            </SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
                             )}
                         </div>
                         <DialogFooter>
-                            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-                            <Button onClick={isEditMode ? handleUpdateUser : handleCreateUser}>
-                                {isEditMode ? "Update" : "Create"}
+                            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={isSaving}>
+                                Cancel
+                            </Button>
+                            <Button
+                                onClick={isEditMode ? handleUpdateUser : handleCreateUser}
+                                disabled={isSaving}
+                                className="gap-2"
+                            >
+                                {isSaving ? (
+                                    <>
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        {isEditMode ? "Updating..." : "Creating..."}
+                                    </>
+                                ) : (
+                                    isEditMode ? "Update User" : "Create User"
+                                )}
                             </Button>
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
             </div>
 
-            <Card>
-                <CardHeader className="pb-3">
-                    <CardTitle>Users & Roles</CardTitle>
-                    <CardDescription>
-                        A list of all users and their current roles securely managed.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex items-center justify-between gap-4 mb-6">
-                        <div className="relative flex-1 max-w-sm">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="search"
-                                placeholder="Search users..."
-                                className="pl-8"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                            />
+            <Card className="flex-1 flex flex-col border-muted shadow-md">
+                <CardHeader className="pb-3 border-b bg-muted/10">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <CardTitle>Users & Roles</CardTitle>
+                            <CardDescription>
+                                Manage all user accounts and their assigned roles.
+                            </CardDescription>
                         </div>
-                        <div className="flex gap-2">
-                            <Button variant="outline" size="sm" className="h-9 gap-1" onClick={fetchUsers}>
-                                <Filter className="h-3.5 w-3.5" />
+                        <Badge variant="secondary" className="text-sm">
+                            {users.length} {users.length === 1 ? 'User' : 'Users'}
+                        </Badge>
+                    </div>
+                </CardHeader>
+                <CardContent className="flex-1 overflow-hidden p-0">
+                    <div className="p-4 border-b bg-background">
+                        <div className="flex items-center justify-between gap-4">
+                            <div className="relative flex-1 max-w-sm">
+                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    type="search"
+                                    placeholder="Search users by name, email, or role..."
+                                    className="pl-8"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                />
+                            </div>
+                            <Button variant="outline" size="sm" className="h-9 gap-2" onClick={fetchUsers}>
+                                <RefreshCw className="h-3.5 w-3.5" />
                                 Refresh
                             </Button>
                         </div>
                     </div>
 
-                    <div className="border rounded-md">
+                    <ScrollArea className="h-[calc(100vh-20rem)]">
                         <Table>
-                            <TableHeader>
+                            <TableHeader className="bg-muted/30 sticky top-0 z-10">
                                 <TableRow>
                                     <TableHead className="w-[50px]"></TableHead>
                                     <TableHead>User</TableHead>
@@ -352,22 +536,32 @@ export default function UserManagement() {
                             <TableBody>
                                 {isLoading ? (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="h-24 text-center">
-                                            <Loader2 className="h-6 w-6 animate-spin mx-auto" />
+                                        <TableCell colSpan={6} className="h-32 text-center">
+                                            <div className="flex flex-col items-center gap-2">
+                                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                                <p className="text-sm text-muted-foreground">Loading users...</p>
+                                            </div>
                                         </TableCell>
                                     </TableRow>
                                 ) : filteredUsers.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                                            No users found.
+                                        <TableCell colSpan={6} className="h-32 text-center">
+                                            <div className="flex flex-col items-center gap-2">
+                                                <Users className="h-12 w-12 text-muted-foreground/50" />
+                                                <p className="text-muted-foreground">
+                                                    {searchTerm ? "No users found matching your search." : "No users found. Create your first user to get started."}
+                                                </p>
+                                            </div>
                                         </TableCell>
                                     </TableRow>
                                 ) : (
                                     filteredUsers.map((user) => (
-                                        <TableRow key={user.id}>
+                                        <TableRow key={user.id} className="hover:bg-muted/50">
                                             <TableCell>
-                                                <Avatar className="h-8 w-8">
-                                                    <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                                                <Avatar className="h-9 w-9">
+                                                    <AvatarFallback className="bg-primary/10 text-primary font-medium">
+                                                        {user.name.charAt(0).toUpperCase()}
+                                                    </AvatarFallback>
                                                 </Avatar>
                                             </TableCell>
                                             <TableCell>
@@ -379,25 +573,37 @@ export default function UserManagement() {
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
                                                     {user.roleName === 'Administrator' ? (
-                                                        <ShieldAlert className="h-3.5 w-3.5 text-primary" />
+                                                        <ShieldAlert className="h-4 w-4 text-primary" />
                                                     ) : (
-                                                        <Shield className="h-3.5 w-3.5 text-muted-foreground" />
+                                                        <Shield className="h-4 w-4 text-muted-foreground" />
                                                     )}
-                                                    <span>{user.roleName || 'No Role'}</span>
+                                                    <span className="font-medium">{user.roleName || 'No Role'}</span>
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant={user.status === 'Active' ? 'default' : 'secondary'}>
+                                                <Badge
+                                                    variant={user.status === 'Active' ? 'default' : 'secondary'}
+                                                    className="font-normal"
+                                                >
+                                                    {user.status === 'Active' ? (
+                                                        <CheckCircle2 className="h-3 w-3 mr-1" />
+                                                    ) : (
+                                                        <XCircle className="h-3 w-3 mr-1" />
+                                                    )}
                                                     {user.status}
                                                 </Badge>
                                             </TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {new Date(user.lastActive).toLocaleDateString()}
+                                            <TableCell className="text-muted-foreground text-sm">
+                                                {new Date(user.lastActive).toLocaleDateString('en-US', {
+                                                    year: 'numeric',
+                                                    month: 'short',
+                                                    day: 'numeric'
+                                                })}
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
-                                                        <Button variant="ghost" size="icon">
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8">
                                                             <MoreHorizontal className="h-4 w-4" />
                                                             <span className="sr-only">Actions</span>
                                                         </Button>
@@ -408,7 +614,10 @@ export default function UserManagement() {
                                                             <Edit2 className="mr-2 h-4 w-4" /> Edit Details
                                                         </DropdownMenuItem>
                                                         <DropdownMenuSeparator />
-                                                        <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteUser(user.id)}>
+                                                        <DropdownMenuItem
+                                                            className="text-destructive focus:text-destructive"
+                                                            onClick={() => handleDeleteUser(user.id)}
+                                                        >
                                                             <Trash2 className="mr-2 h-4 w-4" /> Delete User
                                                         </DropdownMenuItem>
                                                     </DropdownMenuContent>
@@ -418,7 +627,7 @@ export default function UserManagement() {
                                     )))}
                             </TableBody>
                         </Table>
-                    </div>
+                    </ScrollArea>
                 </CardContent>
             </Card>
         </div>

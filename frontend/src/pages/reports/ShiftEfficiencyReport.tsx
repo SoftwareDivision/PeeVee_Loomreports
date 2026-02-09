@@ -123,8 +123,8 @@ export default function ShiftEfficiencyReport() {
                     }}
                   />
                   <Legend />
-                  <Bar dataKey="today" name="Today" fill="hsl(4, 90%, 58%)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="mtd" name="Daily Avg (MTD)" fill="hsl(0, 69%, 67%)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="today" name="Today" fill="hsl(201, 68%, 51%)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="mtd" name="Daily Avg (MTD)" fill="hsl(202, 57%, 70%)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -157,7 +157,7 @@ export default function ShiftEfficiencyReport() {
                     {comparisonData.map((entry, index) => (
                       <Cell
                         key={`cell-${index}`}
-                        fill={entry.todayEff >= 85 ? 'hsl(122, 39%, 49%)' : entry.todayEff >= 70 ? 'hsl(36, 100%, 50%)' : 'hsl(0, 84%, 60%)'}
+                        fill={entry.todayEff >= 85 ? 'hsl(122, 39%, 49%)' : entry.todayEff >= 70 ? 'hsl(36, 100%, 50%)' : 'hsl(202, 57%, 70%)'}
                       />
                     ))}
                   </Bar>
@@ -190,7 +190,7 @@ export default function ShiftEfficiencyReport() {
                     borderRadius: '12px',
                   }}
                 />
-                <Bar dataKey="production" name="Production (m)" fill="hsl(4, 90%, 58%)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="production" name="Production (m)" fill="hsl(201, 68%, 51%)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -56,6 +56,22 @@ export interface ProductionLog {
   stopMinutes?: number;
 }
 
+export interface DailyProduction {
+  productionId?: number;
+  productionDate: string; // ISO Date
+  shiftName: string;
+  loomNo: number;
+  sortNo?: string;
+  beamNo?: string;
+  rpm?: number;
+  efficiency?: number;
+  runMinutes?: number;
+  stopMinutes?: number;
+  productionPick?: number;
+  productionMeters?: number;
+  createdAt?: string;
+}
+
 export interface MachineProduction {
   id: string;
   date: string;

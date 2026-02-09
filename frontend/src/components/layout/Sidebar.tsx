@@ -25,6 +25,7 @@ import {
   Pin,
   Layers,
   FileSpreadsheet,
+  LogOut,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -368,6 +369,24 @@ export function Sidebar({ className }: SidebarProps) {
           <Upload className="h-5 w-5 flex-shrink-0" />
           {!collapsed && <span>Import Data</span>}
         </NavLink>
+      </div>
+
+      {/* Logout */}
+      <div className="px-2 mt-auto pt-2">
+        <Button
+          variant="ghost"
+          className={cn(
+            'w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10',
+            collapsed && 'justify-center px-2'
+          )}
+          onClick={() => {
+            localStorage.removeItem("user");
+            window.location.href = "/signin";
+          }}
+        >
+          <LogOut className="h-5 w-5 flex-shrink-0" />
+          {!collapsed && <span className="ml-2">Logout</span>}
+        </Button>
       </div>
     </nav>
   );

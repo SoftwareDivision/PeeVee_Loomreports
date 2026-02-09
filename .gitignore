@@ -13,11 +13,17 @@ dist/
 build/
 frontend/dist/
 
-# Backend (C# assumed from context)
+# Backend (C# / .NET)
 bin/
 obj/
 backend/bin/
 backend/obj/
+.vs/
+backend/.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
 
 # Environment Variables
 .env

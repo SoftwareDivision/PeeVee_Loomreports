@@ -26,8 +26,8 @@ interface ChartWidgetProps {
 }
 
 const defaultColors = [
-  'hsl(4, 90%, 58%)',    // Primary red
-  'hsl(0, 69%, 67%)',    // Secondary red
+  'hsl(201, 68%, 51%)',  // Primary blue
+  'hsl(202, 57%, 70%)',  // Lighter blue
   'hsl(122, 39%, 49%)',  // Success green
   'hsl(36, 100%, 50%)',  // Warning orange
 ];
@@ -63,14 +63,14 @@ export function ChartWidget({
                   ))}
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis 
-                  dataKey={dataKeys.x} 
-                  stroke="hsl(var(--muted-foreground))" 
+                <XAxis
+                  dataKey={dataKeys.x}
+                  stroke="hsl(var(--muted-foreground))"
                   fontSize={12}
                   tickLine={false}
                 />
-                <YAxis 
-                  stroke="hsl(var(--muted-foreground))" 
+                <YAxis
+                  stroke="hsl(var(--muted-foreground))"
                   fontSize={12}
                   tickLine={false}
                   axisLine={false}
@@ -97,14 +97,14 @@ export function ChartWidget({
             ) : (
               <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis 
-                  dataKey={dataKeys.x} 
-                  stroke="hsl(var(--muted-foreground))" 
+                <XAxis
+                  dataKey={dataKeys.x}
+                  stroke="hsl(var(--muted-foreground))"
                   fontSize={12}
                   tickLine={false}
                 />
-                <YAxis 
-                  stroke="hsl(var(--muted-foreground))" 
+                <YAxis
+                  stroke="hsl(var(--muted-foreground))"
                   fontSize={12}
                   tickLine={false}
                   axisLine={false}

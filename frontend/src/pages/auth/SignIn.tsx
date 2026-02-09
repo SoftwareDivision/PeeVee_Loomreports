@@ -14,6 +14,7 @@ import {
     FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 
@@ -39,11 +40,7 @@ export default function SignIn() {
     async function onSubmit(data: LoginFormValues) {
         setIsLoading(true);
         try {
-            const response = await fetch("https://localhost:7133/api/Auth/login", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(data),
-            });
+            const response = await api.post("/api/Auth/login", data);
 
             if (!response.ok) {
                 throw new Error("Invalid credentials");

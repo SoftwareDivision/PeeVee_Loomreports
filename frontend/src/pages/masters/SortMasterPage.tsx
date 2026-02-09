@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
-import { Plus, Search, Edit, Trash2, Download, Upload } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Plus, Search, Edit, Trash2, Download, Upload, Package, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { GlassCard } from '@/components/ui/glass-card';
+import { StatCard, StatsGrid } from '@/components/ui/stat-card';
+import { TablePagination } from '@/components/ui/table-pagination';
 import {
     Table,
     TableBody,
@@ -41,6 +43,10 @@ export default function SortMasterPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
 
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(25);
+
     const emptySort: SortMaster = {
         sortNo: '',
         warpCount1: '', warpYarnType1: '', warpMaterial1: '', warpBlendPer1: '',
@@ -55,6 +61,21 @@ export default function SortMasterPage() {
     };
 
     const [formData, setFormData] = useState<SortMaster>(emptySort);
+
+    // Calculate statistics
+    const stats = useMemo(() => {
+        const weaveCounts = sorts.reduce((acc, sort) => {
+            const weave = sort.weave || 'Unknown';
+            acc[weave] = (acc[weave] || 0) + 1;
+            return acc;
+        }, {} as Record<string, number>);
+
+        return {
+            total: sorts.length,
+            uniqueWeaves: Object.keys(weaveCounts).length,
+            weaveCounts,
+        };
+    }, [sorts]);
 
     const fetchSorts = async () => {
         setIsLoading(true);
@@ -89,7 +110,7 @@ export default function SortMasterPage() {
         if (confirm('Are you sure you want to delete this sort?')) {
             try {
                 await deleteSortMaster(id);
-                setSorts(prev => prev.filter(s => s.sortId !== id)); // fix key mapping
+                setSorts(prev => prev.filter(s => s.sortId !== id));
                 toast.success('Sort deleted successfully');
                 fetchSorts();
             } catch (error) {
@@ -129,10 +150,31 @@ export default function SortMasterPage() {
         }
     };
 
-    const filteredSorts = sorts.filter(s =>
-        s.sortNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (s.weave && s.weave.toLowerCase().includes(searchQuery.toLowerCase()))
-    );
+    const filteredSorts = useMemo(() => {
+        return sorts.filter(s =>
+            s.sortNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (s.weave && s.weave.toLowerCase().includes(searchQuery.toLowerCase()))
+        );
+    }, [sorts, searchQuery]);
+
+    // Paginated sorts
+    const paginatedSorts = useMemo(() => {
+        const startIndex = (currentPage - 1) * itemsPerPage;
+        const endIndex = startIndex + itemsPerPage;
+        return filteredSorts.slice(startIndex, endIndex);
+    }, [filteredSorts, currentPage, itemsPerPage]);
+
+    const totalPages = Math.ceil(filteredSorts.length / itemsPerPage);
+
+    // Reset to page 1 when search changes
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery]);
+
+    const handleItemsPerPageChange = (newItemsPerPage: number) => {
+        setItemsPerPage(newItemsPerPage);
+        setCurrentPage(1);
+    };
 
     return (
         <div className="space-y-6 container mx-auto p-6">
@@ -152,81 +194,98 @@ export default function SortMasterPage() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 space-y-4">
-                    <GlassCard className="p-4">
-                        <div className="flex items-center gap-2 mb-4">
-                            <Search className="h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Search by Sort No..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="max-w-sm"
-                            />
-                        </div>
+            {/* Overall Summary Statistics */}
+            <GlassCard className="p-4 mb-6">
+                <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Overall Summary</h3>
+                <StatsGrid columns={3}>
+                    <StatCard
+                        title="Total Sorts"
+                        value={stats.total}
+                        icon={Package}
+                    />
+                    <StatCard
+                        title="Unique Weaves"
+                        value={stats.uniqueWeaves}
+                        icon={Layers}
+                    />
+                    <StatCard
+                        title="Active Records"
+                        value={filteredSorts.length}
+                        subtitle={searchQuery ? "Filtered results" : "All records"}
+                    />
+                </StatsGrid>
+            </GlassCard>
 
-                        <div className="rounded-md border max-h-[600px] overflow-auto">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Sort No</TableHead>
-                                        <TableHead>Weave</TableHead>
-                                        <TableHead>Reed/Pick</TableHead>
-                                        <TableHead>Width</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
+            {/* Main Table */}
+            <GlassCard className="p-4">
+                <div className="flex items-center gap-2 mb-4">
+                    <Search className="h-4 w-4 text-muted-foreground" />
+                    <Input
+                        placeholder="Search by Sort No, Weave..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="max-w-sm"
+                    />
+                </div>
+
+                <div className="rounded-md border">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Sort No</TableHead>
+                                <TableHead>Weave</TableHead>
+                                <TableHead>Reed/Pick</TableHead>
+                                <TableHead>Width</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {isLoading ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="text-center h-24 text-muted-foreground">
+                                        Loading...
+                                    </TableCell>
+                                </TableRow>
+                            ) : paginatedSorts.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="text-center h-24 text-muted-foreground">
+                                        No sorts found
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                paginatedSorts.map((sort) => (
+                                    <TableRow key={sort.sortId}>
+                                        <TableCell className="font-medium">{sort.sortNo}</TableCell>
+                                        <TableCell>{sort.weave}</TableCell>
+                                        <TableCell>{sort.reedCount} / {sort.picksInch1}</TableCell>
+                                        <TableCell>{sort.reedSpace}</TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex justify-end gap-2">
+                                                <Button variant="ghost" size="icon" onClick={() => handleEdit(sort)}>
+                                                    <Edit className="h-4 w-4" />
+                                                </Button>
+                                                <Button variant="ghost" size="icon" onClick={() => handleDelete(sort.sortId!)}>
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
+                                            </div>
+                                        </TableCell>
                                     </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {isLoading ? (
-                                        <TableRow>
-                                            <TableCell colSpan={5} className="text-center h-24 text-muted-foreground">
-                                                Loading...
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : filteredSorts.length === 0 ? (
-                                        <TableRow>
-                                            <TableCell colSpan={5} className="text-center h-24 text-muted-foreground">
-                                                No sorts found
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : (
-                                        filteredSorts.map((sort) => (
-                                            <TableRow key={sort.sortId}>
-                                                <TableCell className="font-medium">{sort.sortNo}</TableCell>
-                                                <TableCell>{sort.weave}</TableCell>
-                                                <TableCell>{sort.reedCount} / {sort.picksInch1}</TableCell>
-                                                <TableCell>{sort.reedSpace}</TableCell>
-                                                <TableCell className="text-right">
-                                                    <div className="flex justify-end gap-2">
-                                                        <Button variant="ghost" size="icon" onClick={() => handleEdit(sort)}>
-                                                            <Edit className="h-4 w-4" />
-                                                        </Button>
-                                                        <Button variant="ghost" size="icon" onClick={() => handleDelete(sort.sortId!)}>
-                                                            <Trash2 className="h-4 w-4 text-destructive" />
-                                                        </Button>
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </GlassCard>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
                 </div>
 
-                <div className="space-y-6">
-
-
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-2">Summary</h3>
-                        <div className="p-4 rounded-lg bg-primary/5 border border-primary/10">
-                            <div className="text-2xl font-bold text-primary">{sorts.length}</div>
-                            <div className="text-xs text-muted-foreground">Total Sorts</div>
-                        </div>
-                    </GlassCard>
-                </div>
-            </div>
+                {/* Pagination */}
+                <TablePagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalItems={filteredSorts.length}
+                    itemsPerPage={itemsPerPage}
+                    onPageChange={setCurrentPage}
+                    onItemsPerPageChange={handleItemsPerPageChange}
+                />
+            </GlassCard>
 
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                 <DialogContent className="max-w-4xl h-[90vh]">
@@ -275,7 +334,6 @@ export default function SortMasterPage() {
                                 <h4 className="font-semibold pt-4">Warp 2</h4>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2"><Label>Count</Label><Input value={formData.warpCount2} onChange={e => setFormData({ ...formData, warpCount2: e.target.value })} /></div>
-                                    {/* ... simplified for brevity, assume similar fields */}
                                     <div className="space-y-2"><Label>Material</Label><Input value={formData.warpMaterial2} onChange={e => setFormData({ ...formData, warpMaterial2: e.target.value })} /></div>
                                 </div>
                             </TabsContent>
@@ -286,7 +344,6 @@ export default function SortMasterPage() {
                                     <div className="space-y-2"><Label>Count</Label><Input value={formData.weftCount1} onChange={e => setFormData({ ...formData, weftCount1: e.target.value })} /></div>
                                     <div className="space-y-2"><Label>Material</Label><Input value={formData.weftMaterial1} onChange={e => setFormData({ ...formData, weftMaterial1: e.target.value })} /></div>
                                 </div>
-                                {/* Can add Weft 2 and 3 similarly */}
                             </TabsContent>
 
                             <TabsContent value="tech" className="space-y-4 py-4">

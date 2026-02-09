@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Download, Upload } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Plus, Edit, Trash2, Download, Upload, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { GlassCard } from '@/components/ui/glass-card';
+import { StatCard, StatsGrid } from '@/components/ui/stat-card';
+import { TablePagination } from '@/components/ui/table-pagination';
 import {
     Table,
     TableBody,
@@ -38,11 +40,22 @@ export default function ShiftMasterPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
 
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(25);
+
     const [formData, setFormData] = useState<ShiftMaster>({
         shiftName: '',
         startTime: '',
         endTime: ''
     });
+
+    // Calculate statistics
+    const stats = useMemo(() => {
+        return {
+            total: shifts.length,
+        };
+    }, [shifts]);
 
     const fetchShifts = async () => {
         setIsLoading(true);
@@ -63,8 +76,6 @@ export default function ShiftMasterPage() {
 
     const handleEdit = (shift: ShiftMaster) => {
         setEditingShift(shift);
-        // Ensure times are in HH:mm:ss format for input type="time" if needed, 
-        // though backend might return TimeSpan string "hh:mm:ss" which works generally.
         setFormData(shift);
         setIsDialogOpen(true);
     };
@@ -79,7 +90,7 @@ export default function ShiftMasterPage() {
         if (confirm('Are you sure you want to delete this shift?')) {
             try {
                 await deleteShiftMaster(id);
-                setShifts(prev => prev.filter(s => s.shiftId !== id)); // fix key mapping
+                setShifts(prev => prev.filter(s => s.shiftId !== id));
                 toast.success('Shift deleted successfully');
                 fetchShifts();
             } catch (error) {
@@ -114,11 +125,25 @@ export default function ShiftMasterPage() {
             const result = await bulkCreateShiftMasters(data);
             toast.success(result.message || `Imported ${data.length} records`);
             fetchShifts();
-            setIsImportOpen(false); // Close dialog on success
+            setIsImportOpen(false);
         } catch (error) {
             console.error("Shift import failed", error);
             toast.error("Import failed");
         }
+    };
+
+    // Paginated shifts
+    const paginatedShifts = useMemo(() => {
+        const startIndex = (currentPage - 1) * itemsPerPage;
+        const endIndex = startIndex + itemsPerPage;
+        return shifts.slice(startIndex, endIndex);
+    }, [shifts, currentPage, itemsPerPage]);
+
+    const totalPages = Math.ceil(shifts.length / itemsPerPage);
+
+    const handleItemsPerPageChange = (newItemsPerPage: number) => {
+        setItemsPerPage(newItemsPerPage);
+        setCurrentPage(1);
     };
 
     return (
@@ -139,61 +164,86 @@ export default function ShiftMasterPage() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="md:col-span-2 space-y-4">
-                    <GlassCard className="p-4">
-                        <div className="rounded-md border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Shift Name</TableHead>
-                                        <TableHead>Start Time</TableHead>
-                                        <TableHead>End Time</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
+            {/* Overall Summary Statistics */}
+            <GlassCard className="p-4 mb-6">
+                <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Overall Summary</h3>
+                <StatsGrid columns={3}>
+                    <StatCard
+                        title="Total Shifts"
+                        value={stats.total}
+                        icon={Clock}
+                    />
+                    <StatCard
+                        title="Active Shifts"
+                        value={stats.total}
+                        subtitle="All shifts configured"
+                    />
+                    <StatCard
+                        title="Coverage"
+                        value="24h"
+                        subtitle="Full day coverage"
+                    />
+                </StatsGrid>
+            </GlassCard>
+
+            {/* Main Table */}
+            <GlassCard className="p-4">
+                <div className="rounded-md border">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Shift Name</TableHead>
+                                <TableHead>Start Time</TableHead>
+                                <TableHead>End Time</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {isLoading ? (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="text-center h-24 text-muted-foreground">
+                                        Loading...
+                                    </TableCell>
+                                </TableRow>
+                            ) : paginatedShifts.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="text-center h-24 text-muted-foreground">
+                                        No shifts found
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                paginatedShifts.map((shift) => (
+                                    <TableRow key={shift.shiftId}>
+                                        <TableCell className="font-medium">{shift.shiftName}</TableCell>
+                                        <TableCell>{shift.startTime}</TableCell>
+                                        <TableCell>{shift.endTime}</TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex justify-end gap-2">
+                                                <Button variant="ghost" size="icon" onClick={() => handleEdit(shift)}>
+                                                    <Edit className="h-4 w-4" />
+                                                </Button>
+                                                <Button variant="ghost" size="icon" onClick={() => handleDelete(shift.shiftId!)}>
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
+                                            </div>
+                                        </TableCell>
                                     </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {isLoading ? (
-                                        <TableRow>
-                                            <TableCell colSpan={4} className="text-center h-24 text-muted-foreground">
-                                                Loading...
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : shifts.map((shift) => (
-                                        <TableRow key={shift.shiftId}>
-                                            <TableCell className="font-medium bg-primary/5 rounded-l-md">{shift.shiftName}</TableCell>
-                                            <TableCell>{shift.startTime}</TableCell>
-                                            <TableCell>{shift.endTime}</TableCell>
-                                            <TableCell className="text-right">
-                                                <div className="flex justify-end gap-2">
-                                                    <Button variant="ghost" size="icon" onClick={() => handleEdit(shift)}>
-                                                        <Edit className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button variant="ghost" size="icon" onClick={() => handleDelete(shift.shiftId!)}>
-                                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </GlassCard>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
                 </div>
 
-                <div className="space-y-6">
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-2">Statistics</h3>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="p-4 rounded-lg bg-primary/5 border border-primary/10">
-                                <div className="text-2xl font-bold text-primary">{shifts.length}</div>
-                                <div className="text-xs text-muted-foreground">Total Shifts</div>
-                            </div>
-                        </div>
-                    </GlassCard>
-                </div>
-            </div>
+                {/* Pagination */}
+                <TablePagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalItems={shifts.length}
+                    itemsPerPage={itemsPerPage}
+                    onPageChange={setCurrentPage}
+                    onItemsPerPageChange={handleItemsPerPageChange}
+                />
+            </GlassCard>
 
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                 <DialogContent className="sm:max-w-[425px]">
