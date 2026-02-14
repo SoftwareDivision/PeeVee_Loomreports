@@ -33,6 +33,7 @@ import {
     RefreshCw,
     Pin,
     PinOff,
+    Lock,
 } from "lucide-react";
 
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -48,6 +49,7 @@ import {
     ReportDefinition,
 } from "@/types/reports";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
 
 // Icon mapping
 const iconMap: Record<string, any> = {
@@ -63,6 +65,7 @@ const getIcon = (iconName: string) => iconMap[iconName] || Package;
 export default function Reports() {
     const navigate = useNavigate();
     const { isPinned, togglePin, pinnedReportDefinitions } = usePinnedReportsContext();
+    const { canAccessReport } = useAuth();
 
     const handlePinClick = async (e: React.MouseEvent, reportId: string) => {
         e.stopPropagation(); // Prevent card navigation
@@ -77,35 +80,53 @@ export default function Reports() {
     const renderReportCard = (report: ReportDefinition) => {
         const Icon = getIcon(report.icon);
         const pinned = isPinned(report.id);
+        const allowed = canAccessReport(report.requiredPermission);
 
         return (
             <motion.div
                 key={report.id}
-                whileHover={{ y: -5 }}
+                whileHover={allowed ? { y: -5 } : undefined}
                 transition={{ type: "spring", stiffness: 300 }}
             >
                 <Card
-                    className={`h-full cursor-pointer hover:shadow-lg transition-all border-border/50 bg-card/50 backdrop-blur-sm group relative ${pinned ? 'ring-2 ring-primary/20' : ''
+                    className={`h-full transition-all border-border/50 bg-card/50 backdrop-blur-sm group relative ${pinned ? 'ring-2 ring-primary/20' : ''
+                        } ${allowed
+                            ? 'cursor-pointer hover:shadow-lg'
+                            : 'opacity-60 cursor-not-allowed'
                         }`}
-                    onClick={() => navigate(report.href)}
+                    onClick={() => {
+                        if (allowed) navigate(report.href);
+                    }}
                 >
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className={`absolute top-2 right-2 h-8 w-8 z-10 opacity-0 group-hover:opacity-100 transition-opacity ${pinned ? 'opacity-100 text-primary' : 'text-muted-foreground'
-                            }`}
-                        onClick={(e) => handlePinClick(e, report.id)}
-                    >
-                        {pinned ? (
-                            <Pin className="h-4 w-4 fill-current" />
-                        ) : (
-                            <PinOff className="h-4 w-4" />
-                        )}
-                    </Button>
+                    {/* Lock badge for unauthorized cards */}
+                    {!allowed && (
+                        <div className="absolute top-2 right-2 z-10 flex items-center gap-1 bg-muted/80 backdrop-blur-sm rounded-full px-2 py-1">
+                            <Lock className="h-3 w-3 text-muted-foreground" />
+                            <span className="text-[10px] font-medium text-muted-foreground">Locked</span>
+                        </div>
+                    )}
+                    {/* Pin button - only show for allowed cards */}
+                    {allowed && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className={`absolute top-2 right-2 h-8 w-8 z-10 opacity-0 group-hover:opacity-100 transition-opacity ${pinned ? 'opacity-100 text-primary' : 'text-muted-foreground'
+                                }`}
+                            onClick={(e) => handlePinClick(e, report.id)}
+                        >
+                            {pinned ? (
+                                <Pin className="h-4 w-4 fill-current" />
+                            ) : (
+                                <PinOff className="h-4 w-4" />
+                            )}
+                        </Button>
+                    )}
                     <CardHeader className="flex flex-row items-center gap-4 space-y-0 pb-2">
-                        <div className={`h-10 w-10 rounded-lg flex items-center justify-center transition-colors ${pinned
-                                ? 'bg-primary/20 text-primary'
-                                : 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
+                        <div className={`h-10 w-10 rounded-lg flex items-center justify-center transition-colors ${!allowed
+                                ? 'bg-muted text-muted-foreground'
+                                : pinned
+                                    ? 'bg-primary/20 text-primary'
+                                    : 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
                             }`}>
                             <Icon className="h-6 w-6" />
                         </div>

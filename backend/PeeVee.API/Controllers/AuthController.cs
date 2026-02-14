@@ -26,7 +26,7 @@ namespace PeeVee.API.Controllers
         }
 
         [HttpPost("register")]
-        [Authorize]
+        [Authorize(Roles = "Administrator")]
         public async Task<IActionResult> Register(RegisterDto registerDto)
         {
             if (await _context.Users.AnyAsync(u => u.Email == registerDto.Email))
@@ -58,13 +58,27 @@ namespace PeeVee.API.Controllers
                 .Include(u => u.Role)
                 .SingleOrDefaultAsync(x => x.Email == loginDto.Email.ToLower());
 
-            if (user == null) return Unauthorized("Invalid email");
+            if (user == null) return Unauthorized("Invalid credentials");
 
             var hashedPassword = HashPassword(loginDto.Password);
-            if (user.PasswordHash != hashedPassword) return Unauthorized("Invalid password");
+            if (user.PasswordHash != hashedPassword) return Unauthorized("Invalid credentials");
 
             user.LastActive = DateTime.UtcNow;
             await _context.SaveChangesAsync();
+
+            // Fetch user's role permissions for frontend
+            var permissions = await _context.RolePermissions
+                .Where(rp => rp.RoleId == user.RoleId)
+                .Include(rp => rp.AppPage)
+                .Select(rp => new UserPermissionDto
+                {
+                    PageName = rp.AppPage.Name,
+                    Route = rp.AppPage.Route,
+                    CanView = rp.CanView,
+                    CanEdit = rp.CanEdit,
+                    CanDelete = rp.CanDelete
+                })
+                .ToListAsync();
 
             return new UserDto
             {
@@ -75,7 +89,8 @@ namespace PeeVee.API.Controllers
                 RoleName = user.Role?.Name,
                 Status = user.Status,
                 LastActive = user.LastActive,
-                Token = CreateToken(user)
+                Token = CreateToken(user),
+                Permissions = permissions
             };
         }
 

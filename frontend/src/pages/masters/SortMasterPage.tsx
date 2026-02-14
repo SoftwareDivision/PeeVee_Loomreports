@@ -27,6 +27,7 @@ import { MasterExcelUpload } from '@/components/masters/MasterExcelUpload';
 import { parseSortMaster } from '@/utils/masterParsers';
 import { SortMaster } from '@/types/masters';
 import { toast } from 'sonner';
+import PermissionDeniedDialog from '@/components/common/PermissionDeniedDialog';
 import {
     getSortMasters,
     createSortMaster,
@@ -35,7 +36,31 @@ import {
     bulkCreateSortMasters
 } from '@/services/masterService';
 
+import { useAuth } from '@/hooks/useAuth';
+
 export default function SortMasterPage() {
+    const { canEditPage, canDeletePage, isAdmin } = useAuth();
+    const canEdit = canEditPage('/masters/sort');
+    const canDelete = canDeletePage('/masters/sort');
+
+    const [isPermissionAlertOpen, setIsPermissionAlertOpen] = useState(false);
+
+    const checkPermission = (type: 'edit' | 'delete', action: () => void) => {
+        if (isAdmin) {
+            action();
+            return;
+        }
+        if (type === 'edit' && canEdit) {
+            action();
+            return;
+        }
+        if (type === 'delete' && canDelete) {
+            action();
+            return;
+        }
+        setIsPermissionAlertOpen(true);
+    };
+
     const [sorts, setSorts] = useState<SortMaster[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -186,11 +211,11 @@ export default function SortMasterPage() {
                     <p className="text-muted-foreground">Manage fabric sorts and technical specifications</p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => setIsImportOpen(true)}>
+                    <Button variant="outline" onClick={() => checkPermission('edit', () => setIsImportOpen(true))}>
                         <Upload className="mr-2 h-4 w-4" /> Import
                     </Button>
                     <Button variant="outline"><Download className="mr-2 h-4 w-4" /> Export</Button>
-                    <Button onClick={handleAdd}><Plus className="mr-2 h-4 w-4" /> Add Sort</Button>
+                    <Button onClick={() => checkPermission('edit', handleAdd)}><Plus className="mr-2 h-4 w-4" /> Add Sort</Button>
                 </div>
             </div>
 
@@ -261,10 +286,10 @@ export default function SortMasterPage() {
                                         <TableCell>{sort.reedSpace}</TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex justify-end gap-2">
-                                                <Button variant="ghost" size="icon" onClick={() => handleEdit(sort)}>
+                                                <Button variant="ghost" size="icon" onClick={() => checkPermission('edit', () => handleEdit(sort))}>
                                                     <Edit className="h-4 w-4" />
                                                 </Button>
-                                                <Button variant="ghost" size="icon" onClick={() => handleDelete(sort.sortId!)}>
+                                                <Button variant="ghost" size="icon" onClick={() => checkPermission('delete', () => handleDelete(sort.sortId!))}>
                                                     <Trash2 className="h-4 w-4 text-destructive" />
                                                 </Button>
                                             </div>
@@ -382,6 +407,11 @@ export default function SortMasterPage() {
                     </div>
                 </DialogContent>
             </Dialog>
+            {/* Permission Alert Dialog */}
+            <PermissionDeniedDialog
+                open={isPermissionAlertOpen}
+                onOpenChange={setIsPermissionAlertOpen}
+            />
         </div>
     );
 }

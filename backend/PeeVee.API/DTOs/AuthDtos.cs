@@ -38,8 +38,18 @@ namespace PeeVee.API.DTOs
         public string Status { get; set; }
         public string Token { get; set; }
         public DateTime LastActive { get; set; }
+        public List<UserPermissionDto> Permissions { get; set; }
     }
-    
+
+    public class UserPermissionDto
+    {
+        public string PageName { get; set; }
+        public string Route { get; set; }
+        public bool CanView { get; set; }
+        public bool CanEdit { get; set; }
+        public bool CanDelete { get; set; }
+    }
+
     public class UpdateUserDto
     {
         public string Name { get; set; }

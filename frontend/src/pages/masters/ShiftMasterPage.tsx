@@ -25,6 +25,7 @@ import { MasterExcelUpload } from '@/components/masters/MasterExcelUpload';
 import { parseShiftMaster } from '@/utils/masterParsers';
 import { ShiftMaster } from '@/types/masters';
 import { toast } from 'sonner';
+import PermissionDeniedDialog from '@/components/common/PermissionDeniedDialog';
 import {
     getShiftMasters,
     createShiftMaster,
@@ -33,7 +34,31 @@ import {
     bulkCreateShiftMasters
 } from '@/services/masterService';
 
+import { useAuth } from '@/hooks/useAuth';
+
 export default function ShiftMasterPage() {
+    const { canEditPage, canDeletePage, isAdmin } = useAuth();
+    const canEdit = canEditPage('/masters/shift');
+    const canDelete = canDeletePage('/masters/shift');
+
+    const [isPermissionAlertOpen, setIsPermissionAlertOpen] = useState(false);
+
+    const checkPermission = (type: 'edit' | 'delete', action: () => void) => {
+        if (isAdmin) {
+            action();
+            return;
+        }
+        if (type === 'edit' && canEdit) {
+            action();
+            return;
+        }
+        if (type === 'delete' && canDelete) {
+            action();
+            return;
+        }
+        setIsPermissionAlertOpen(true);
+    };
+
     const [shifts, setShifts] = useState<ShiftMaster[]>([]);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingShift, setEditingShift] = useState<ShiftMaster | null>(null);
@@ -156,11 +181,11 @@ export default function ShiftMasterPage() {
                     <p className="text-muted-foreground">Manage production shifts and timings</p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => setIsImportOpen(true)}>
+                    <Button variant="outline" onClick={() => checkPermission('edit', () => setIsImportOpen(true))}>
                         <Upload className="mr-2 h-4 w-4" /> Import
                     </Button>
                     <Button variant="outline"><Download className="mr-2 h-4 w-4" /> Export</Button>
-                    <Button onClick={handleAdd}><Plus className="mr-2 h-4 w-4" /> Add Shift</Button>
+                    <Button onClick={() => checkPermission('edit', handleAdd)}><Plus className="mr-2 h-4 w-4" /> Add Shift</Button>
                 </div>
             </div>
 
@@ -219,10 +244,10 @@ export default function ShiftMasterPage() {
                                         <TableCell>{shift.endTime}</TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex justify-end gap-2">
-                                                <Button variant="ghost" size="icon" onClick={() => handleEdit(shift)}>
+                                                <Button variant="ghost" size="icon" onClick={() => checkPermission('edit', () => handleEdit(shift))}>
                                                     <Edit className="h-4 w-4" />
                                                 </Button>
-                                                <Button variant="ghost" size="icon" onClick={() => handleDelete(shift.shiftId!)}>
+                                                <Button variant="ghost" size="icon" onClick={() => checkPermission('delete', () => handleDelete(shift.shiftId!))}>
                                                     <Trash2 className="h-4 w-4 text-destructive" />
                                                 </Button>
                                             </div>
@@ -308,6 +333,11 @@ export default function ShiftMasterPage() {
                     </div>
                 </DialogContent>
             </Dialog>
+            {/* Permission Alert Dialog */}
+            <PermissionDeniedDialog
+                open={isPermissionAlertOpen}
+                onOpenChange={setIsPermissionAlertOpen}
+            />
         </div>
     );
 }

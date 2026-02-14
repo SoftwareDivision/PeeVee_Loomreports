@@ -60,8 +60,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import PermissionDeniedDialog from '@/components/common/PermissionDeniedDialog';
 import { api } from "@/lib/api";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useAuth } from "@/hooks/useAuth";
 
 interface User {
     id: number;
@@ -88,6 +90,28 @@ export default function UserManagement() {
     const [isEditMode, setIsEditMode] = useState(false);
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+
+    const { canEditPage, canDeletePage, isAdmin } = useAuth();
+    const canEdit = canEditPage('/users');
+    const canDelete = canDeletePage('/users');
+
+    const [isPermissionAlertOpen, setIsPermissionAlertOpen] = useState(false);
+
+    const checkPermission = (type: 'edit' | 'delete', action: () => void) => {
+        if (isAdmin) {
+            action();
+            return;
+        }
+        if (type === 'edit' && canEdit) {
+            action();
+            return;
+        }
+        if (type === 'delete' && canDelete) {
+            action();
+            return;
+        }
+        setIsPermissionAlertOpen(true);
+    };
 
     // Form State
     const [formData, setFormData] = useState({
@@ -320,7 +344,7 @@ export default function UserManagement() {
                 </div>
                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                     <DialogTrigger asChild>
-                        <Button onClick={openCreateDialog} className="shrink-0 gap-2">
+                        <Button onClick={() => checkPermission('edit', openCreateDialog)} className="shrink-0 gap-2">
                             <UserPlus className="h-4 w-4" />
                             Add User
                         </Button>
@@ -610,13 +634,13 @@ export default function UserManagement() {
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                        <DropdownMenuItem onClick={() => openEditDialog(user)}>
+                                                        <DropdownMenuItem onClick={() => checkPermission('edit', () => openEditDialog(user))}>
                                                             <Edit2 className="mr-2 h-4 w-4" /> Edit Details
                                                         </DropdownMenuItem>
                                                         <DropdownMenuSeparator />
                                                         <DropdownMenuItem
                                                             className="text-destructive focus:text-destructive"
-                                                            onClick={() => handleDeleteUser(user.id)}
+                                                            onClick={() => checkPermission('delete', () => handleDeleteUser(user.id))}
                                                         >
                                                             <Trash2 className="mr-2 h-4 w-4" /> Delete User
                                                         </DropdownMenuItem>
@@ -630,6 +654,11 @@ export default function UserManagement() {
                     </ScrollArea>
                 </CardContent>
             </Card>
+            {/* Permission Alert Dialog */}
+            <PermissionDeniedDialog
+                open={isPermissionAlertOpen}
+                onOpenChange={setIsPermissionAlertOpen}
+            />
         </div>
     );
 }

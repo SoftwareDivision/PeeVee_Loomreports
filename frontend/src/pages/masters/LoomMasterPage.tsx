@@ -27,6 +27,7 @@ import { MasterExcelUpload } from '@/components/masters/MasterExcelUpload';
 import { parseLoomMaster } from '@/utils/masterParsers';
 import { LoomMaster } from '@/types/masters';
 import { toast } from 'sonner';
+import PermissionDeniedDialog from '@/components/common/PermissionDeniedDialog';
 import {
     getLoomMasters,
     createLoomMaster,
@@ -35,7 +36,31 @@ import {
     bulkCreateLoomMasters
 } from '@/services/masterService';
 
+import { useAuth } from '@/hooks/useAuth';
+
 export default function LoomMasterPage() {
+    const { canEditPage, canDeletePage, isAdmin } = useAuth();
+    const canEdit = canEditPage('/masters/loom');
+    const canDelete = canDeletePage('/masters/loom');
+
+    const [isPermissionAlertOpen, setIsPermissionAlertOpen] = useState(false);
+
+    const checkPermission = (type: 'edit' | 'delete', action: () => void) => {
+        if (isAdmin) {
+            action();
+            return;
+        }
+        if (type === 'edit' && canEdit) {
+            action();
+            return;
+        }
+        if (type === 'delete' && canDelete) {
+            action();
+            return;
+        }
+        setIsPermissionAlertOpen(true);
+    };
+
     const [looms, setLooms] = useState<LoomMaster[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -201,13 +226,13 @@ export default function LoomMasterPage() {
                     <p className="text-muted-foreground">Manage detailed loom configurations and specifications</p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => setIsImportOpen(true)}>
+                    <Button variant="outline" onClick={() => checkPermission('edit', () => setIsImportOpen(true))}>
                         <Upload className="mr-2 h-4 w-4" /> Import
                     </Button>
                     <Button variant="outline" onClick={() => { }}>
                         <Download className="mr-2 h-4 w-4" /> Export
                     </Button>
-                    <Button onClick={handleAdd}>
+                    <Button onClick={() => checkPermission('edit', handleAdd)}>
                         <Plus className="mr-2 h-4 w-4" /> Add Loom
                     </Button>
                 </div>
@@ -287,10 +312,10 @@ export default function LoomMasterPage() {
                                         <TableCell>{loom.loomWidth}</TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex justify-end gap-2">
-                                                <Button variant="ghost" size="icon" onClick={() => handleEdit(loom)}>
+                                                <Button variant="ghost" size="icon" onClick={() => checkPermission('edit', () => handleEdit(loom))}>
                                                     <Edit className="h-4 w-4" />
                                                 </Button>
-                                                <Button variant="ghost" size="icon" onClick={() => handleDelete(loom.loomId!)}>
+                                                <Button variant="ghost" size="icon" onClick={() => checkPermission('delete', () => handleDelete(loom.loomId!))}>
                                                     <Trash2 className="h-4 w-4 text-destructive" />
                                                 </Button>
                                             </div>
@@ -402,6 +427,11 @@ export default function LoomMasterPage() {
                     </div>
                 </DialogContent>
             </Dialog>
+            {/* Permission Alert Dialog */}
+            <PermissionDeniedDialog
+                open={isPermissionAlertOpen}
+                onOpenChange={setIsPermissionAlertOpen}
+            />
         </div>
     );
 }
