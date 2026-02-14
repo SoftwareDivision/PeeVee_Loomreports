@@ -43,6 +43,12 @@ export const api = {
             throw new Error("Unauthorized");
         }
 
+        if (response.status === 403) {
+            const reason = await response.text();
+            console.error(`403 Forbidden: ${reason}`);
+            throw new Error(`Forbidden: ${reason}`);
+        }
+
         return response;
     },
 

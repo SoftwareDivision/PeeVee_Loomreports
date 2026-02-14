@@ -17,6 +17,9 @@ namespace PeeVee.API.Models.Domain
         public decimal ShiftB { get; set; }
         public decimal ShiftC { get; set; }
 
+        public decimal TotalProduction { get; set; } // Calculated
+
+        public string? Remarks { get; set; }
         public bool IsManualEntry { get; set; }
     }
 }

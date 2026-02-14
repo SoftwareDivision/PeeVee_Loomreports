@@ -1,16 +1,17 @@
-import { useState, useEffect } from 'react';
-import { format } from 'date-fns';
+import { useState, useEffect, useMemo } from 'react';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { RefreshCw, Filter, Printer, Download, Plus, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
-import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { useAuth } from '@/hooks/useAuth';
 import { ExcelImportModal } from '@/components/reports/ExcelImportModal';
 import { MachineWiseForm } from '@/components/reports/forms/MachineWiseForm';
+import { DateRange } from 'react-day-picker';
 
 interface MachineProductionData {
   id: number;
@@ -19,13 +20,25 @@ interface MachineProductionData {
   shiftA: number;
   shiftB: number;
   shiftC: number;
+  totalProduction: number;
+  remarks?: string;
   isManualEntry: boolean;
 }
 
 export default function MachineWiseReport() {
   const [data, setData] = useState<MachineProductionData[]>([]);
+  const [summary, setSummary] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Filter States
+  const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [date, setDate] = useState<Date>(new Date());
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: startOfMonth(new Date()),
+    to: endOfMonth(new Date())
+  });
+  const [searchTerm, setSearchTerm] = useState('');
+
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
 
@@ -35,10 +48,32 @@ export default function MachineWiseReport() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await api.get(`/api/Reports/machine-wise?date=${format(date, 'yyyy-MM-dd')}`);
+      let queryParams = '';
+      if (filterMode === 'current') {
+        queryParams = `date=${format(date, 'yyyy-MM-dd')}`;
+      } else if (filterMode === 'month') {
+        queryParams = `startDate=${format(startOfMonth(date), 'yyyy-MM-dd')}&endDate=${format(endOfMonth(date), 'yyyy-MM-dd')}`;
+      } else if (filterMode === 'custom' && dateRange?.from) {
+        const start = format(dateRange.from, 'yyyy-MM-dd');
+        const end = dateRange.to ? format(dateRange.to, 'yyyy-MM-dd') : start;
+        queryParams = `startDate=${start}&endDate=${end}`;
+      } else {
+        // Fallback or invalid state
+        queryParams = `date=${format(new Date(), 'yyyy-MM-dd')}`;
+      }
+
+      const [res, summaryRes] = await Promise.all([
+        api.get(`/api/Reports/machine-wise?${queryParams}`),
+        api.get(`/api/Reports/machine-production/summary?month=${date.getMonth() + 1}&year=${date.getFullYear()}`)
+      ]);
+
       if (res.ok) {
         const json = await res.json();
         setData(json.machines || []);
+      }
+      if (summaryRes.ok) {
+        const summaryJson = await summaryRes.json();
+        setSummary(summaryJson);
       }
     } catch (error) {
       console.error(error);
@@ -50,14 +85,24 @@ export default function MachineWiseReport() {
 
   useEffect(() => {
     fetchData();
-  }, [date]);
+  }, [date, filterMode, dateRange]); // Refetch on any filter change
+
+  // Filter Data Client-Side
+  const filteredData = useMemo(() => {
+    if (!searchTerm) return data;
+    const lower = searchTerm.toLowerCase();
+    return data.filter(item =>
+      item.machineName.toLowerCase().includes(lower) ||
+      item.remarks?.toLowerCase().includes(lower)
+    );
+  }, [data, searchTerm]);
 
   const handleExport = () => {
-    if (!data.length) return;
-    const csvHeader = 'Machine,Shift A,Shift B,Shift C,Total\n';
-    const csvRows = data.map(item => {
-      const total = (item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0);
-      return `${item.machineName},${item.shiftA},${item.shiftB},${item.shiftC},${total}`
+    if (!filteredData.length) return;
+    const csvHeader = 'Machine,Shift A,Shift B,Shift C,Total,Remarks\n';
+    const csvRows = filteredData.map(item => {
+      const total = item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0));
+      return `${item.machineName},${item.shiftA},${item.shiftB},${item.shiftC},${total},${item.remarks || ''}`
     }).join('\n');
 
     const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
@@ -68,10 +113,12 @@ export default function MachineWiseReport() {
     a.click();
     URL.revokeObjectURL(url);
   };
+  // ... existing print/import/add handlers ...
 
   const handlePrint = () => window.print();
 
   const handleImport = async (importedData: any[]) => {
+    // ... existing logic
     try {
       const payload = importedData.map(d => ({
         ...d,
@@ -79,6 +126,7 @@ export default function MachineWiseReport() {
         shiftA: Number(d.shiftA || 0),
         shiftB: Number(d.shiftB || 0),
         shiftC: Number(d.shiftC || 0),
+        remarks: d.remarks || "",
       }));
 
       const res = await api.post('/api/Reports/machine-wise/bulk', payload);
@@ -117,12 +165,11 @@ export default function MachineWiseReport() {
     }
   };
 
-
-  // Chart Data: Summarize Production by Shift
+  // Chart Data: Summarize Production by Shift (using filtered data)
   const chartData = [
-    { name: 'Shift A', Production: data.reduce((acc, curr) => acc + (curr.shiftA || 0), 0) },
-    { name: 'Shift B', Production: data.reduce((acc, curr) => acc + (curr.shiftB || 0), 0) },
-    { name: 'Shift C', Production: data.reduce((acc, curr) => acc + (curr.shiftC || 0), 0) },
+    { name: 'Shift A', Production: filteredData.reduce((acc, curr) => acc + (curr.shiftA || 0), 0) },
+    { name: 'Shift B', Production: filteredData.reduce((acc, curr) => acc + (curr.shiftB || 0), 0) },
+    { name: 'Shift C', Production: filteredData.reduce((acc, curr) => acc + (curr.shiftC || 0), 0) },
   ];
 
   const columns = [
@@ -131,15 +178,16 @@ export default function MachineWiseReport() {
     { key: 'shiftB' as const, header: 'Shift B', align: 'right' as const, render: (v: unknown) => (v as number)?.toLocaleString() },
     { key: 'shiftC' as const, header: 'Shift C', align: 'right' as const, render: (v: unknown) => (v as number)?.toLocaleString() },
     {
-      key: 'total' as const, header: 'Total', align: 'right' as const, render: (_: unknown, row: MachineProductionData) =>
-        ((row.shiftA || 0) + (row.shiftB || 0) + (row.shiftC || 0)).toLocaleString()
+      key: 'totalProduction' as const, header: 'Total', align: 'right' as const, render: (v: unknown, row: MachineProductionData) =>
+        (v as number || ((row.shiftA || 0) + (row.shiftB || 0) + (row.shiftC || 0))).toLocaleString()
     },
+    { key: 'remarks' as const, header: 'Remarks' },
   ];
 
   return (
     <ReportContainer
       title="Machine Production Report"
-      description={`Production details per machine • ${format(date, 'MMM d, yyyy')}`}
+      description={`Production details per machine • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
@@ -159,24 +207,59 @@ export default function MachineWiseReport() {
           </ResponsiveContainer>
         </div>
       }
-      tableView={<DataTable data={data} columns={columns} />}
+      tableView={<DataTable data={filteredData} columns={columns} />}
     >
-      <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <ReportFilterBar
-          date={date}
-          onDateChange={setDate}
-          onRefresh={fetchData}
-          loading={loading}
-          showShift={false}
-        />
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {summary.length > 0 && (
+            <>
+              <div className="bg-card border rounded-lg p-4 shadow-sm">
+                <p className="text-sm font-medium text-muted-foreground">Highest Production</p>
+                <p className="text-2xl font-bold">
+                  {Math.max(...summary.map(s => s.upToDateTotal)).toLocaleString()}
+                </p>
+              </div>
+              <div className="bg-card border rounded-lg p-4 shadow-sm">
+                <p className="text-sm font-medium text-muted-foreground">Total Month Production</p>
+                <p className="text-2xl font-bold">
+                  {summary.reduce((acc, curr) => acc + curr.upToDateTotal, 0).toLocaleString()}
+                </p>
+              </div>
+              <div className="bg-card border rounded-lg p-4 shadow-sm">
+                <p className="text-sm font-medium text-muted-foreground">Avg Production / Day</p>
+                <p className="text-2xl font-bold">
+                  {(summary.reduce((acc, curr) => acc + curr.upToDateTotal, 0) / (summary[0]?.daysCount || 1)).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                </p>
+              </div>
+            </>
+          )}
+        </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
-            <Upload className="h-4 w-4 mr-2" /> Import Excel
-          </Button>
-          <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
-            <Plus className="h-4 w-4 mr-2" /> Add Entry
-          </Button>
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <ReportFilterBar
+            filterMode={filterMode}
+            onFilterModeChange={setFilterMode}
+            date={date}
+            onDateChange={setDate}
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+            searchTerm={searchTerm}
+            onSearchChange={setSearchTerm}
+            showSearch={true}
+            onRefresh={fetchData}
+            loading={loading}
+            showShift={false}
+            className="flex-1"
+          />
+
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
+              <Upload className="h-4 w-4 mr-2" /> Import Excel
+            </Button>
+            <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
+              <Plus className="h-4 w-4 mr-2" /> Add Entry
+            </Button>
+          </div>
         </div>
       </div>
 

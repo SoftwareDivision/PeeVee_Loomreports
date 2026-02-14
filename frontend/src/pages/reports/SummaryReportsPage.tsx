@@ -1,11 +1,15 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { Loader2, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import {
+  BarChart, Bar, LineChart, Line, ComposedChart, Area,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell
+} from 'recharts';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTable } from '@/components/reports/DataTable';
 import { api } from '@/lib/api';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 interface SummaryReport {
   rpm: { shed: string; avgRPM: number; targetRPM: number; variance: number; loomCount: number }[];
@@ -145,22 +149,95 @@ export default function SummaryReportsPage() {
           </TabsContent>
 
           <TabsContent value="production">
+            <div className="h-[300px] mb-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.production}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }} />
+                  <Legend />
+                  <Bar dataKey="today" fill="hsl(142, 71%, 45%)" radius={[4, 4, 0, 0]} name="Today (m)" />
+                  <Bar dataKey="avgDaily" fill="hsl(262, 83%, 58%)" radius={[4, 4, 0, 0]} name="Avg Daily (m)" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
             <DataTable data={data.production} columns={prodCols} keyField="shed" />
           </TabsContent>
 
           <TabsContent value="epi-ppi">
+            <div className="h-[300px] mb-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.epiPpi}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }} />
+                  <Legend />
+                  <Bar dataKey="avgEPI" fill="hsl(142, 71%, 45%)" radius={[4, 4, 0, 0]} name="Avg EPI" />
+                  <Bar dataKey="avgPPI" fill="hsl(217, 91%, 60%)" radius={[4, 4, 0, 0]} name="Avg PPI" />
+                  <Bar dataKey="avgReedCount" fill="hsl(36, 100%, 50%)" radius={[4, 4, 0, 0]} name="Avg Reed Count" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
             <DataTable data={data.epiPpi} columns={epiCols} keyField="shed" />
           </TabsContent>
 
           <TabsContent value="efficiency">
+            <div className="h-[300px] mb-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={data.efficiency}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} domain={[0, 100]} />
+                  <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }} />
+                  <Legend />
+                  <Bar dataKey="today" fill="hsl(262, 83%, 58%)" radius={[4, 4, 0, 0]} name="Today %" />
+                  <Bar dataKey="mtd" fill="hsl(217, 91%, 60%)" radius={[4, 4, 0, 0]} name="MTD %" />
+                  <Line type="monotone" dataKey="target" stroke="#ef4444" strokeWidth={2} dot={false} name="Target %" />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
             <DataTable data={data.efficiency} columns={effCols} keyField="shed" />
           </TabsContent>
 
           <TabsContent value="ktg-gtg">
+            <div className="h-[300px] mb-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.ktgGtg}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }} />
+                  <Legend />
+                  <Bar dataKey="knotting" stackId="a" fill="hsl(201, 68%, 51%)" radius={[0, 0, 4, 4]} name="Knotting (hrs)" />
+                  <Bar dataKey="gaitting" stackId="a" fill="hsl(36, 100%, 50%)" radius={[4, 4, 0, 0]} name="Gaitting (hrs)" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
             <DataTable data={data.ktgGtg} columns={ktgCols} keyField="shed" />
           </TabsContent>
 
           <TabsContent value="overall">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+              {data.overall.map((item, index) => (
+                <Card key={index} className="bg-card/50">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      {item.metric}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold flex items-baseline gap-1">
+                      {item.value.toLocaleString()}
+                      <span className="text-sm font-normal text-muted-foreground">{item.unit}</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            {/* Keeping table as detailed view if needed, or remove it. User asked for graphical representation, cards are better. */}
+            <h3 className="text-lg font-semibold mb-2">Detailed Metrics</h3>
             <DataTable data={data.overall} columns={overallCols} keyField="metric" />
           </TabsContent>
         </Tabs>

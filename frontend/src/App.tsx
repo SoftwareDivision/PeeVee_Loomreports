@@ -30,6 +30,7 @@ import ShiftWiseReport from "./pages/reports/ShiftWiseReport";
 import AverageReportsPage from "./pages/reports/AverageReportsPage";
 import ReedSpaceReportsPage from "./pages/reports/ReedSpaceReportsPage";
 import SummaryReportsPage from "./pages/reports/SummaryReportsPage";
+import ShedWiseSummaryReport from "./pages/reports/ShedWiseSummaryReport";
 
 // Count & Loom, Technical, Loom Details
 import CountReportsPage from "./pages/reports/CountReportsPage";
@@ -110,6 +111,9 @@ const App = () => (
                 <Route path="/reports/avg-epi" element={<TechnicalAverageReportsPage />} />
                 <Route path="/reports/avg-ppi" element={<TechnicalAverageReportsPage />} />
                 <Route path="/reports/avg-reed-count" element={<TechnicalAverageReportsPage />} />
+
+                {/* Shed-wise Summary Report */}
+                <Route path="/reports/shed-wise-summary" element={<ShedWiseSummaryReport />} />
 
                 {/* Import & Masters */}
                 <Route path="/import" element={<ImportPage />} />

@@ -1,16 +1,17 @@
-import { useState, useEffect } from 'react';
-import { format } from 'date-fns';
-import { RefreshCw, Filter, Plus, Printer, Download, Upload } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { RefreshCw, Filter, Plus, PieChart as PieChartIcon, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
-import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import { useAuth } from '@/hooks/useAuth';
 import { ExcelImportModal } from '@/components/reports/ExcelImportModal';
 import { DetentionForm } from '@/components/reports/forms/DetentionForm';
+import { DateRange } from 'react-day-picker';
 
 interface DetentionData {
   id: number;
@@ -18,36 +19,56 @@ interface DetentionData {
   shift: string;
   loomNo: number;
   beamKnotting: number;
-  beamGaitting: number;
   electrical: number;
-  general: number;
-  powerFailure: number;
-  compressor: number;
-  labourShort: number;
+  mechanical: number;
   other: number;
+  totalDetention: number;
   remarks: string;
+  isManualEntry: boolean;
 }
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
 
 export default function DetentionReport() {
   const [data, setData] = useState<DetentionData[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Filter States
+  const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [date, setDate] = useState<Date>(new Date());
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: startOfMonth(new Date()),
+    to: endOfMonth(new Date())
+  });
   const [shift, setShift] = useState<string>("All");
+  const [searchTerm, setSearchTerm] = useState('');
+
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
 
   const { hasPermission } = useAuth();
-  const canWrite = hasPermission('write:detentions') || true;
+  const canWrite = hasPermission('write:detention') || true;
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const query = new URLSearchParams({
-        date: format(date, 'yyyy-MM-dd'),
-        ...(shift !== "All" && { shift })
-      });
+      const params = new URLSearchParams();
 
-      const res = await api.get(`/api/Reports/detentions?${query}`);
+      if (shift !== "All") params.append('shift', shift);
+
+      if (filterMode === 'current') {
+        params.append('date', format(date, 'yyyy-MM-dd'));
+      } else if (filterMode === 'month') {
+        params.append('startDate', format(startOfMonth(date), 'yyyy-MM-dd'));
+        params.append('endDate', format(endOfMonth(date), 'yyyy-MM-dd'));
+      } else if (filterMode === 'custom' && dateRange?.from) {
+        params.append('startDate', format(dateRange.from, 'yyyy-MM-dd'));
+        params.append('endDate', dateRange.to ? format(dateRange.to, 'yyyy-MM-dd') : format(dateRange.from, 'yyyy-MM-dd'));
+      } else {
+        params.append('date', format(new Date(), 'yyyy-MM-dd'));
+      }
+
+      const res = await api.get(`/api/Reports/detentions?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();
         setData(json);
@@ -62,13 +83,23 @@ export default function DetentionReport() {
 
   useEffect(() => {
     fetchData();
-  }, [date, shift]);
+  }, [date, shift, filterMode, dateRange]);
+
+  // Client-side filtering
+  const filteredData = useMemo(() => {
+    if (!searchTerm) return data;
+    const lower = searchTerm.toLowerCase();
+    return data.filter(item =>
+      item.loomNo.toString().includes(lower) ||
+      item.remarks?.toLowerCase().includes(lower)
+    );
+  }, [data, searchTerm]);
 
   const handleExport = () => {
-    if (!data.length) return;
-    const csvHeader = 'Loom No,Beam Ktg,Beam Gtg,Ele,Gen,Pwr Fail,Comp,Labor,Other,Remarks\n';
-    const csvRows = data.map(r =>
-      `${r.loomNo},${r.beamKnotting},${r.beamGaitting},${r.electrical},${r.general},${r.powerFailure},${r.compressor},${r.labourShort},${r.other},"${r.remarks || ''}"`
+    if (!filteredData.length) return;
+    const csvHeader = 'Date,Shift,Loom No,Beam Knotting,Electrical,Mechanical,Other,Total,Remarks\n';
+    const csvRows = filteredData.map(r =>
+      `${format(new Date(r.date), 'dd-MMM-yyyy')},${r.shift},${r.loomNo},${r.beamKnotting},${r.electrical},${r.mechanical},${r.other},${r.totalDetention},"${r.remarks || ''}"`
     ).join('\n');
 
     const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
@@ -89,13 +120,11 @@ export default function DetentionReport() {
         date: new Date(d.date).toISOString(),
         loomNo: Number(d.loomNo),
         beamKnotting: Number(d.beamKnotting || 0),
-        beamGaitting: Number(d.beamGaitting || 0),
         electrical: Number(d.electrical || 0),
-        general: Number(d.general || 0),
-        powerFailure: Number(d.powerFailure || 0),
-        compressor: Number(d.compressor || 0),
-        labourShort: Number(d.labourShort || 0),
+        mechanical: Number(d.mechanical || 0),
         other: Number(d.other || 0),
+        remarks: d.remarks || "",
+        isManualEntry: false,
       }));
 
       const res = await api.post('/api/Reports/detentions/bulk', payload);
@@ -118,13 +147,10 @@ export default function DetentionReport() {
         date: new Date(entryData.date).toISOString(),
         loomNo: Number(entryData.loomNo),
         beamKnotting: Number(entryData.beamKnotting || 0),
-        beamGaitting: Number(entryData.beamGaitting || 0),
         electrical: Number(entryData.electrical || 0),
-        general: Number(entryData.general || 0),
-        powerFailure: Number(entryData.powerFailure || 0),
-        compressor: Number(entryData.compressor || 0),
-        labourShort: Number(entryData.labourShort || 0),
+        mechanical: Number(entryData.mechanical || 0),
         other: Number(entryData.other || 0),
+        isManualEntry: true,
       };
 
       const res = await api.post('/api/Reports/detentions', payload);
@@ -140,66 +166,82 @@ export default function DetentionReport() {
     }
   };
 
-  // Chart Data: Sum by Reason
-  // This aggregation assumes we want totals for the filtered view
+  // Chart Data (using filtered data)
   const chartData = [
-    { name: 'Beam Ktg', value: data.reduce((acc, curr) => acc + (curr.beamKnotting || 0), 0) },
-    { name: 'Beam Gtg', value: data.reduce((acc, curr) => acc + (curr.beamGaitting || 0), 0) },
-    { name: 'Electrical', value: data.reduce((acc, curr) => acc + (curr.electrical || 0), 0) },
-    { name: 'General', value: data.reduce((acc, curr) => acc + (curr.general || 0), 0) },
-    { name: 'Pwr Fail', value: data.reduce((acc, curr) => acc + (curr.powerFailure || 0), 0) },
-    { name: 'Compressor', value: data.reduce((acc, curr) => acc + (curr.compressor || 0), 0) },
-    { name: 'Labor', value: data.reduce((acc, curr) => acc + (curr.labourShort || 0), 0) },
-    { name: 'Other', value: data.reduce((acc, curr) => acc + (curr.other || 0), 0) },
+    { name: 'Beam Knotting', value: filteredData.reduce((acc, curr) => acc + curr.beamKnotting, 0) },
+    { name: 'Electrical', value: filteredData.reduce((acc, curr) => acc + curr.electrical, 0) },
+    { name: 'Mechanical', value: filteredData.reduce((acc, curr) => acc + curr.mechanical, 0) },
+    { name: 'Other', value: filteredData.reduce((acc, curr) => acc + curr.other, 0) },
   ].filter(d => d.value > 0);
 
   const columns = [
+    { key: 'date' as const, header: 'Date', render: (val: unknown) => format(new Date(val as string), 'dd-MMM-yyyy') },
+    { key: 'shift' as const, header: 'Shift' },
     { key: 'loomNo' as const, header: 'Loom No', sortable: true },
-    { key: 'beamKnotting' as const, header: 'Beam Ktg', align: 'right' as const },
-    { key: 'beamGaitting' as const, header: 'Beam Gtg', align: 'right' as const },
+    { key: 'beamKnotting' as const, header: 'Beam Knotting', align: 'right' as const },
     { key: 'electrical' as const, header: 'Electrical', align: 'right' as const },
-    { key: 'general' as const, header: 'General', align: 'right' as const },
-    { key: 'powerFailure' as const, header: 'Pwr Fail', align: 'right' as const },
-    { key: 'compressor' as const, header: 'Comp', align: 'right' as const },
-    { key: 'labourShort' as const, header: 'Labor', align: 'right' as const },
+    { key: 'mechanical' as const, header: 'Mechanical', align: 'right' as const },
     { key: 'other' as const, header: 'Other', align: 'right' as const },
+    { key: 'totalDetention' as const, header: 'Total (Min)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(0) },
     { key: 'remarks' as const, header: 'Remarks' },
   ];
 
   return (
     <ReportContainer
       title="Detention Report"
-      description={`Stop minutes analysis • ${format(date, 'MMM d, yyyy')}`}
+      description={`Daily activity log • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
-        <div className="h-[350px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <Tooltip
-                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
-                cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
-              />
-              <Legend />
-              <Bar dataKey="value" name="Minutes" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} barSize={50} />
-            </BarChart>
-          </ResponsiveContainer>
+        <div className="h-[350px] flex items-center justify-center">
+          {chartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={false}
+                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                  outerRadius={120}
+                  fill="#8884d8"
+                  dataKey="value"
+                >
+                  {chartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <RechartsTooltip />
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="text-muted-foreground flex flex-col items-center">
+              <PieChartIcon className="h-12 w-12 mb-2 opacity-20" />
+              <span>No data to display</span>
+            </div>
+          )}
         </div>
       }
-      tableView={<DataTable data={data} columns={columns} />}
+      tableView={<DataTable data={filteredData} columns={columns} />}
     >
       <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
         <ReportFilterBar
+          filterMode={filterMode}
+          onFilterModeChange={setFilterMode}
           date={date}
           onDateChange={setDate}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
           shift={shift}
           onShiftChange={setShift}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          showSearch={true}
           onRefresh={fetchData}
           loading={loading}
           showShift={true}
+          className="flex-1"
         />
 
         <div className="flex items-center gap-2">

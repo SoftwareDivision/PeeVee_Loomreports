@@ -25,6 +25,8 @@ namespace PeeVee.API.Models.Domain
         public decimal LabourShort { get; set; }
         public decimal Other { get; set; }
 
+        public decimal TotalDetention { get; set; } // Calculated
+
         public string? Remarks { get; set; }
         public bool IsManualEntry { get; set; }
         

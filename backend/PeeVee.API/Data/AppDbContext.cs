@@ -48,6 +48,38 @@ namespace PeeVee.API.Data
                 .WithMany()
                 .HasForeignKey(rp => rp.AppPageId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // Decimal Precision Configuration
+            modelBuilder.Entity<KnottingGaittingData>()
+                .Property(p => p.TimeHours).HasColumnType("decimal(18, 2)");
+
+            modelBuilder.Entity<MachineProductionData>()
+                .Property(p => p.ShiftA).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<MachineProductionData>()
+                .Property(p => p.ShiftB).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<MachineProductionData>()
+                .Property(p => p.ShiftC).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<MachineProductionData>()
+                .Property(p => p.TotalProduction).HasColumnType("decimal(18, 2)");
+
+            modelBuilder.Entity<DetentionData>()
+                .Property(p => p.BeamKnotting).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<DetentionData>()
+                .Property(p => p.BeamGaitting).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<DetentionData>()
+                .Property(p => p.Electrical).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<DetentionData>()
+                .Property(p => p.General).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<DetentionData>()
+                .Property(p => p.PowerFailure).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<DetentionData>()
+                .Property(p => p.Compressor).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<DetentionData>()
+                .Property(p => p.LabourShort).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<DetentionData>()
+                .Property(p => p.Other).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<DetentionData>()
+                .Property(p => p.TotalDetention).HasColumnType("decimal(18, 2)");
         }
     }
 }

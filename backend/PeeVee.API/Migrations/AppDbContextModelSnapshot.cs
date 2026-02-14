@@ -22,7 +22,7 @@ namespace PeeVee.API.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("PeeVee.API.Models.AppPage", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.AppPages", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -43,7 +43,7 @@ namespace PeeVee.API.Migrations
                     b.ToTable("AppPages");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.DailyProduction", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.DailyProduction", b =>
                 {
                     b.Property<int>("ProductionId")
                         .ValueGeneratedOnAdd()
@@ -93,7 +93,7 @@ namespace PeeVee.API.Migrations
                     b.ToTable("DailyProduction");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.DetentionData", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.DetentionData", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -101,14 +101,14 @@ namespace PeeVee.API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<double?>("BeamGaitting")
-                        .HasColumnType("float");
+                    b.Property<decimal>("BeamGaitting")
+                        .HasColumnType("decimal(18, 2)");
 
-                    b.Property<double?>("BeamKnotting")
-                        .HasColumnType("float");
+                    b.Property<decimal>("BeamKnotting")
+                        .HasColumnType("decimal(18, 2)");
 
-                    b.Property<double?>("Compressor")
-                        .HasColumnType("float");
+                    b.Property<decimal>("Compressor")
+                        .HasColumnType("decimal(18, 2)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -116,26 +116,26 @@ namespace PeeVee.API.Migrations
                     b.Property<DateTime>("Date")
                         .HasColumnType("datetime2");
 
-                    b.Property<double?>("Electrical")
-                        .HasColumnType("float");
+                    b.Property<decimal>("Electrical")
+                        .HasColumnType("decimal(18, 2)");
 
-                    b.Property<double?>("General")
-                        .HasColumnType("float");
+                    b.Property<decimal>("General")
+                        .HasColumnType("decimal(18, 2)");
 
                     b.Property<bool>("IsManualEntry")
                         .HasColumnType("bit");
 
-                    b.Property<double?>("LabourShort")
-                        .HasColumnType("float");
+                    b.Property<decimal>("LabourShort")
+                        .HasColumnType("decimal(18, 2)");
 
                     b.Property<int>("LoomNo")
                         .HasColumnType("int");
 
-                    b.Property<double?>("Other")
-                        .HasColumnType("float");
+                    b.Property<decimal>("Other")
+                        .HasColumnType("decimal(18, 2)");
 
-                    b.Property<double?>("PowerFailure")
-                        .HasColumnType("float");
+                    b.Property<decimal>("PowerFailure")
+                        .HasColumnType("decimal(18, 2)");
 
                     b.Property<string>("Remarks")
                         .HasColumnType("nvarchar(max)");
@@ -144,12 +144,15 @@ namespace PeeVee.API.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<decimal>("TotalDetention")
+                        .HasColumnType("decimal(18, 2)");
+
                     b.HasKey("Id");
 
                     b.ToTable("DetentionData");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.KnottingGaittingData", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.KnottingGaittingData", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -157,8 +160,15 @@ namespace PeeVee.API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("ActivityType")
+                    b.Property<string>("Category")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime>("Date")
                         .HasColumnType("datetime2");
@@ -173,18 +183,17 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Shift")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<double?>("TimeHours")
-                        .HasColumnType("float");
+                    b.Property<decimal>("TimeHours")
+                        .HasColumnType("decimal(18, 2)");
 
                     b.HasKey("Id");
 
                     b.ToTable("KnottingGaittingData");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.LoomGroup", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.LoomGroups", b =>
                 {
                     b.Property<int>("GroupId")
                         .ValueGeneratedOnAdd()
@@ -211,7 +220,7 @@ namespace PeeVee.API.Migrations
                     b.ToTable("LoomGroups");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.LoomMaster", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.LoomMaster", b =>
                 {
                     b.Property<int>("LoomId")
                         .ValueGeneratedOnAdd()
@@ -245,7 +254,7 @@ namespace PeeVee.API.Migrations
                     b.ToTable("LoomMaster");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.MachineProductionData", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.MachineProductionData", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -263,42 +272,27 @@ namespace PeeVee.API.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<double>("ShiftA")
-                        .HasColumnType("float");
+                    b.Property<string>("Remarks")
+                        .HasColumnType("nvarchar(max)");
 
-                    b.Property<double>("ShiftB")
-                        .HasColumnType("float");
+                    b.Property<decimal>("ShiftA")
+                        .HasColumnType("decimal(18, 2)");
 
-                    b.Property<double>("ShiftC")
-                        .HasColumnType("float");
+                    b.Property<decimal>("ShiftB")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<decimal>("ShiftC")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<decimal>("TotalProduction")
+                        .HasColumnType("decimal(18, 2)");
 
                     b.HasKey("Id");
 
                     b.ToTable("MachineProductionData");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.Role", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Roles");
-                });
-
-            modelBuilder.Entity("PeeVee.API.Models.RolePermission", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.RolePermissions", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -330,7 +324,28 @@ namespace PeeVee.API.Migrations
                     b.ToTable("RolePermissions");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.ShiftMaster", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.Roles", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Roles");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.Domain.ShiftMaster", b =>
                 {
                     b.Property<int>("ShiftId")
                         .ValueGeneratedOnAdd()
@@ -362,7 +377,7 @@ namespace PeeVee.API.Migrations
                     b.ToTable("ShiftMaster");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.SortMaster", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.SortMaster", b =>
                 {
                     b.Property<int>("SortId")
                         .ValueGeneratedOnAdd()
@@ -484,7 +499,7 @@ namespace PeeVee.API.Migrations
                     b.ToTable("SortMaster");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.User", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.Users", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -524,15 +539,15 @@ namespace PeeVee.API.Migrations
                     b.ToTable("Users");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.RolePermission", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.RolePermissions", b =>
                 {
-                    b.HasOne("PeeVee.API.Models.AppPage", "AppPage")
+                    b.HasOne("PeeVee.API.Models.Domain.AppPages", "AppPage")
                         .WithMany()
                         .HasForeignKey("AppPageId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("PeeVee.API.Models.Role", "Role")
+                    b.HasOne("PeeVee.API.Models.Domain.Roles", "Role")
                         .WithMany("Permissions")
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -543,16 +558,16 @@ namespace PeeVee.API.Migrations
                     b.Navigation("Role");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.User", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.Users", b =>
                 {
-                    b.HasOne("PeeVee.API.Models.Role", "Role")
+                    b.HasOne("PeeVee.API.Models.Domain.Roles", "Role")
                         .WithMany()
                         .HasForeignKey("RoleId");
 
                     b.Navigation("Role");
                 });
 
-            modelBuilder.Entity("PeeVee.API.Models.Role", b =>
+            modelBuilder.Entity("PeeVee.API.Models.Domain.Roles", b =>
                 {
                     b.Navigation("Permissions");
                 });

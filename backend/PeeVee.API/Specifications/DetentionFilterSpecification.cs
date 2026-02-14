@@ -6,9 +6,11 @@ namespace PeeVee.API.Specifications
 {
     public class DetentionFilterSpecification : BaseSpecification<DetentionData>
     {
-        public DetentionFilterSpecification(DateTime? date, string? shift)
+        public DetentionFilterSpecification(DateTime? date, string? shift, DateTime? startDate = null, DateTime? endDate = null)
             : base(x =>
                 (!date.HasValue || x.Date.Date == date.Value.Date) &&
+                (!startDate.HasValue || x.Date.Date >= startDate.Value.Date) &&
+                (!endDate.HasValue || x.Date.Date <= endDate.Value.Date) &&
                 (string.IsNullOrEmpty(shift) || x.Shift == shift)
             )
         {
