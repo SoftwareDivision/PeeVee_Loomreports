@@ -12,6 +12,7 @@ const formSchema = z.object({
     shiftA: z.string().transform(val => parseFloat(val) || 0),
     shiftB: z.string().transform(val => parseFloat(val) || 0),
     shiftC: z.string().transform(val => parseFloat(val) || 0),
+    remarks: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -31,6 +32,7 @@ export function MachineWiseForm({ isOpen, onClose, onSubmit }: MachineWiseFormPr
             shiftA: 0,
             shiftB: 0,
             shiftC: 0,
+            remarks: "",
         },
     });
 
@@ -117,6 +119,20 @@ export function MachineWiseForm({ isOpen, onClose, onSubmit }: MachineWiseFormPr
                                 )}
                             />
                         </div>
+
+                        <FormField
+                            control={form.control}
+                            name="remarks"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Remarks</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Optional remarks" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
                         <div className="flex justify-end gap-2">
                             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

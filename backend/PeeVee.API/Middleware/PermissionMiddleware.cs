@@ -49,6 +49,7 @@ namespace PeeVee.API.Middleware
             if (user == null || user.RoleId == null)
             {
                  context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                 await context.Response.WriteAsync($"Permission Error: User ID {userId} not found in DB or has no Role.");
                  return;
             }
 
@@ -56,7 +57,7 @@ namespace PeeVee.API.Middleware
             if (page == null)
             {
                  context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                 await context.Response.WriteAsync($"Permission configuration error: Page '{attribute.PageName}' not found.");
+                 await context.Response.WriteAsync($"Permission Error: Page '{attribute.PageName}' not found in AppPages table.");
                  return;
             }
 
@@ -66,6 +67,7 @@ namespace PeeVee.API.Middleware
             if (permission == null)
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsync($"Permission Error: No entry found for Role ID {user.RoleId} on Page '{attribute.PageName}'.");
                 return;
             }
 
@@ -74,15 +76,13 @@ namespace PeeVee.API.Middleware
 
             if (method == "GET") isAllowed = permission.CanView;
             // Treat POST as "Create" -> CanEdit? (Simpler model: Edit covers Create/Update)
-            // Tech Spec says: Create, Edit, Delete. 
-            // My RolePermissions model has: CanView, CanEdit, CanDelete.
-            // So default to: POST/PUT/PATCH -> CanEdit. DELETE -> CanDelete.
             else if (method == "POST" || method == "PUT" || method == "PATCH") isAllowed = permission.CanEdit;
             else if (method == "DELETE") isAllowed = permission.CanDelete;
 
             if (!isAllowed)
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsync($"Access Denied: Method {method} requires {(method == "GET" ? "CanView" : "CanEdit")} permission.");
                 return;
             }
 

@@ -1,66 +1,111 @@
-import { useState, useEffect } from 'react';
-import { Loader2, Filter, Search } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { RefreshCw, Download, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ReportContainer } from '@/components/reports/ReportContainer';
-import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
 import { api } from '@/lib/api';
-import { subDays, format } from 'date-fns';
+import { subDays, format, startOfMonth, endOfMonth } from 'date-fns';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { formatEfficiency } from '@/utils/rpmCalculator';
+import { toast } from 'sonner';
+import { useAuth } from '@/hooks/useAuth';
+import { DateRange } from 'react-day-picker';
 
-interface SortProduction {
+interface SortProductionData {
+  id: number;
+  date: string;
+  machineName: string;
   sortNo: string;
-  description: string;
-  totalMeters: number;
-  loomCount: number;
-  averageEfficiency: number;
-  pick: number;
-}
-
-interface SortResponse {
-  sorts: SortProduction[];
+  rpm: number;
+  efficiency: number;
+  production: number;
+  isManualEntry: boolean;
+  // properties for chart mapping if needed, though usually we map from these
+  totalMeters?: number;
+  loomCount?: number;
+  averageEfficiency?: number;
+  pick?: number;
+  description?: string;
 }
 
 export default function SortProductionReport() {
-  const [data, setData] = useState<SortProduction[]>([]);
+  const [data, setData] = useState<SortProductionData[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const yesterday = subDays(new Date(), 1);
-  const [date, setDate] = useState<Date>(yesterday);
+  // Filter States
+  const [filterMode, setFilterMode] = useState<FilterMode>('current');
+  const [date, setDate] = useState<Date>(new Date());
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: startOfMonth(new Date()),
+    to: endOfMonth(new Date())
+  });
+  const [searchTerm, setSearchTerm] = useState('');
 
-  useEffect(() => {
-    fetchData();
-  }, [date]);
+  const { hasPermission } = useAuth();
 
   const fetchData = async () => {
     setLoading(true);
-    setError(null);
     try {
-      const dateStr = format(date, 'yyyy-MM-dd');
-      const res = await api.get(`/api/Reports/sort-production?date=${dateStr}`);
-      if (!res.ok) throw new Error('Failed to fetch sort production');
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const json: any = await res.json();
-      if (json && json.sorts) {
-        setData(json.sorts);
+      let queryParams = '';
+      if (filterMode === 'current') {
+        queryParams = `date=${format(date, 'yyyy-MM-dd')}`;
+      } else if (filterMode === 'month') {
+        queryParams = `startDate=${format(startOfMonth(date), 'yyyy-MM-dd')}&endDate=${format(endOfMonth(date), 'yyyy-MM-dd')}`;
+      } else if (filterMode === 'custom' && dateRange?.from) {
+        const start = format(dateRange.from, 'yyyy-MM-dd');
+        const end = dateRange.to ? format(dateRange.to, 'yyyy-MM-dd') : start;
+        queryParams = `startDate=${start}&endDate=${end}`;
       } else {
-        setData([]);
+        queryParams = `date=${format(new Date(), 'yyyy-MM-dd')}`;
       }
-    } catch (err) {
-      console.error(err);
-      setError(err instanceof Error ? err.message : 'Error loading data');
+
+      const res = await api.get(`/api/Reports/sort-production?${queryParams}`);
+      if (res.ok) {
+        const json = await res.json();
+        // The API returns { sorts: [...] } or just [...]? 
+        // Based on previous code: const json: any = await res.json(); if (json && json.sorts) setData(json.sorts);
+        // Let's stick to that pattern if valid, or check the response structure.
+        // Similar files used: setData(json.machines || []) or setData(json).
+        // Let's assume the API returns the list directly or in a property.
+        // Previous view_file said:
+        // if (json && json.sorts) { setData(json.sorts); } else { setData([]); }
+        if (json && json.sorts) {
+          setData(json.sorts);
+        } else if (Array.isArray(json)) {
+          setData(json);
+        } else {
+          setData([]);
+        }
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to fetch report");
     } finally {
       setLoading(false);
     }
   };
 
+  useEffect(() => {
+    fetchData();
+  }, [date, filterMode, dateRange]);
+
+  // Client-side filtering
+  const filteredData = useMemo(() => {
+    if (!searchTerm) return data;
+    const lower = searchTerm.toLowerCase();
+    return data.filter(item =>
+      item.machineName?.toLowerCase().includes(lower) ||
+      item.sortNo?.toLowerCase().includes(lower) ||
+      item.description?.toLowerCase().includes(lower)
+    );
+  }, [data, searchTerm]);
+
   const handleExport = () => {
-    if (!data.length) return;
+    if (!filteredData.length) return;
     const csvHeader = 'Sort No,Description,Total Meters,Loom Count,Avg Efficiency,Pick\n';
-    const csvRows = data.map(r =>
-      `${r.sortNo},${r.description},${r.totalMeters},${r.loomCount},${formatEfficiency(r.averageEfficiency)},${r.pick}`
+    const csvRows = filteredData.map(r =>
+      `${r.sortNo},${r.description || ''},${r.totalMeters || r.production},${r.loomCount || 0},${formatEfficiency(r.averageEfficiency || r.efficiency)},${r.pick || 0}`
     ).join('\n');
 
     const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
@@ -74,34 +119,25 @@ export default function SortProductionReport() {
 
   const handlePrint = () => window.print();
 
-  if (loading && !data.length) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <span className="ml-3 text-muted-foreground">Loading...</span>
-      </div>
-    );
-  }
-
   const columns = [
-    { key: 'sortNo' as const, header: 'Sort No' },
+    { key: 'sortNo' as const, header: 'Sort No', sortable: true },
     { key: 'description' as const, header: 'Description' },
-    { key: 'totalMeters' as const, header: 'Total Meters', align: 'right' as const, render: (v: unknown) => Number(v).toLocaleString() },
+    { key: 'totalMeters' as const, header: 'Total Meters', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
     { key: 'loomCount' as const, header: 'Loom Count', align: 'right' as const },
-    { key: 'averageEfficiency' as const, header: 'Avg Efficiency', align: 'right' as const, render: (v: unknown) => formatEfficiency(Number(v)) },
+    { key: 'averageEfficiency' as const, header: 'Avg Efficiency', align: 'right' as const, render: (v: unknown) => formatEfficiency(Number(v || 0)) },
     { key: 'pick' as const, header: 'Pick', align: 'right' as const },
   ];
 
   return (
     <ReportContainer
       title="Sort Production Report"
-      description="Production details by sort"
+      description={`Production analysis by sort • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
         <div className="h-[350px]">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data.slice(0, 10)} margin={{ top: 20, right: 30, left: 20, bottom: 50 }}>
+            <BarChart data={filteredData.slice(0, 10)} margin={{ top: 20, right: 30, left: 20, bottom: 50 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
               <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} angle={-45} textAnchor="end" />
               <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
@@ -114,23 +150,25 @@ export default function SortProductionReport() {
           </ResponsiveContainer>
         </div>
       }
-      tableView={<DataTable data={data} columns={columns} keyField="sortNo" />}
+      tableView={<DataTable data={filteredData} columns={columns} keyField="sortNo" />}
     >
-      <div className="mb-4">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
         <ReportFilterBar
+          filterMode={filterMode}
+          onFilterModeChange={setFilterMode}
           date={date}
           onDateChange={setDate}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
           onRefresh={fetchData}
           loading={loading}
           showShift={false}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          showSearch={true}
+          className="flex-1"
         />
       </div>
-
-      {error ? (
-        <div className="text-destructive p-4 text-center">{error}</div>
-      ) : (
-        <DataTable data={data} columns={columns} keyField="sortNo" />
-      )}
     </ReportContainer>
   );
 }

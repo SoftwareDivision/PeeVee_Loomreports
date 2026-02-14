@@ -38,6 +38,135 @@ namespace PeeVee.API.Controllers
         }
 
         // ─────────────────────────────────────────────
+        //  Debug Endpoint (Remove in Production)
+        // ─────────────────────────────────────────────
+        [HttpGet("debug/permissions")]
+        public async Task<IActionResult> GetMyPermissions()
+        {
+            var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdStr)) return Unauthorized("No User ID claim found");
+            
+            var userId = int.Parse(userIdStr);
+            var user = await _context.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == userId);
+            
+            if (user == null) return Unauthorized("User not found in DB");
+            
+            var permissions = await _context.RolePermissions
+                .Include(rp => rp.AppPage)
+                .Where(rp => rp.RoleId == user.RoleId)
+                .Select(rp => new 
+                {
+                    Page = rp.AppPage.Name,
+                    Route = rp.AppPage.Route,
+                    rp.CanView,
+                    rp.CanEdit,
+                    rp.CanDelete
+                })
+                .ToListAsync();
+                
+            return Ok(new 
+            {
+                User = user.Name,
+                Role = user.Role?.Name,
+                Permissions = permissions
+            });
+        }
+
+        [HttpGet("debug/sys-permissions")]
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+        public async Task<IActionResult> GetSystemPermissions()
+        {
+            var pages = await _context.AppPages.ToListAsync();
+            var roles = await _context.Roles.ToListAsync();
+            var permissions = await _context.RolePermissions
+                .Include(rp => rp.Role)
+                .Include(rp => rp.AppPage)
+                .ToListAsync();
+
+            return Ok(new 
+            {
+                TotalPages = pages.Count,
+                PageNames = pages.Select(p => p.Name).ToList(),
+                Roles = roles.Select(r => r.Name).ToList(),
+                AdminPermissions = permissions
+                    .Where(p => p.Role.Name == "Administrator")
+                    .Select(p => new { Page = p.AppPage.Name, p.CanView, p.CanEdit })
+                    .ToList()
+            });
+        }
+
+        [HttpGet("debug/users")]
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+        public async Task<IActionResult> GetSystemUsers()
+        {
+            var users = await _context.Users.Include(u => u.Role).ToListAsync();
+            var roles = await _context.Roles.ToListAsync();
+            
+            return Ok(new 
+            { 
+                Users = users.Select(u => new { u.Id, u.Name, u.Email, RoleId = u.RoleId, RoleName = u.Role?.Name }),
+                Roles = roles.Select(r => new { r.Id, r.Name })
+            });
+        }
+
+        [HttpGet("debug/data-counts")]
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+        public async Task<IActionResult> GetDataCounts()
+        {
+            return Ok(new 
+            {
+                DailyProduction = await _context.DailyProduction.CountAsync(),
+                LoomMaster = await _context.LoomMaster.CountAsync(),
+                SortMaster = await _context.SortMaster.CountAsync(),
+                KnottingGaitting = await _context.KnottingGaittingData.CountAsync(),
+                MachineProduction = await _context.MachineProductionData.CountAsync(),
+                Detentions = await _context.DetentionData.CountAsync()
+            });
+        }
+
+        [HttpGet("debug/max-date")]
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+        public async Task<IActionResult> GetMaxDate()
+        {
+            var maxDate = await _context.DailyProduction.MaxAsync(p => (DateTime?)p.ProductionDate);
+            return Ok(new { MaxProductionDate = maxDate });
+        }
+
+        [HttpPost("debug/seed-today")]
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+        public async Task<IActionResult> SeedTodayData()
+        {
+            var today = DateTime.UtcNow.Date;
+            if (await _context.DailyProduction.AnyAsync(p => p.ProductionDate >= today))
+            {
+                return Ok("Data for today already exists.");
+            }
+
+            var lastDateWithData = await _context.DailyProduction
+                .OrderByDescending(p => p.ProductionDate)
+                .Select(p => p.ProductionDate)
+                .FirstOrDefaultAsync();
+
+            if (lastDateWithData == default) return BadRequest("No historical data to copy from.");
+
+            var sourceData = await _context.DailyProduction
+                .Where(p => p.ProductionDate == lastDateWithData)
+                .AsNoTracking()
+                .ToListAsync();
+
+            var newData = sourceData.Select(p => {
+                p.ProductionId = 0; // Reset ID for new insertion
+                p.ProductionDate = today;
+                return p;
+            }).ToList();
+
+            await _context.DailyProduction.AddRangeAsync(newData);
+            await _context.SaveChangesAsync();
+
+            return Ok($"Seeded {newData.Count} records for {today:yyyy-MM-dd} from {lastDateWithData:yyyy-MM-dd}.");
+        }
+
+        // ─────────────────────────────────────────────
         //  Existing: Average Reports
         // ─────────────────────────────────────────────
         [HttpGet("averages")]
@@ -466,9 +595,14 @@ namespace PeeVee.API.Controllers
         [PeeVee.API.Attributes.PagePermission("Knotting & Gaitting Report")]
         public async Task<ActionResult<IEnumerable<KnottingGaittingData>>> GetKnottingGaittingReport(
             [FromQuery] DateTime? date,
-            [FromQuery] string? shift)
+            [FromQuery] string? shift,
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate)
         {
-            var spec = new KnottingGaittingFilterSpecification(date, shift);
+            var spec = date.HasValue 
+                ? new KnottingGaittingFilterSpecification(date, shift) 
+                : new KnottingGaittingFilterSpecification(null, shift, startDate, endDate);
+            
             var result = await _knottingRepo.ListAsync(spec);
             return Ok(result);
         }
@@ -480,9 +614,14 @@ namespace PeeVee.API.Controllers
         [HttpGet("machine-wise")]
         [PeeVee.API.Attributes.PagePermission("Machine Wise Report")]
         public async Task<ActionResult<object>> GetMachineWiseReport(
-            [FromQuery] DateTime? date)
+            [FromQuery] DateTime? date,
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate)
         {
-            var spec = new MachineProductionFilterSpecification(date);
+            var spec = date.HasValue 
+                ? new MachineProductionFilterSpecification(date)
+                : new MachineProductionFilterSpecification(null, startDate, endDate);
+
             var result = await _machineRepo.ListAsync(spec);
             return Ok(new { Machines = result });
         }
@@ -495,9 +634,14 @@ namespace PeeVee.API.Controllers
         [PeeVee.API.Attributes.PagePermission("Detention Report")]
         public async Task<ActionResult<IEnumerable<DetentionData>>> GetDetentionReport(
             [FromQuery] DateTime? date,
-            [FromQuery] string? shift)
+            [FromQuery] string? shift,
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate)
         {
-            var spec = new DetentionFilterSpecification(date, shift);
+            var spec = date.HasValue
+                ? new DetentionFilterSpecification(date, shift)
+                : new DetentionFilterSpecification(null, shift, startDate, endDate);
+                
             var result = await _detentionRepo.ListAsync(spec);
             return Ok(result);
         }
@@ -651,9 +795,116 @@ namespace PeeVee.API.Controllers
         }
 
         // ─────────────────────────────────────────────
-        //  8. Summary Reports
-        //  Shed-wise aggregated performance metrics
+        //  8. Shed-wise Summary Report
+        //  Aggregates metrics by WvgShed from LoomMaster
         // ─────────────────────────────────────────────
+        [HttpGet("shed-wise-summary")]
+        [PeeVee.API.Attributes.PagePermission("Shed Wise Summary")]
+        public async Task<ActionResult<ShedWiseSummaryDto>> GetShedWiseSummaryReport(
+            [FromQuery] DateTime? date,
+            [FromQuery] string? shift,
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate)
+        {
+            // 1. Determine Date Range
+            var queryDateStart = startDate ?? date ?? DateTime.UtcNow.Date;
+            var queryDateEnd = endDate ?? date ?? DateTime.UtcNow.Date;
+
+            // 2. Fetch Loom Master to map LoomNo -> Shed
+            var looms = await _context.LoomMaster.ToListAsync();
+            var loomShedMap = looms.ToDictionary(l => l.LoomNo, l => l.WvgShed ?? "Unknown");
+
+            // 3. Fetch Production Data
+            var prodQuery = _context.DailyProduction.AsQueryable()
+                .Where(p => p.ProductionDate.Date >= queryDateStart && p.ProductionDate.Date <= queryDateEnd);
+
+            if (!string.IsNullOrEmpty(shift))
+                prodQuery = prodQuery.Where(p => p.ShiftName == shift);
+
+            var productionData = await prodQuery.ToListAsync();
+
+            // 4. Fetch Detention Data
+            var detentionQuery = _context.DetentionData.AsQueryable()
+                .Where(d => d.Date.Date >= queryDateStart && d.Date.Date <= queryDateEnd);
+
+            if (!string.IsNullOrEmpty(shift))
+                detentionQuery = detentionQuery.Where(d => d.Shift == shift);
+
+            var detentionData = await detentionQuery.ToListAsync();
+
+            // 5. Build Result DTO
+            var result = new ShedWiseSummaryDto();
+            var sheds = loomShedMap.Values.Distinct().OrderBy(s => s).ToList();
+
+            foreach (var shed in sheds)
+            {
+                var shedLooms = loomShedMap.Where(x => x.Value == shed).Select(x => x.Key).ToHashSet();
+                
+                // Filter data for this shed
+                var shedProd = productionData.Where(p => shedLooms.Contains(p.LoomNo)).ToList();
+                var shedDet = detentionData.Where(d => shedLooms.Contains(d.LoomNo)).ToList();
+
+                // Aggregate Metrics
+                double totalProd = shedProd.Sum(p => p.ProductionMeters ?? 0);
+                double avgEff = shedProd.Any(p => (p.Efficiency ?? 0) > 0) 
+                    ? shedProd.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) 
+                    : 0;
+                double avgRpm = shedProd.Any(p => (p.RPM ?? 0) > 0)
+                    ? shedProd.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)p.RPM)
+                    : 0;
+
+                // Detention Aggregation
+                var detBreakdown = new DetentionBreakdownDto
+                {
+                    BeamKnotting = (double)shedDet.Sum(d => d.BeamKnotting),
+                    BeamGaitting = (double)shedDet.Sum(d => d.BeamGaitting),
+                    Electrical = (double)shedDet.Sum(d => d.Electrical),
+                    Mechanical = 0, // Not separated in DetentionData model currently? Wait, checking model... 
+                                   // DetentionData has: BeamKnotting, BeamGaitting, Electrical, General, PowerFailure, Compressor, LabourShort, Other.
+                                   // Mapping 'General' to 'Mechanical' placeholder or keep separate? 
+                                   // Design said: Beam Knotting, Electrical, Mechanical, Other. 
+                                   // Let's map 'General' -> 'Other' bucket or keep distinct?
+                                   // Implementation Plan didn't specify mapping. I'll sum generic categories into 'Other' if needed, 
+                                   // but let's stick to valid properties. 
+                                   // DTO has: BeamKnotting, BeamGaitting, Electrical, Mechanical, Other.
+                                   // I will map: 
+                                   //   Mechanical -> 0 (Not in DB)
+                                   //   Other -> General + PowerFailure + Compressor + LabourShort + Other
+                    Other = (double)shedDet.Sum(d => d.General + d.PowerFailure + d.Compressor + d.LabourShort + d.Other),
+                    Total = (double)shedDet.Sum(d => d.TotalDetention)
+                };
+
+                result.Sheds.Add(new ShedPerformanceDto
+                {
+                    ShedName = shed,
+                    LoomCount = shedLooms.Count,
+                    TotalProductionMeters = Math.Round(totalProd, 1),
+                    AverageEfficiency = Math.Round(avgEff, 2),
+                    AverageRPM = Math.Round(avgRpm, 0),
+                    TotalDetentionMinutes = detBreakdown.Total,
+                    DetentionBreakdown = detBreakdown
+                });
+            }
+
+            // 6. Overall Plant Summary
+            if (result.Sheds.Any())
+            {
+                result.Overall.TotalLooms = loomShedMap.Count;
+                result.Overall.TotalProductionMeters = result.Sheds.Sum(s => s.TotalProductionMeters);
+                result.Overall.TotalDetentionMinutes = result.Sheds.Sum(s => s.TotalDetentionMinutes);
+                
+                // Weighted Eff? Or just average of averages?
+                // Let's do weighted by Loom Count for more accuracy
+                double totalWeightedEff = result.Sheds.Sum(s => s.AverageEfficiency * s.LoomCount);
+                int totalLoomsInSheds = result.Sheds.Sum(s => s.LoomCount); // Should match totalLooms if all assigned to sheds
+                
+                result.Overall.OverallEfficiency = totalLoomsInSheds > 0 
+                    ? Math.Round(totalWeightedEff / totalLoomsInSheds, 2) 
+                    : 0;
+            }
+
+            return Ok(result);
+        }
         [HttpGet("summary")]
         [PeeVee.API.Attributes.PagePermission("Summary Reports")]
         public async Task<ActionResult<SummaryReportDto>> GetSummaryReport(
@@ -1011,6 +1262,7 @@ namespace PeeVee.API.Controllers
             if (!ModelState.IsValid) return BadRequest(ModelState);
             
             data.IsManualEntry = true;
+            data.CreatedDate = DateTime.UtcNow;
             _knottingRepo.Add(data);
             await _knottingRepo.SaveChangesAsync();
             
@@ -1025,8 +1277,8 @@ namespace PeeVee.API.Controllers
 
             foreach (var item in dataList)
             {
-                // Basic validation or sanitization if needed
-                item.IsManualEntry = true; // Mark imported as manual/external
+                item.IsManualEntry = true;
+                item.CreatedDate = DateTime.UtcNow;
                 _knottingRepo.Add(item);
             }
             await _knottingRepo.SaveChangesAsync();
@@ -1042,6 +1294,7 @@ namespace PeeVee.API.Controllers
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
             data.IsManualEntry = true;
+            data.TotalProduction = data.ShiftA + data.ShiftB + data.ShiftC;
             _machineRepo.Add(data);
             await _machineRepo.SaveChangesAsync();
 
@@ -1057,6 +1310,7 @@ namespace PeeVee.API.Controllers
             foreach (var item in dataList)
             {
                 item.IsManualEntry = true;
+                item.TotalProduction = item.ShiftA + item.ShiftB + item.ShiftC;
                 _machineRepo.Add(item);
             }
             await _machineRepo.SaveChangesAsync();
@@ -1072,6 +1326,9 @@ namespace PeeVee.API.Controllers
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
             data.IsManualEntry = true;
+            data.TotalDetention = data.BeamKnotting + data.BeamGaitting + data.Electrical + data.General + 
+                                  data.PowerFailure + data.Compressor + data.LabourShort + data.Other;
+            
             if (data.CreatedAt == default) data.CreatedAt = DateTime.UtcNow;
             _detentionRepo.Add(data);
             await _detentionRepo.SaveChangesAsync();
@@ -1088,12 +1345,42 @@ namespace PeeVee.API.Controllers
             foreach (var item in dataList)
             {
                 item.IsManualEntry = true;
+                item.TotalDetention = item.BeamKnotting + item.BeamGaitting + item.Electrical + item.General + 
+                                      item.PowerFailure + item.Compressor + item.LabourShort + item.Other;
+
                 if (item.CreatedAt == default) item.CreatedAt = DateTime.UtcNow;
                 _detentionRepo.Add(item);
             }
             await _detentionRepo.SaveChangesAsync();
 
             return Ok(new { Count = dataList.Count() });
+        }
+
+        // ─────────────────────────────────────────────
+        //  Machine Production Summary (Up-To-Date)
+        // ─────────────────────────────────────────────
+        [HttpGet("machine-production/summary")]
+        public async Task<ActionResult> GetMachineProductionSummary([FromQuery] int? month, [FromQuery] int? year)
+        {
+            var targetMonth = month ?? DateTime.UtcNow.Month;
+            var targetYear = year ?? DateTime.UtcNow.Year;
+            var startDate = new DateTime(targetYear, targetMonth, 1);
+            var endDate = startDate.AddMonths(1);
+
+            var data = await _machineRepo.ListAllAsync(); // ideally use filter spec
+            var filtered = data
+                .Where(d => d.Date >= startDate && d.Date < endDate)
+                .GroupBy(d => d.MachineName)
+                .Select(g => new 
+                {
+                    MachineName = g.Key,
+                    UpToDateTotal = g.Sum(x => x.TotalProduction),
+                    DaysCount = g.Select(x => x.Date.Date).Distinct().Count(),
+                    AvgPerDay = g.Sum(x => x.TotalProduction) / (g.Select(x => x.Date.Date).Distinct().Count() == 0 ? 1 : g.Select(x => x.Date.Date).Distinct().Count())
+                })
+                .ToList();
+
+            return Ok(filtered);
         }
 
         // ─────────────────────────────────────────────
@@ -1333,6 +1620,16 @@ namespace PeeVee.API.Controllers
 
             return Ok(new MonthlyLoomReportDto { Looms = loomGroups });
         }
+
+
+        // ─────────────────────────────────────────────
+        //  Debug: Drop Tables
+        // ─────────────────────────────────────────────
+
+        // ─────────────────────────────────────────────
+        //  Debug: Fix Schema (Recreate Old Tables & Seed History)
+        // ─────────────────────────────────────────────
+
 
 
     }

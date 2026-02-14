@@ -16,11 +16,14 @@ namespace PeeVee.API.Models.Domain
         public int LoomNo { get; set; }
 
         [Required]
-        public string ActivityType { get; set; }
+        public string Category { get; set; } // Previously ActivityType
 
         public decimal TimeHours { get; set; }
 
         public string? Remarks { get; set; }
         public bool IsManualEntry { get; set; }
+
+        public string? CreatedBy { get; set; }
+        public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
     }
 }

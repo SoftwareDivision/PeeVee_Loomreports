@@ -201,6 +201,7 @@ export function Sidebar({ className }: SidebarProps) {
   const [mastersOpen, setMastersOpen] = useState(false);
   const location = useLocation();
   const { pinnedReportDefinitions } = usePinnedReportsContext();
+  const { canViewPage, isAdmin } = useAuth();
 
   // Auto-expand masters menu if active
   useEffect(() => {
@@ -228,19 +229,31 @@ export function Sidebar({ className }: SidebarProps) {
 
       {/* Reports Link */}
       <div className="px-2 mb-2">
-        <NavLink
-          to="/reports"
-          onClick={() => setMobileOpen(false)}
-          className={({ isActive }) => cn(
-            'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
-            isActive
-              ? 'bg-primary text-primary-foreground'
-              : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-          )}
-        >
-          <FileSpreadsheet className="h-5 w-5 flex-shrink-0" />
-          {!collapsed && <span>Reports</span>}
-        </NavLink>
+        {(() => {
+          const allowed = canViewPage('/reports');
+          return (
+            <NavLink
+              to={allowed ? '/reports' : '#'}
+              onClick={(e) => {
+                if (!allowed) { e.preventDefault(); return; }
+                setMobileOpen(false);
+              }}
+              aria-disabled={!allowed}
+              title={!allowed ? 'Access restricted' : undefined}
+              className={({ isActive }) => cn(
+                'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors relative',
+                isActive && allowed
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                !allowed && 'opacity-60 cursor-not-allowed hover:bg-transparent hover:text-muted-foreground'
+              )}
+            >
+              <FileSpreadsheet className="h-5 w-5 flex-shrink-0" />
+              {!collapsed && <span className="flex-1">Reports</span>}
+              {!allowed && <Lock className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
+            </NavLink>
+          );
+        })()}
       </div>
 
       {/* Masters */}
@@ -251,7 +264,6 @@ export function Sidebar({ className }: SidebarProps) {
               onClick={() => setMastersOpen(!mastersOpen)}
               className={cn(
                 'w-full flex items-center justify-between px-4 py-2 text-xs font-semibold uppercase tracking-wider',
-                'text-muted-foreground hover:text-foreground transition-colors',
                 'text-muted-foreground hover:text-foreground transition-colors',
                 location.pathname.startsWith('/masters') && 'text-primary'
               )}
@@ -268,46 +280,35 @@ export function Sidebar({ className }: SidebarProps) {
                   className="overflow-hidden"
                 >
                   <div className="space-y-0.5 px-2">
-                    <NavLink
-                      to="/masters/loom"
-                      onClick={() => setMobileOpen(false)}
-                      className={({ isActive }) => cn(
-                        'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
-                        isActive
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-                      )}
-                    >
-                      <Cpu className="h-4 w-4 flex-shrink-0" />
-                      <span>Loom Master</span>
-                    </NavLink>
-                    <NavLink
-                      to="/masters/sort"
-                      onClick={() => setMobileOpen(false)}
-                      className={({ isActive }) => cn(
-                        'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
-                        isActive
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-                      )}
-                    >
-                      <Layers className="h-4 w-4 flex-shrink-0" />
-                      <span>Sort Master</span>
-                    </NavLink>
-                    <NavLink
-                      to="/masters/shift"
-                      onClick={() => setMobileOpen(false)}
-                      className={({ isActive }) => cn(
-                        'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
-                        isActive
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-                      )}
-                    >
-                      <Timer className="h-4 w-4 flex-shrink-0" />
-                      <span>Shift Master</span>
-                    </NavLink>
-
+                    {[{ to: '/masters/loom', label: 'Loom Master', icon: Cpu },
+                    { to: '/masters/sort', label: 'Sort Master', icon: Layers },
+                    { to: '/masters/shift', label: 'Shift Master', icon: Timer }].map(item => {
+                      const allowed = canViewPage(item.to);
+                      const ItemIcon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={allowed ? item.to : '#'}
+                          onClick={(e) => {
+                            if (!allowed) { e.preventDefault(); return; }
+                            setMobileOpen(false);
+                          }}
+                          aria-disabled={!allowed}
+                          title={!allowed ? 'Access restricted' : undefined}
+                          className={({ isActive }) => cn(
+                            'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors relative',
+                            isActive && allowed
+                              ? 'bg-primary text-primary-foreground'
+                              : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                            !allowed && 'opacity-60 cursor-not-allowed hover:bg-transparent hover:text-muted-foreground'
+                          )}
+                        >
+                          <ItemIcon className="h-4 w-4 flex-shrink-0" />
+                          <span className="flex-1">{item.label}</span>
+                          {!allowed && <Lock className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
+                        </NavLink>
+                      );
+                    })}
                   </div>
                 </motion.div>
               )}
@@ -315,87 +316,120 @@ export function Sidebar({ className }: SidebarProps) {
           </>
         ) : (
           <div className="flex flex-col gap-1 px-2">
-            <NavLink
-              to="/masters/loom"
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => cn(
-                'flex items-center justify-center p-2 rounded-lg transition-colors',
-                isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'
-              )}
-              title="Loom Master"
-            >
-              <Cpu className="h-4 w-4" />
-            </NavLink>
-            <NavLink
-              to="/masters/sort"
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => cn(
-                'flex items-center justify-center p-2 rounded-lg transition-colors',
-                isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'
-              )}
-              title="Sort Master"
-            >
-              <Layers className="h-4 w-4" />
-            </NavLink>
-            <NavLink
-              to="/masters/shift"
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => cn(
-                'flex items-center justify-center p-2 rounded-lg transition-colors',
-                isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'
-              )}
-              title="Shift Master"
-            >
-              <Timer className="h-4 w-4" />
-            </NavLink>
-
+            {[{ to: '/masters/loom', label: 'Loom Master', icon: Cpu },
+            { to: '/masters/sort', label: 'Sort Master', icon: Layers },
+            { to: '/masters/shift', label: 'Shift Master', icon: Timer }].map(item => {
+              const allowed = canViewPage(item.to);
+              const ItemIcon = item.icon;
+              return (
+                <div key={item.to} className="relative group">
+                  <NavLink
+                    to={allowed ? item.to : '#'}
+                    onClick={(e) => {
+                      if (!allowed) { e.preventDefault(); return; }
+                      setMobileOpen(false);
+                    }}
+                    aria-disabled={!allowed}
+                    title={!allowed ? 'Access restricted' : item.label}
+                    className={({ isActive }) => cn(
+                      'flex items-center justify-center p-2 rounded-lg transition-colors',
+                      isActive && allowed ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent',
+                      !allowed && 'opacity-50 cursor-not-allowed hover:bg-transparent'
+                    )}
+                  >
+                    <ItemIcon className="h-4 w-4" />
+                    {!allowed && (
+                      <div className="absolute -top-1 -right-1 bg-background rounded-full p-0.5 shadow-sm border">
+                        <Lock className="h-2.5 w-2.5 text-muted-foreground" />
+                      </div>
+                    )}
+                  </NavLink>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
 
       {/* User Management */}
       <div className="px-2 mb-2">
-        <NavLink
-          to="/users"
-          onClick={() => setMobileOpen(false)}
-          className={({ isActive }) => cn(
-            'nav-link',
-            isActive && 'active'
-          )}
-        >
-          <Users className="h-5 w-5 flex-shrink-0" />
-          {!collapsed && <span>User Management</span>}
-        </NavLink>
+        {(() => {
+          const allowed = canViewPage('/users');
+          return (
+            <NavLink
+              to={allowed ? '/users' : '#'}
+              onClick={(e) => {
+                if (!allowed) { e.preventDefault(); return; }
+                setMobileOpen(false);
+              }}
+              aria-disabled={!allowed}
+              title={!allowed ? 'Access restricted' : undefined}
+              className={({ isActive }) => cn(
+                'nav-link relative',
+                isActive && allowed && 'active',
+                !allowed && 'opacity-60 cursor-not-allowed hover:bg-transparent'
+              )}
+            >
+              <Users className="h-5 w-5 flex-shrink-0" />
+              {!collapsed && <span className="flex-1">User Management</span>}
+              {!allowed && <Lock className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
+            </NavLink>
+          );
+        })()}
       </div>
 
       {/* Role Management */}
       <div className="px-2 mb-2">
-        <NavLink
-          to="/roles"
-          onClick={() => setMobileOpen(false)}
-          className={({ isActive }) => cn(
-            'nav-link',
-            isActive && 'active'
-          )}
-        >
-          <Shield className="h-5 w-5 flex-shrink-0" />
-          {!collapsed && <span>Role Management</span>}
-        </NavLink>
+        {(() => {
+          const allowed = canViewPage('/roles');
+          return (
+            <NavLink
+              to={allowed ? '/roles' : '#'}
+              onClick={(e) => {
+                if (!allowed) { e.preventDefault(); return; }
+                setMobileOpen(false);
+              }}
+              aria-disabled={!allowed}
+              title={!allowed ? 'Access restricted' : undefined}
+              className={({ isActive }) => cn(
+                'nav-link relative',
+                isActive && allowed && 'active',
+                !allowed && 'opacity-60 cursor-not-allowed hover:bg-transparent'
+              )}
+            >
+              <Shield className="h-5 w-5 flex-shrink-0" />
+              {!collapsed && <span className="flex-1">Role Management</span>}
+              {!allowed && <Lock className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
+            </NavLink>
+          );
+        })()}
       </div>
 
       {/* Import Data */}
       <div className="px-2 mt-2 pt-2 border-t border-border/50">
-        <NavLink
-          to="/import"
-          onClick={() => setMobileOpen(false)}
-          className={cn(
-            'nav-link',
-            location.pathname === '/import' && 'active'
-          )}
-        >
-          <Upload className="h-5 w-5 flex-shrink-0" />
-          {!collapsed && <span>Import Data</span>}
-        </NavLink>
+        {(() => {
+          const allowed = canViewPage('/import');
+          return (
+            <NavLink
+              to={allowed ? '/import' : '#'}
+              onClick={(e) => {
+                if (!allowed) { e.preventDefault(); return; }
+                setMobileOpen(false);
+              }}
+              aria-disabled={!allowed}
+              title={!allowed ? 'Access restricted' : undefined}
+              className={cn(
+                'nav-link relative',
+                location.pathname === '/import' && allowed && 'active',
+                !allowed && 'opacity-60 cursor-not-allowed hover:bg-transparent'
+              )}
+            >
+              <Upload className="h-5 w-5 flex-shrink-0" />
+              {!collapsed && <span className="flex-1">Import Data</span>}
+              {!allowed && <Lock className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
+            </NavLink>
+          );
+        })()}
       </div>
 
       {/* Logout */}

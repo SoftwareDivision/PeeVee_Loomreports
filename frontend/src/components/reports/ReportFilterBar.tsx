@@ -1,20 +1,32 @@
 import { useState, useEffect } from 'react';
-import { format } from 'date-fns';
-import { Filter, RefreshCw, Search, X } from 'lucide-react';
+import { format, startOfMonth, endOfMonth, addMonths, subMonths } from 'date-fns';
+import { Filter, RefreshCw, Search, X, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
+import { DateRange } from 'react-day-picker';
+
+export type FilterMode = 'current' | 'month' | 'custom';
 
 interface ReportFilterBarProps {
     onRefresh?: () => void;
     loading?: boolean;
 
-    // Date Filter
+    // Filter Mode
+    filterMode?: FilterMode;
+    onFilterModeChange?: (mode: FilterMode) => void;
+
+    // Date Filter (Single)
     date?: Date;
     onDateChange?: (date: Date) => void;
+
+    // Date Range Filter
+    dateRange?: DateRange;
+    onDateRangeChange?: (range: DateRange | undefined) => void;
+
     showDate?: boolean;
 
     // Shift Filter
@@ -32,8 +44,12 @@ interface ReportFilterBarProps {
 export function ReportFilterBar({
     onRefresh,
     loading = false,
+    filterMode = 'current',
+    onFilterModeChange,
     date,
     onDateChange,
+    dateRange,
+    onDateRangeChange,
     showDate = true,
     shift,
     onShiftChange,
@@ -42,39 +58,108 @@ export function ReportFilterBar({
     onSearchChange,
     searchPlaceholder = "Search...",
     showSearch = false,
-}: ReportFilterBarProps) {
+    className,
+}: ReportFilterBarProps & { className?: string }) {
+
+    // Month Navigation for 'month' mode
+    const handleMonthChange = (direction: 'prev' | 'next') => {
+        if (!date || !onDateChange) return;
+        const newDate = direction === 'prev' ? subMonths(date, 1) : addMonths(date, 1);
+        onDateChange(newDate);
+    };
+
     return (
-        <div className="flex flex-col sm:flex-row gap-3 items-end sm:items-center">
+        <div className={cn("flex flex-col xl:flex-row gap-3 items-end xl:items-center", className)}>
 
-            {/* Search Input */}
-            {showSearch && onSearchChange && (
-                <div className="relative w-full sm:w-[200px]">
-                    <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        placeholder={searchPlaceholder}
-                        value={searchTerm || ''}
-                        onChange={(e) => onSearchChange(e.target.value)}
-                        className="pl-8 h-9"
-                    />
+            {/* Filter Mode Selector */}
+            {onFilterModeChange && (
+                <Select value={filterMode} onValueChange={(v) => onFilterModeChange(v as FilterMode)}>
+                    <SelectTrigger className="w-[130px] h-9">
+                        <SelectValue placeholder="Mode" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="current">Current</SelectItem>
+                        <SelectItem value="month">Monthwise</SelectItem>
+                        <SelectItem value="custom">Customize</SelectItem>
+                    </SelectContent>
+                </Select>
+            )}
+
+            {/* Date Pickers based on Mode */}
+            {showDate && (
+                <div className="flex items-center gap-2">
+                    {filterMode === 'current' && date && onDateChange && (
+                        <div className="flex items-center gap-2 bg-card p-1 rounded-md border shadow-sm h-9">
+                            <input
+                                type="date"
+                                className="bg-transparent text-sm border-none focus:ring-0 p-1 outline-none h-full"
+                                value={format(date, 'yyyy-MM-dd')}
+                                onChange={(e) => e.target.value && onDateChange(new Date(e.target.value))}
+                            />
+                        </div>
+                    )}
+
+                    {filterMode === 'month' && date && onDateChange && (
+                        <div className="flex items-center gap-1 bg-card rounded-md border shadow-sm px-2 h-9">
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMonthChange('prev')}>
+                                <ChevronLeft className="h-4 w-4" />
+                            </Button>
+                            <span className="text-sm font-medium w-[100px] text-center">
+                                {format(date, 'MMMM yyyy')}
+                            </span>
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleMonthChange('next')}>
+                                <ChevronRight className="h-4 w-4" />
+                            </Button>
+                        </div>
+                    )}
+
+                    {filterMode === 'custom' && onDateRangeChange && (
+                        <div className={cn("grid gap-2")}>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <Button
+                                        id="date"
+                                        variant={"outline"}
+                                        className={cn(
+                                            "w-[240px] justify-start text-left font-normal h-9",
+                                            !dateRange && "text-muted-foreground"
+                                        )}
+                                    >
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                        {dateRange?.from ? (
+                                            dateRange.to ? (
+                                                <>
+                                                    {format(dateRange.from, "LLL dd, y")} -{" "}
+                                                    {format(dateRange.to, "LLL dd, y")}
+                                                </>
+                                            ) : (
+                                                format(dateRange.from, "LLL dd, y")
+                                            )
+                                        ) : (
+                                            <span>Pick a date range</span>
+                                        )}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" align="start">
+                                    <Calendar
+                                        initialFocus
+                                        mode="range"
+                                        defaultMonth={dateRange?.from}
+                                        selected={dateRange}
+                                        onSelect={onDateRangeChange}
+                                        numberOfMonths={2}
+                                    />
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+                    )}
                 </div>
             )}
 
-            {/* Date Picker */}
-            {showDate && date && onDateChange && (
-                <div className="flex items-center gap-2 bg-card p-1 rounded-md border shadow-sm">
-                    <input
-                        type="date"
-                        className="bg-transparent text-sm border-none focus:ring-0 p-1 outline-none"
-                        value={format(date, 'yyyy-MM-dd')}
-                        onChange={(e) => e.target.value && onDateChange(new Date(e.target.value))}
-                    />
-                </div>
-            )}
-
-            {/* Shift Selector */}
+            {/* Shift Selector (Hide in Month/Custom mode usually? Or keep it?) -> Keeping it for now */}
             {showShift && onShiftChange && (
                 <Select value={shift || 'All'} onValueChange={onShiftChange}>
-                    <SelectTrigger className="w-[120px] h-9">
+                    <SelectTrigger className="w-[100px] h-9">
                         <SelectValue placeholder="Shift" />
                     </SelectTrigger>
                     <SelectContent>
@@ -86,11 +171,24 @@ export function ReportFilterBar({
                 </Select>
             )}
 
+            {/* Search Input */}
+            {showSearch && onSearchChange && (
+                <div className="relative w-full sm:w-[180px]">
+                    <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        placeholder={searchPlaceholder}
+                        value={searchTerm || ''}
+                        onChange={(e) => onSearchChange(e.target.value)}
+                        className="pl-8 h-9"
+                    />
+                </div>
+            )}
+
             {/* Refresh Button */}
             {onRefresh && (
-                <Button variant="outline" size="sm" onClick={onRefresh} disabled={loading} className="h-9">
-                    <RefreshCw className={cn("h-4 w-4 mr-2", loading && "animate-spin")} />
-                    Refresh
+                <Button variant="outline" size="sm" onClick={onRefresh} disabled={loading} className="h-9 ml-auto sm:ml-0">
+                    <RefreshCw className={cn("h-4 w-4 sm:mr-2", loading && "animate-spin")} />
+                    <span className="hidden sm:inline">Refresh</span>
                 </Button>
             )}
         </div>

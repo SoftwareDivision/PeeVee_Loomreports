@@ -12,7 +12,7 @@ const formSchema = z.object({
     date: z.string().min(1, "Date is required"),
     shift: z.string().min(1, "Shift is required"),
     loomNo: z.string().min(1, "Loom No is required").transform(val => parseInt(val, 10)),
-    activityType: z.string().min(1, "Activity type is required"),
+    category: z.string().min(1, "Category is required"),
     timeHours: z.string().min(1, "Time is required").transform(val => parseFloat(val)),
     remarks: z.string().optional(),
 });
@@ -32,7 +32,7 @@ export function KnottingGaittingForm({ isOpen, onClose, onSubmit }: KnottingGait
             date: new Date().toISOString().split('T')[0],
             shift: "A",
             loomNo: 0,
-            activityType: "Knotting",
+            category: "Knotting & Gaitting",
             timeHours: 0,
             remarks: "",
         },
@@ -106,20 +106,20 @@ export function KnottingGaittingForm({ isOpen, onClose, onSubmit }: KnottingGait
                             />
                             <FormField
                                 control={form.control}
-                                name="activityType"
+                                name="category"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Activity</FormLabel>
+                                        <FormLabel>Category</FormLabel>
                                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                                             <FormControl>
                                                 <SelectTrigger>
-                                                    <SelectValue placeholder="Select Type" />
+                                                    <SelectValue placeholder="Select Category" />
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
-                                                <SelectItem value="Knotting">Knotting</SelectItem>
-                                                <SelectItem value="Gaitting">Gaitting</SelectItem>
-                                                <SelectItem value="Other">Other</SelectItem>
+                                                <SelectItem value="Knotting & Gaitting">Knotting & Gaitting</SelectItem>
+                                                <SelectItem value="Electricals">Electricals</SelectItem>
+                                                <SelectItem value="General">General</SelectItem>
                                             </SelectContent>
                                         </Select>
                                         <FormMessage />

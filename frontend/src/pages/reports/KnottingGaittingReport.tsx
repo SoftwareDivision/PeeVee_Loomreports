@@ -1,22 +1,24 @@
-import { useState, useEffect } from 'react';
-import { format } from 'date-fns';
+import { useState, useEffect, useMemo } from 'react';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { RefreshCw, Filter, Plus, PieChart as PieChartIcon, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
+import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import { useAuth } from '@/hooks/useAuth';
 import { ExcelImportModal } from '@/components/reports/ExcelImportModal';
 import { KnottingGaittingForm } from '@/components/reports/forms/KnottingGaittingForm';
+import { DateRange } from 'react-day-picker';
 
 interface KnottingGaittingData {
   id: number;
   date: string;
   shift: string;
   loomNo: number;
-  activityType: string; // "Knotting" or "Gaitting"
+  category: string; // "Knotting & Gaitting", "Electricals", "General"
   timeHours: number;
   remarks: string;
   isManualEntry: boolean;
@@ -27,26 +29,46 @@ const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
 export default function KnottingGaittingReport() {
   const [data, setData] = useState<KnottingGaittingData[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Filter States
+  const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [date, setDate] = useState<Date>(new Date());
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: startOfMonth(new Date()),
+    to: endOfMonth(new Date())
+  });
+
   const [shift, setShift] = useState<string>("All");
+  const [searchTerm, setSearchTerm] = useState('');
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
 
   const { hasPermission } = useAuth();
-  const canWrite = hasPermission('write:knotting-gaitting') || true; // Default to true for now if no permission system
+  const canWrite = hasPermission('write:knotting-gaitting') || true;
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const query = new URLSearchParams({
-        date: format(date, 'yyyy-MM-dd'),
-        ...(shift !== "All" && { shift })
-      });
+      const params = new URLSearchParams();
 
-      const res = await api.get(`/api/Reports/knotting-gaitting?${query}`);
+      if (shift !== "All") params.append('shift', shift);
+
+      if (filterMode === 'current') {
+        params.append('date', format(date, 'yyyy-MM-dd'));
+      } else if (filterMode === 'month') {
+        params.append('startDate', format(startOfMonth(date), 'yyyy-MM-dd'));
+        params.append('endDate', format(endOfMonth(date), 'yyyy-MM-dd'));
+      } else if (filterMode === 'custom' && dateRange?.from) {
+        params.append('startDate', format(dateRange.from, 'yyyy-MM-dd'));
+        params.append('endDate', dateRange.to ? format(dateRange.to, 'yyyy-MM-dd') : format(dateRange.from, 'yyyy-MM-dd'));
+      } else {
+        params.append('date', format(new Date(), 'yyyy-MM-dd'));
+      }
+
+      const res = await api.get(`/api/Reports/knotting-gaitting?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();
-        setData(json); // API returns array directly now
+        setData(json);
       }
     } catch (error) {
       console.error(error);
@@ -58,13 +80,24 @@ export default function KnottingGaittingReport() {
 
   useEffect(() => {
     fetchData();
-  }, [date, shift]);
+  }, [date, shift, filterMode, dateRange]);
+
+  // Client-side filtering
+  const filteredData = useMemo(() => {
+    if (!searchTerm) return data;
+    const lower = searchTerm.toLowerCase();
+    return data.filter(item =>
+      item.loomNo.toString().includes(lower) ||
+      item.category.toLowerCase().includes(lower) ||
+      item.remarks?.toLowerCase().includes(lower)
+    );
+  }, [data, searchTerm]);
 
   const handleExport = () => {
-    if (!data.length) return;
-    const csvHeader = 'Date,Shift,Loom No,Activity,Time (Hrs),Remarks\n';
-    const csvRows = data.map(r =>
-      `${format(new Date(r.date), 'dd-MMM-yyyy')},${r.shift},${r.loomNo},${r.activityType},${r.timeHours},"${r.remarks || ''}"`
+    if (!filteredData.length) return;
+    const csvHeader = 'Date,Shift,Loom No,Category,Time (Hrs),Remarks\n';
+    const csvRows = filteredData.map(r =>
+      `${format(new Date(r.date), 'dd-MMM-yyyy')},${r.shift},${r.loomNo},${r.category},${r.timeHours},"${r.remarks || ''}"`
     ).join('\n');
 
     const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
@@ -76,18 +109,19 @@ export default function KnottingGaittingReport() {
     URL.revokeObjectURL(url);
   };
 
+  // ... (handlePrint, handleImport, handleAddEntry) use existing logic
+
   const handlePrint = () => window.print();
 
   const handleImport = async (importedData: any[]) => {
+    //...
     try {
-      // Map imported data to match backend model if necessary
-      // Ensure structure matches KnottingGaittingData
       const payload = importedData.map(d => ({
         ...d,
-        date: new Date(d.date).toISOString(), // Ensure ISO string
+        date: new Date(d.date).toISOString(),
         loomNo: Number(d.loomNo),
         timeHours: Number(d.timeHours),
-        // Ensure other fields match
+        category: d.category || d.activityType || "General" // Handle generic mapping
       }));
 
       const res = await api.post('/api/Reports/knotting-gaitting/bulk', payload);
@@ -104,12 +138,14 @@ export default function KnottingGaittingReport() {
   };
 
   const handleAddEntry = async (entryData: any) => {
+    //...
     try {
       const payload = {
         ...entryData,
         date: new Date(entryData.date).toISOString(),
         loomNo: Number(entryData.loomNo),
-        timeHours: Number(entryData.timeHours)
+        timeHours: Number(entryData.timeHours),
+        category: entryData.category
       };
 
       const res = await api.post('/api/Reports/knotting-gaitting', payload);
@@ -125,11 +161,12 @@ export default function KnottingGaittingReport() {
     }
   };
 
-  // Chart Data
+
+  // Chart Data (using filtered data)
   const chartData = [
-    { name: 'Knotting', value: data.filter(d => d.activityType === 'Knotting').length },
-    { name: 'Gaitting', value: data.filter(d => d.activityType === 'Gaitting').length },
-    { name: 'Other', value: data.filter(d => d.activityType !== 'Knotting' && d.activityType !== 'Gaitting').length }
+    { name: 'Knotting & Gaitting', value: filteredData.filter(d => d.category === 'Knotting & Gaitting').length },
+    { name: 'Electricals', value: filteredData.filter(d => d.category === 'Electricals').length },
+    { name: 'General', value: filteredData.filter(d => d.category === 'General').length }
   ].filter(d => d.value > 0);
 
   const columns = [
@@ -137,8 +174,10 @@ export default function KnottingGaittingReport() {
     { key: 'shift' as const, header: 'Shift' },
     { key: 'loomNo' as const, header: 'Loom No', sortable: true },
     {
-      key: 'activityType' as const, header: 'Activity', render: (val: unknown) => (
-        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${val === 'Knotting' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}`}>
+      key: 'category' as const, header: 'Category', render: (val: unknown) => (
+        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium 
+          ${val === 'Knotting & Gaitting' ? 'bg-blue-100 text-blue-800' :
+            val === 'Electricals' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800'}`}>
           {val as string}
         </span>
       )
@@ -150,7 +189,7 @@ export default function KnottingGaittingReport() {
   return (
     <ReportContainer
       title="Knotting & Gaitting Report"
-      description={`Daily activity log • ${format(date, 'MMM d, yyyy')}`}
+      description={`Daily activity log • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
@@ -184,33 +223,26 @@ export default function KnottingGaittingReport() {
           )}
         </div>
       }
-      tableView={<DataTable data={data} columns={columns} />}
+      tableView={<DataTable data={filteredData} columns={columns} />}
     >
       <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 bg-card p-2 rounded border">
-            <Filter className="h-4 w-4 text-muted-foreground" />
-            <input
-              type="date"
-              value={format(date, 'yyyy-MM-dd')}
-              onChange={(e) => e.target.value && setDate(new Date(e.target.value))}
-              className="bg-transparent border-none focus:outline-none text-sm w-[130px]"
-            />
-          </div>
-          <select
-            className="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            value={shift}
-            onChange={(e) => setShift(e.target.value)}
-          >
-            <option value="All">All Shifts</option>
-            <option value="A">Shift A</option>
-            <option value="B">Shift B</option>
-            <option value="C">Shift C</option>
-          </select>
-          <Button variant="outline" size="sm" onClick={fetchData}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} /> Refresh
-          </Button>
-        </div>
+        <ReportFilterBar
+          filterMode={filterMode}
+          onFilterModeChange={setFilterMode}
+          date={date}
+          onDateChange={setDate}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          shift={shift}
+          onShiftChange={setShift}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          showSearch={true}
+          onRefresh={fetchData}
+          loading={loading}
+          showShift={true}
+          className="flex-1"
+        />
 
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>

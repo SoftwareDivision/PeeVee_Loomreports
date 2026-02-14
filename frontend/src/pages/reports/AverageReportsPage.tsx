@@ -1,185 +1,213 @@
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Ruler, Scale, Calculator, Calendar, Activity, Download } from 'lucide-react';
-import { GlassCard } from '@/components/ui/glass-card';
-import { Button } from '@/components/ui/button';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { Ruler, Scale, Calculator, Download, Printer } from 'lucide-react';
+import { toast } from 'sonner';
+import { ReportContainer } from '@/components/reports/ReportContainer';
+import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
+import { DataTable } from '@/components/reports/DataTable';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell } from 'recharts';
 import { getGLMData, getGSMData, getAVGCountData, ExternalReportResponse } from '@/services/reportService';
-import { formatDateForApi } from '@/lib/dateUtils';
+import { DateRange } from 'react-day-picker';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function AverageReportsPage() {
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [fromDate, setFromDate] = useState<Date>(new Date());
-  const [toDate, setToDate] = useState<Date>(new Date());
-
   const [glmData, setGlmData] = useState<ExternalReportResponse | null>(null);
   const [gsmData, setGsmData] = useState<ExternalReportResponse | null>(null);
   const [countData, setCountData] = useState<ExternalReportResponse | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchData();
-  }, [fromDate, toDate]);
-
-  const subtractOneDay = (date: Date): Date => {
-    const newDate = new Date(date);
-    newDate.setDate(newDate.getDate() - 1);
-    return newDate;
-  };
+  // Filter States
+  const [filterMode, setFilterMode] = useState<FilterMode>('current');
+  const [date, setDate] = useState<Date>(new Date());
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: startOfMonth(new Date()),
+    to: endOfMonth(new Date())
+  });
 
   const fetchData = async () => {
     setLoading(true);
-    setError(null);
     try {
-      const fromStr = formatDateForApi(fromDate);
-      const toStr = formatDateForApi(toDate);
+      let startDateParam: string;
+      let endDateParam: string;
 
-      // Special handling for Count report: Subtract 1 day
-      const countFromDate = subtractOneDay(fromDate);
-      const countToDate = subtractOneDay(toDate);
-      const countFromStr = formatDateForApi(countFromDate);
-      const countToStr = formatDateForApi(countToDate);
+      if (filterMode === 'current') {
+        startDateParam = format(date, 'yyyy-MM-dd');
+        endDateParam = startDateParam;
+      } else if (filterMode === 'month') {
+        startDateParam = format(startOfMonth(date), 'yyyy-MM-dd');
+        endDateParam = format(endOfMonth(date), 'yyyy-MM-dd');
+      } else if (filterMode === 'custom' && dateRange?.from) {
+        startDateParam = format(dateRange.from, 'yyyy-MM-dd');
+        endDateParam = dateRange.to ? format(dateRange.to, 'yyyy-MM-dd') : startDateParam;
+      } else {
+        startDateParam = format(new Date(), 'yyyy-MM-dd');
+        endDateParam = startDateParam;
+      }
 
       const [glm, gsm, count] = await Promise.all([
-        getGLMData(fromStr, toStr),
-        getGSMData(fromStr, toStr),
-        getAVGCountData(countFromStr, countToStr)
+        getGLMData(startDateParam, endDateParam),
+        getGSMData(startDateParam, endDateParam),
+        getAVGCountData(startDateParam, endDateParam)
       ]);
 
       setGlmData(glm);
       setGsmData(gsm);
       setCountData(count);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch report data');
-      console.error('Error fetching external reports:', err);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to fetch average reports");
     } finally {
       setLoading(false);
     }
   };
 
-  const MetricCard = ({ title, icon: Icon, data, colorClass }: { title: string, icon: any, data: ExternalReportResponse | null, colorClass: string }) => {
-    if (!data) return null;
+  useEffect(() => {
+    fetchData();
+  }, [date, filterMode, dateRange]);
 
-    // Mapping based on spec: series[0]=Warp, series[1]=Weft, series[2]=Total
-    const warpVal = data.series[0]?.toFixed(2) ?? "0.00";
-    const weftVal = data.series[1]?.toFixed(2) ?? "0.00";
-    const totalVal = data.series[2]?.toFixed(2) ?? "0.00";
+  const handleExport = () => {
+    const rows = [
+      { Metric: 'Avg GLM', Warp: glmData?.series[0], Weft: glmData?.series[1], Average: glmData?.series[2] },
+      { Metric: 'Avg GSM', Warp: gsmData?.series[0], Weft: gsmData?.series[1], Average: gsmData?.series[2] },
+      { Metric: 'Avg Count', Warp: countData?.series[0], Weft: countData?.series[1], Average: countData?.series[2] },
+    ];
+    const csvHeader = 'Metric,Warp,Weft,Average\n';
+    const csvRows = rows.map(r => `${r.Metric},${r.Warp},${r.Weft},${r.Average}`).join('\n');
 
-    return (
-      <GlassCard className="overflow-hidden">
-        <div className={`p-4 border-b ${colorClass} bg-opacity-10 flex items-center gap-3`}>
-          <div className={`p-2 rounded-lg ${colorClass} bg-opacity-20 text-foreground`}>
-            <Icon className="h-5 w-5" />
-          </div>
-          <h3 className="font-semibold text-lg">{title}</h3>
-        </div>
-        <div className="p-6 grid grid-cols-3 gap-4 text-center">
-          <div className="space-y-1">
-            <p className="text-sm text-muted-foreground uppercase tracking-wider">Warp</p>
-            <p className="text-2xl font-bold">{warpVal}</p>
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm text-muted-foreground uppercase tracking-wider">Weft</p>
-            <p className="text-2xl font-bold">{weftVal}</p>
-          </div>
-          <div className="space-y-1 pt-2 md:pt-0 relative">
-            <div className="absolute left-0 top-1/2 -translate-y-1/2 h-8 w-px bg-border hidden md:block"></div>
-            <p className="text-sm font-bold text-primary uppercase tracking-wider">Average</p>
-            <p className="text-3xl font-bold text-primary">{totalVal}</p>
-          </div>
-        </div>
-      </GlassCard>
-    );
+    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `average-reports-${format(new Date(), 'yyyy-MM-dd')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
+  const handlePrint = () => window.print();
+
+  // Chart Data Preparation
+  const chartData = [
+    {
+      name: 'GLM',
+      Warp: glmData?.series[0] || 0,
+      Weft: glmData?.series[1] || 0,
+      Avg: glmData?.series[2] || 0
+    },
+    {
+      name: 'GSM',
+      Warp: gsmData?.series[0] || 0,
+      Weft: gsmData?.series[1] || 0,
+      Avg: gsmData?.series[2] || 0
+    },
+    {
+      name: 'Count',
+      Warp: countData?.series[0] || 0,
+      Weft: countData?.series[1] || 0,
+      Avg: countData?.series[2] || 0
+    }
+  ];
+
+  const tableData = [
+    { id: 1, metric: 'Average GLM', warp: glmData?.series[0] || 0, weft: glmData?.series[1] || 0, average: glmData?.series[2] || 0 },
+    { id: 2, metric: 'Average GSM', warp: gsmData?.series[0] || 0, weft: gsmData?.series[1] || 0, average: gsmData?.series[2] || 0 },
+    { id: 3, metric: 'Average Count', warp: countData?.series[0] || 0, weft: countData?.series[1] || 0, average: countData?.series[2] || 0 },
+  ];
+
+  const columns = [
+    { key: 'metric', header: 'Metric', sortable: true },
+    { key: 'warp', header: 'Warp', align: 'right' as const, render: (v: number) => v.toFixed(2) },
+    { key: 'weft', header: 'Weft', align: 'right' as const, render: (v: number) => v.toFixed(2) },
+    { key: 'average', header: 'Overall Average', align: 'right' as const, render: (v: number) => <span className="font-bold text-primary">{v.toFixed(2)}</span> },
+  ];
+
   return (
-    <div className="space-y-8">
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex items-center justify-between"
-      >
-        <div>
-          <h1 className="text-3xl font-bold gradient-text">Average Reports</h1>
-          <p className="text-muted-foreground">Key performance metrics (GLM, GSM, Count)</p>
+    <ReportContainer
+      title="Average Reports"
+      description="Key performance metrics: GLM, GSM, and Yarn Count averages"
+      onExport={handleExport}
+      onPrint={handlePrint}
+      chartView={
+        <div className="bg-card/50 rounded-lg p-6 border h-[400px]">
+          <h3 className="text-sm font-medium mb-6 text-center">Warp vs Weft Comparison</h3>
+          <ResponsiveContainer width="100%" height="90%">
+            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+              <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" />
+              <YAxis stroke="hsl(var(--muted-foreground))" />
+              <Tooltip
+                cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
+                contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
+              />
+              <Legend verticalAlign="top" height={36} />
+              <Bar dataKey="Warp" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={40} />
+              <Bar dataKey="Weft" fill="#f59e0b" radius={[4, 4, 0, 0]} barSize={40} />
+            </BarChart>
+          </ResponsiveContainer>
         </div>
-        <Button variant="outline" size="sm">
-          <Download className="h-4 w-4 mr-1" />
-          Export
-        </Button>
-      </motion.div>
+      }
+      tableView={<DataTable data={tableData} columns={columns} />}
+    >
+      <div className="space-y-6">
+        {/* KPI Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card>
+            <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+              <CardTitle className="text-sm font-medium text-muted-foreground">Avg GLM</CardTitle>
+              <Ruler className="h-4 w-4 text-blue-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-blue-600">
+                {glmData?.series[2]?.toFixed(2) || '0.00'}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Warp: {glmData?.series[0]?.toFixed(2)} | Weft: {glmData?.series[1]?.toFixed(2)}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+              <CardTitle className="text-sm font-medium text-muted-foreground">Avg GSM</CardTitle>
+              <Scale className="h-4 w-4 text-green-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-green-600">
+                {gsmData?.series[2]?.toFixed(2) || '0.00'}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Warp: {gsmData?.series[0]?.toFixed(2)} | Weft: {gsmData?.series[1]?.toFixed(2)}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+              <CardTitle className="text-sm font-medium text-muted-foreground">Avg Count</CardTitle>
+              <Calculator className="h-4 w-4 text-amber-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-amber-600">
+                {countData?.series[2]?.toFixed(2) || '0.00'}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Warp: {countData?.series[0]?.toFixed(2)} | Weft: {countData?.series[1]?.toFixed(2)}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
-      {/* Filters */}
-      <GlassCard className="p-4">
-        <div className="flex flex-wrap gap-4 items-end">
-          <div className="flex-1 min-w-[200px]">
-            <label className="block text-sm font-medium mb-2">
-              <Calendar className="h-4 w-4 inline mr-1" />
-              From Date
-            </label>
-            <input
-              type="date"
-              value={formatDateForApi(fromDate)}
-              onChange={(e) => setFromDate(new Date(e.target.value))}
-              className="w-full px-3 py-2 border rounded-md bg-background"
-            />
-          </div>
-          <div className="flex-1 min-w-[200px]">
-            <label className="block text-sm font-medium mb-2">
-              <Calendar className="h-4 w-4 inline mr-1" />
-              To Date
-            </label>
-            <input
-              type="date"
-              value={formatDateForApi(toDate)}
-              onChange={(e) => setToDate(new Date(e.target.value))}
-              className="w-full px-3 py-2 border rounded-md bg-background"
-            />
-          </div>
-          <Button onClick={fetchData} disabled={loading}>
-            {loading ? 'Refreshing...' : 'Refresh Data'}
-          </Button>
-        </div>
-      </GlassCard>
-
-      {error && (
-        <GlassCard className="p-4 bg-destructive/10 border-destructive">
-          <p className="text-destructive font-medium">{error}</p>
-        </GlassCard>
-      )}
-
-      {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <MetricCard
-            title="Avg GLM"
-            icon={Ruler}
-            data={glmData}
-            colorClass="bg-blue-500/10 border-blue-500/20"
-          />
-          <MetricCard
-            title="Avg GSM"
-            icon={Scale}
-            data={gsmData}
-            colorClass="bg-green-500/10 border-green-500/20"
-          />
-          <MetricCard
-            title="Avg Count"
-            icon={Calculator}
-            data={countData}
-            colorClass="bg-amber-500/10 border-amber-500/20"
-          />
-        </div>
-      )}
-
-      {!loading && !error && (!glmData || !gsmData || !countData) && (
-        <div className="text-center py-12 text-muted-foreground">
-          No data available for the selected range.
-        </div>
-      )}
-    </div>
+        <ReportFilterBar
+          filterMode={filterMode}
+          onFilterModeChange={setFilterMode}
+          date={date}
+          onDateChange={setDate}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          showSearch={false}
+          onRefresh={fetchData}
+          loading={loading}
+          showShift={false}
+          className=""
+        />
+      </div>
+    </ReportContainer>
   );
 }
