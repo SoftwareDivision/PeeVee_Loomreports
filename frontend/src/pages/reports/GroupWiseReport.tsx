@@ -1,18 +1,14 @@
 import { useState, useEffect } from 'react';
 import { format, subDays } from 'date-fns';
-import { Calendar, RefreshCw, Filter } from 'lucide-react';
-import { format } from 'date-fns';
-import { RefreshCw, Plus, PieChart as PieChartIcon, ArrowRight, Settings } from 'lucide-react';
+import { RefreshCw, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { LoomGroupForm } from '@/components/reports/forms/LoomGroupForm';
-import { cn } from '@/lib/utils';
 
 // --- Types ---
 interface MetricPair {
@@ -71,7 +67,6 @@ export default function GroupWiseReport() {
   const [data, setData] = useState<GroupWiseReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [date, setDate] = useState<Date>(subDays(new Date(), 1));
-  const [date, setDate] = useState<Date>(new Date());
   const [isAddOpen, setIsAddOpen] = useState(false);
 
   useEffect(() => {
@@ -95,33 +90,34 @@ export default function GroupWiseReport() {
   };
 
   const handleExport = () => {
-    if (!data.length) return;
+    if (!data?.groups?.length) return;
+
+    // Export using the utility
     exportToExcel({
-      data: data as unknown as Record<string, unknown>[],
+      data: data.groups.map(g => ({
+        groupName: g.groupName,
+        range: g.loomRanges,
+        todayProd: g.totalMeters.today,
+        mtdProd: g.totalMeters.upToDate,
+        todayEff: g.averageEfficiency.today,
+        mtdEff: g.averageEfficiency.upToDate,
+        avgEpi: g.avgEPI.today,
+        avgPick: g.avgPick.today,
+        avgRpm: g.avgRPM.today
+      })),
       columns: [
         { key: 'groupName', header: 'Group' },
-        { key: 'loomRanges', header: 'Range' },
-        { key: 'totalMeters', header: 'Total Meters' },
-        { key: 'averageEfficiency', header: 'Avg Efficiency' },
-        { key: 'avgEPI', header: 'Avg EPI' },
+        { key: 'range', header: 'Range' },
+        { key: 'todayProd', header: 'Total Meters (Today)' },
+        { key: 'mtdProd', header: 'Total Meters (MTD)' },
+        { key: 'todayEff', header: 'Avg Efficiency (Today)' },
+        { key: 'mtdEff', header: 'Avg Efficiency (MTD)' },
+        { key: 'avgEpi', header: 'Avg EPI' },
         { key: 'avgPick', header: 'Avg Pick' },
-        { key: 'avgRPM', header: 'Avg RPM' },
+        { key: 'avgRpm', header: 'Avg RPM' },
       ],
       filename: `group-wise-report-${format(date, 'yyyy-MM-dd')}`,
     });
-    if (!data?.groups.length) return;
-    const csvHeader = 'Group,Range,Today Prod,MTD Prod,Today Eff,MTD Eff\n';
-    const csvRows = data.groups.map(g =>
-      `${g.groupName},"${g.loomRanges}",${g.totalMeters.today},${g.totalMeters.upToDate},${g.averageEfficiency.today},${g.averageEfficiency.upToDate}`
-    ).join('\n');
-
-    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `group-wise-report-${format(date, 'yyyy-MM-dd')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const handlePrint = () => handlePrintReport({
@@ -144,7 +140,8 @@ export default function GroupWiseReport() {
     }
   };
 
-  if (!data && !loading) return <div className="p-8 text-center">No data available</div>;
+  if (loading) return <div className="p-8 text-center">Loading report data...</div>;
+  if (!data) return <div className="p-8 text-center">No data available</div>;
 
   return (
     <ReportContainer
