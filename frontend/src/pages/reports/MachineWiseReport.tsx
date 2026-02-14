@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { RefreshCw, Filter, Printer, Download, Plus, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
@@ -12,6 +12,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { ExcelImportModal } from '@/components/reports/ExcelImportModal';
 import { MachineWiseForm } from '@/components/reports/forms/MachineWiseForm';
 import { DateRange } from 'react-day-picker';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 
 interface MachineProductionData {
   id: number;
@@ -32,7 +34,7 @@ export default function MachineWiseReport() {
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(new Date());
+  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date())
@@ -42,8 +44,8 @@ export default function MachineWiseReport() {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
 
-  const { hasPermission } = useAuth();
-  const canWrite = hasPermission('write:machine-wise') || true;
+  const { canAccessReport } = useAuth();
+  const canWrite = canAccessReport('write:machine-wise') || true;
 
   const fetchData = async () => {
     setLoading(true);
@@ -99,23 +101,25 @@ export default function MachineWiseReport() {
 
   const handleExport = () => {
     if (!filteredData.length) return;
-    const csvHeader = 'Machine,Shift A,Shift B,Shift C,Total,Remarks\n';
-    const csvRows = filteredData.map(item => {
-      const total = item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0));
-      return `${item.machineName},${item.shiftA},${item.shiftB},${item.shiftC},${total},${item.remarks || ''}`
-    }).join('\n');
-
-    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `machine-wise-${format(date, 'yyyy-MM-dd')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    exportToExcel({
+      data: filteredData as unknown as Record<string, unknown>[],
+      columns: [
+        { key: 'machineName', header: 'Machine Name' },
+        { key: 'shiftA', header: 'Shift A' },
+        { key: 'shiftB', header: 'Shift B' },
+        { key: 'shiftC', header: 'Shift C' },
+        { key: 'totalProduction', header: 'Total' },
+        { key: 'remarks', header: 'Remarks' },
+      ],
+      filename: `machine-wise-${format(date, 'yyyy-MM-dd')}`,
+    });
   };
   // ... existing print/import/add handlers ...
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => handlePrintReport({
+    title: 'Machine Production Report',
+    dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
+  });
 
   const handleImport = async (importedData: any[]) => {
     // ... existing logic

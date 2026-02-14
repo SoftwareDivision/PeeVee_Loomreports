@@ -1,5 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Plus, Edit, Trash2, Download, Upload, Clock } from 'lucide-react';
+import { Plus, Edit, Trash2, Download, Upload, Clock, Printer } from 'lucide-react';
+import { format } from 'date-fns';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { GlassCard } from '@/components/ui/glass-card';
@@ -166,6 +169,24 @@ export default function ShiftMasterPage() {
 
     const totalPages = Math.ceil(shifts.length / itemsPerPage);
 
+    const handleExport = () => {
+        if (!shifts.length) return;
+        exportToExcel({
+            data: shifts as unknown as Record<string, unknown>[],
+            columns: [
+                { key: 'shiftName', header: 'Shift Name' },
+                { key: 'startTime', header: 'Start Time' },
+                { key: 'endTime', header: 'End Time' },
+            ],
+            filename: `shift-master-${format(new Date(), 'yyyy-MM-dd')}`,
+        });
+    };
+
+    const handlePrint = () => handlePrintReport({
+        title: 'Shift Master List',
+        dateLabel: format(new Date(), 'MMM d, yyyy'),
+    });
+
     const handleItemsPerPageChange = (newItemsPerPage: number) => {
         setItemsPerPage(newItemsPerPage);
         setCurrentPage(1);
@@ -184,7 +205,10 @@ export default function ShiftMasterPage() {
                     <Button variant="outline" onClick={() => checkPermission('edit', () => setIsImportOpen(true))}>
                         <Upload className="mr-2 h-4 w-4" /> Import
                     </Button>
-                    <Button variant="outline"><Download className="mr-2 h-4 w-4" /> Export</Button>
+                    <Button variant="outline" onClick={handlePrint}>
+                        <Printer className="mr-2 h-4 w-4" /> Print
+                    </Button>
+                    <Button variant="outline" onClick={handleExport}><Download className="mr-2 h-4 w-4" /> Export</Button>
                     <Button onClick={() => checkPermission('edit', handleAdd)}><Plus className="mr-2 h-4 w-4" /> Add Shift</Button>
                 </div>
             </div>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { RefreshCw, Filter, Plus, PieChart as PieChartIcon, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
@@ -12,6 +12,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { ExcelImportModal } from '@/components/reports/ExcelImportModal';
 import { KnottingGaittingForm } from '@/components/reports/forms/KnottingGaittingForm';
 import { DateRange } from 'react-day-picker';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 
 interface KnottingGaittingData {
   id: number;
@@ -32,7 +34,7 @@ export default function KnottingGaittingReport() {
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(new Date());
+  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date())
@@ -43,8 +45,8 @@ export default function KnottingGaittingReport() {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
 
-  const { hasPermission } = useAuth();
-  const canWrite = hasPermission('write:knotting-gaitting') || true;
+  const { canAccessReport } = useAuth();
+  const canWrite = canAccessReport('write:knotting-gaitting') || true;
 
   const fetchData = async () => {
     setLoading(true);
@@ -95,23 +97,27 @@ export default function KnottingGaittingReport() {
 
   const handleExport = () => {
     if (!filteredData.length) return;
-    const csvHeader = 'Date,Shift,Loom No,Category,Time (Hrs),Remarks\n';
-    const csvRows = filteredData.map(r =>
-      `${format(new Date(r.date), 'dd-MMM-yyyy')},${r.shift},${r.loomNo},${r.category},${r.timeHours},"${r.remarks || ''}"`
-    ).join('\n');
-
-    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `knotting-gaitting-${format(date, 'yyyy-MM-dd')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    exportToExcel({
+      data: filteredData as unknown as Record<string, unknown>[],
+      columns: [
+        { key: 'date', header: 'Date' },
+        { key: 'shift', header: 'Shift' },
+        { key: 'loomNo', header: 'Loom No' },
+        { key: 'category', header: 'Category' },
+        { key: 'timeHours', header: 'Time (Hrs)' },
+        { key: 'remarks', header: 'Remarks' },
+      ],
+      filename: `knotting-gaitting-${format(date, 'yyyy-MM-dd')}`,
+    });
   };
 
   // ... (handlePrint, handleImport, handleAddEntry) use existing logic
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => handlePrintReport({
+    title: 'Knotting & Gaitting Report',
+    dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
+    filters: { Shift: shift },
+  });
 
   const handleImport = async (importedData: any[]) => {
     //...

@@ -10,6 +10,8 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { DateRange } from 'react-day-picker';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 
 interface SortRPMData {
   id: number;
@@ -37,14 +39,14 @@ export default function SortRPMReport() {
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(new Date());
+  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date())
   });
   const [searchTerm, setSearchTerm] = useState('');
 
-  const { hasPermission } = useAuth();
+  const { canAccessReport } = useAuth();
 
   const fetchData = async () => {
     setLoading(true);
@@ -105,21 +107,22 @@ export default function SortRPMReport() {
 
   const handleExport = () => {
     if (!filteredData.length) return;
-    const csvHeader = 'Sort No,Actual RPM,Standard RPM,Deviation %\n';
-    const csvRows = filteredData.map(r =>
-      `${r.sortNo},${r.rpm || r.avgRpm || 0},${r.standardRPM || 0},${(r.deviation || 0).toFixed(2)}% `
-    ).join('\n');
-
-    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `sort - rpm - ${format(date, 'yyyy-MM-dd')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    exportToExcel({
+      data: filteredData as unknown as Record<string, unknown>[],
+      columns: [
+        { key: 'sortNo', header: 'Sort No' },
+        { key: 'rpm', header: 'Actual RPM' },
+        { key: 'standardRPM', header: 'Standard RPM' },
+        { key: 'deviation', header: 'Deviation %' },
+      ],
+      filename: `sort-rpm-${format(date, 'yyyy-MM-dd')}`,
+    });
   };
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => handlePrintReport({
+    title: 'Sort RPM Analysis Report',
+    dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
+  });
 
   const columns = [
     { key: 'sortNo' as const, header: 'Sort No', sortable: true },
@@ -140,7 +143,7 @@ export default function SortRPMReport() {
   return (
     <ReportContainer
       title="Sort RPM Analysis Report"
-      description={`RPM analysis by sort • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'} `}
+      description={`RPM analysis by sort • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={

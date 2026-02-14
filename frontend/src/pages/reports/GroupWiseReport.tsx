@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { format, subDays } from 'date-fns';
+import { Calendar, RefreshCw, Filter } from 'lucide-react';
 import { format } from 'date-fns';
 import { RefreshCw, Plus, PieChart as PieChartIcon, ArrowRight, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,6 +8,9 @@ import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 import { LoomGroupForm } from '@/components/reports/forms/LoomGroupForm';
 import { cn } from '@/lib/utils';
 
@@ -65,6 +70,7 @@ interface GroupWiseReportData {
 export default function GroupWiseReport() {
   const [data, setData] = useState<GroupWiseReportData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
   const [date, setDate] = useState<Date>(new Date());
   const [isAddOpen, setIsAddOpen] = useState(false);
 
@@ -89,6 +95,20 @@ export default function GroupWiseReport() {
   };
 
   const handleExport = () => {
+    if (!data.length) return;
+    exportToExcel({
+      data: data as unknown as Record<string, unknown>[],
+      columns: [
+        { key: 'groupName', header: 'Group' },
+        { key: 'loomRanges', header: 'Range' },
+        { key: 'totalMeters', header: 'Total Meters' },
+        { key: 'averageEfficiency', header: 'Avg Efficiency' },
+        { key: 'avgEPI', header: 'Avg EPI' },
+        { key: 'avgPick', header: 'Avg Pick' },
+        { key: 'avgRPM', header: 'Avg RPM' },
+      ],
+      filename: `group-wise-report-${format(date, 'yyyy-MM-dd')}`,
+    });
     if (!data?.groups.length) return;
     const csvHeader = 'Group,Range,Today Prod,MTD Prod,Today Eff,MTD Eff\n';
     const csvRows = data.groups.map(g =>
@@ -104,7 +124,10 @@ export default function GroupWiseReport() {
     URL.revokeObjectURL(url);
   };
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => handlePrintReport({
+    title: 'Group-wise Production',
+    dateLabel: format(date, 'MMM d, yyyy'),
+  });
 
   const handleAddGroup = async (groupData: any) => {
     try {
