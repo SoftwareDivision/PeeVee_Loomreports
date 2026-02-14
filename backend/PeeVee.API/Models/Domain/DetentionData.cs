@@ -1,0 +1,33 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace PeeVee.API.Models.Domain
+{
+    public class DetentionData
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        public DateTime Date { get; set; }
+
+        [Required]
+        public string Shift { get; set; }
+
+        [Required]
+        public int LoomNo { get; set; }
+
+        public decimal BeamKnotting { get; set; }
+        public decimal BeamGaitting { get; set; }
+        public decimal Electrical { get; set; }
+        public decimal General { get; set; }
+        public decimal PowerFailure { get; set; }
+        public decimal Compressor { get; set; }
+        public decimal LabourShort { get; set; }
+        public decimal Other { get; set; }
+
+        public string? Remarks { get; set; }
+        public bool IsManualEntry { get; set; }
+        
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+}

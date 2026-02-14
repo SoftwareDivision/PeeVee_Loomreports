@@ -93,6 +93,124 @@ namespace PeeVee.API.Migrations
                     b.ToTable("DailyProduction");
                 });
 
+            modelBuilder.Entity("PeeVee.API.Models.DetentionData", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<double?>("BeamGaitting")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("BeamKnotting")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("Compressor")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double?>("Electrical")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("General")
+                        .HasColumnType("float");
+
+                    b.Property<bool>("IsManualEntry")
+                        .HasColumnType("bit");
+
+                    b.Property<double?>("LabourShort")
+                        .HasColumnType("float");
+
+                    b.Property<int>("LoomNo")
+                        .HasColumnType("int");
+
+                    b.Property<double?>("Other")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("PowerFailure")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Remarks")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Shift")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DetentionData");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.KnottingGaittingData", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ActivityType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsManualEntry")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LoomNo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Remarks")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Shift")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<double?>("TimeHours")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("KnottingGaittingData");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.LoomGroup", b =>
+                {
+                    b.Property<int>("GroupId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GroupId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GroupName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LoomRanges")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("GroupId");
+
+                    b.ToTable("LoomGroups");
+                });
+
             modelBuilder.Entity("PeeVee.API.Models.LoomMaster", b =>
                 {
                     b.Property<int>("LoomId")
@@ -125,6 +243,38 @@ namespace PeeVee.API.Migrations
                         .IsUnique();
 
                     b.ToTable("LoomMaster");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.MachineProductionData", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsManualEntry")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("MachineName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<double>("ShiftA")
+                        .HasColumnType("float");
+
+                    b.Property<double>("ShiftB")
+                        .HasColumnType("float");
+
+                    b.Property<double>("ShiftC")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MachineProductionData");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Role", b =>

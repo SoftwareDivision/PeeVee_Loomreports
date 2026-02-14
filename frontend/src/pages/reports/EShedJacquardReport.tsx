@@ -1,83 +1,165 @@
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Layers, Pin, Download } from 'lucide-react';
-import { GlassCard } from '@/components/ui/glass-card';
+import { Loader2, Filter, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ReportContainer } from '@/components/reports/ReportContainer';
 import { DataTable } from '@/components/reports/DataTable';
-import { ChartWidget } from '@/components/dashboard/ChartWidget';
-import { usePinnedReportsContext } from '@/contexts/PinnedReportsContext';
+import { api } from '@/lib/api';
+import { subDays, format } from 'date-fns';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell } from 'recharts';
+import { formatEfficiency } from '@/utils/rpmCalculator';
 
-// Mock data
-const mockData = [
-  { id: 1, shed: 'E-Shed', loomCount: 24, production: 4250, efficiency: 87.5, avgRPM: 175 },
-  { id: 2, shed: 'Jacquard', loomCount: 12, production: 1850, efficiency: 82.3, avgRPM: 145 },
-];
+interface ShedProduction {
+  id: number;
+  shed: string;
+  loomCount: number;
+  production: number;
+  efficiency: number;
+  avgRPM: number;
+}
+
+interface EShedResponse {
+  sheds: ShedProduction[];
+}
+
+const COLORS = ['hsl(var(--primary))', 'hsl(201, 68%, 51%)', 'hsl(201, 96%, 32%)', 'hsl(36, 100%, 50%)'];
 
 export default function EShedJacquardReport() {
-  const { isPinned, togglePin } = usePinnedReportsContext();
-  const reportId = 'e-shed-jacquard';
+  const [data, setData] = useState<ShedProduction[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const yesterday = subDays(new Date(), 1);
+  const [date, setDate] = useState<Date>(yesterday);
+
+  useEffect(() => {
+    fetchData();
+  }, [date]);
+
+  const fetchData = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const dateStr = format(date, 'yyyy-MM-dd');
+      const res = await api.get(`/api/Reports/e-shed-jacquard?date=${dateStr}`);
+      if (!res.ok) throw new Error('Failed to fetch E-Shed reports');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const json: any = await res.json();
+      if (json && json.sheds) {
+        setData(json.sheds);
+      } else {
+        setData([]);
+      }
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof Error ? err.message : 'Error loading data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleExport = () => {
+    if (!data.length) return;
+    const csvHeader = 'Shed,Loom Count,Production,Efficiency,Avg RPM\n';
+    const csvRows = data.map(r =>
+      `${r.shed},${r.loomCount},${r.production},${formatEfficiency(r.efficiency)},${r.avgRPM.toFixed(1)}`
+    ).join('\n');
+
+    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `e-shed-report-${format(date, 'yyyy-MM-dd')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePrint = () => window.print();
+
+  if (loading && !data.length) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <span className="ml-3 text-muted-foreground">Loading...</span>
+      </div>
+    );
+  }
+
+  const columns = [
+    { key: 'shed' as const, header: 'Loom Type / Shed' },
+    { key: 'loomCount' as const, header: 'Loom Count', align: 'right' as const },
+    { key: 'production' as const, header: 'Total Production', align: 'right' as const, render: (v: unknown) => Number(v).toLocaleString() },
+    { key: 'efficiency' as const, header: 'Avg Efficiency', align: 'right' as const, render: (v: unknown) => formatEfficiency(Number(v)) },
+    { key: 'avgRPM' as const, header: 'Avg RPM', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(1) },
+  ];
 
   return (
-    <div className="space-y-6">
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex items-center justify-between"
-      >
-        <div>
-          <h1 className="text-3xl font-bold gradient-text">E-Shed & Jacquard Report</h1>
-          <p className="text-muted-foreground">Production comparison between E-Shed and Jacquard looms</p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant={isPinned(reportId) ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => togglePin(reportId)}
-          >
-            <Pin className="h-4 w-4 mr-1" />
-            {isPinned(reportId) ? 'Pinned' : 'Pin'}
-          </Button>
-          <Button variant="outline" size="sm">
-            <Download className="h-4 w-4 mr-1" />
-            Export
-          </Button>
-        </div>
-      </motion.div>
+    <ReportContainer
+      title="E-Shed & Jacquard Report"
+      description="Performance analysis by loom type"
+      onExport={handleExport}
+      onPrint={handlePrint}
+      chartView={
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[350px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <Tooltip
+                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+              />
+              <Legend />
+              <Bar dataKey="production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Production" />
+            </BarChart>
+          </ResponsiveContainer>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <GlassCard className="p-6">
-          <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <Layers className="h-5 w-5 text-primary" />
-            Shed Comparison
-          </h3>
-          <DataTable
-            columns={[
-              { key: 'shed', header: 'Shed Type', sortable: true },
-              { key: 'loomCount', header: 'Looms', sortable: true },
-              { key: 'production', header: 'Production (m)', sortable: true },
-              { key: 'efficiency', header: 'Efficiency (%)', sortable: true },
-              { key: 'avgRPM', header: 'Avg RPM', sortable: true },
-            ]}
-            data={mockData}
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={data}
+                cx="50%"
+                cy="50%"
+                innerRadius={60}
+                outerRadius={100}
+                paddingAngle={5}
+                dataKey="production"
+                nameKey="shed"
+              >
+                {data.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                ))}
+              </Pie>
+              <Tooltip
+                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+              />
+              <Legend />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+      }
+      tableView={<DataTable data={data} columns={columns} keyField="id" />}
+    >
+      <div className="mb-4 flex items-center gap-2">
+        <div className="flex items-center gap-2 bg-card p-2 rounded border">
+          <Filter className="h-4 w-4 text-muted-foreground" />
+          <input
+            type="date"
+            value={format(date, 'yyyy-MM-dd')}
+            onChange={(e) => e.target.value && setDate(new Date(e.target.value))}
+            className="bg-transparent border-none focus:outline-none text-sm"
           />
-        </GlassCard>
-
-        <ChartWidget
-          title="Production by Shed Type"
-          type="bar"
-          data={mockData.map(r => ({ name: r.shed, production: r.production, efficiency: r.efficiency }))}
-          dataKeys={{ x: 'name', y: 'production' }}
-        />
+        </div>
+        <Button variant="outline" size="sm" onClick={fetchData}>
+          <Search className="h-4 w-4 mr-2" /> Refresh
+        </Button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {mockData.map((shed) => (
-          <GlassCard key={shed.shed} className="p-4 text-center">
-            <p className="text-sm text-muted-foreground mb-1">{shed.shed}</p>
-            <p className="text-2xl font-bold text-foreground">{shed.production.toLocaleString()} m</p>
-            <p className="text-xs text-muted-foreground">{shed.efficiency}% efficiency</p>
-          </GlassCard>
-        ))}
-      </div>
-    </div>
+      {error ? (
+        <div className="text-destructive p-4 text-center">{error}</div>
+      ) : (
+        <DataTable data={data} columns={columns} keyField="id" />
+      )}
+    </ReportContainer>
   );
 }

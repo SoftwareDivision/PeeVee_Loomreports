@@ -1,74 +1,99 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Calculator, Ruler, Scale, Pin, Download, Calendar, Clock, Table2, BarChart3 } from 'lucide-react';
+import { Ruler, Scale, Calculator, Calendar, Activity, Download } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { DataTable } from '@/components/reports/DataTable';
-import { usePinnedReportsContext } from '@/contexts/PinnedReportsContext';
-import { getAverageReports, AverageReportData } from '@/services/reportService';
+import { getGLMData, getGSMData, getAVGCountData, ExternalReportResponse } from '@/services/reportService';
 import { formatDateForApi } from '@/lib/dateUtils';
-import AverageReportsGraphical from './AverageReportsGraphical';
-
-const tabConfig = [
-  { id: 'warp-count', label: 'Warp Count', icon: Calculator, reportId: 'avg-warp-count' },
-  { id: 'weft-count', label: 'Weft Count', icon: Calculator, reportId: 'avg-weft-count' },
-  { id: 'count', label: 'Avg Count', icon: Calculator, reportId: 'avg-count' },
-  { id: 'warp-glm', label: 'Warp GLM', icon: Ruler, reportId: 'avg-warp-glm' },
-  { id: 'weft-glm', label: 'Weft GLM', icon: Ruler, reportId: 'avg-weft-glm' },
-  { id: 'glm', label: 'Avg GLM', icon: Ruler, reportId: 'avg-glm' },
-  { id: 'warp-gsm', label: 'Warp GSM', icon: Scale, reportId: 'avg-warp-gsm' },
-  { id: 'weft-gsm', label: 'Weft GSM', icon: Scale, reportId: 'avg-weft-gsm' },
-  { id: 'gsm', label: 'Avg GSM', icon: Scale, reportId: 'avg-gsm' },
-];
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function AverageReportsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'warp-count';
-  const { isPinned, togglePin } = usePinnedReportsContext();
-
-  const [viewMode, setViewMode] = useState<'table' | 'graphical'>('table');
-  const [reportData, setReportData] = useState<AverageReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  const [selectedShift, setSelectedShift] = useState<string>('');
+  const [fromDate, setFromDate] = useState<Date>(new Date());
+  const [toDate, setToDate] = useState<Date>(new Date());
 
-  const currentTabConfig = tabConfig.find(t => t.id === activeTab);
+  const [glmData, setGlmData] = useState<ExternalReportResponse | null>(null);
+  const [gsmData, setGsmData] = useState<ExternalReportResponse | null>(null);
+  const [countData, setCountData] = useState<ExternalReportResponse | null>(null);
 
   useEffect(() => {
-    if (viewMode === 'table') {
-      fetchReportData();
-    }
-  }, [selectedDate, selectedShift, viewMode]);
+    fetchData();
+  }, [fromDate, toDate]);
 
-  const fetchReportData = async () => {
+  const subtractOneDay = (date: Date): Date => {
+    const newDate = new Date(date);
+    newDate.setDate(newDate.getDate() - 1);
+    return newDate;
+  };
+
+  const fetchData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const dateStr = selectedDate ? formatDateForApi(selectedDate) : undefined;
-      const data = await getAverageReports(dateStr, selectedShift || undefined);
-      setReportData(data);
+      const fromStr = formatDateForApi(fromDate);
+      const toStr = formatDateForApi(toDate);
+
+      // Special handling for Count report: Subtract 1 day
+      const countFromDate = subtractOneDay(fromDate);
+      const countToDate = subtractOneDay(toDate);
+      const countFromStr = formatDateForApi(countFromDate);
+      const countToStr = formatDateForApi(countToDate);
+
+      const [glm, gsm, count] = await Promise.all([
+        getGLMData(fromStr, toStr),
+        getGSMData(fromStr, toStr),
+        getAVGCountData(countFromStr, countToStr)
+      ]);
+
+      setGlmData(glm);
+      setGsmData(gsm);
+      setCountData(count);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch report data');
-      console.error('Error fetching average reports:', err);
+      console.error('Error fetching external reports:', err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleTabChange = (value: string) => {
-    setSearchParams({ tab: value });
+  const MetricCard = ({ title, icon: Icon, data, colorClass }: { title: string, icon: any, data: ExternalReportResponse | null, colorClass: string }) => {
+    if (!data) return null;
+
+    // Mapping based on spec: series[0]=Warp, series[1]=Weft, series[2]=Total
+    const warpVal = data.series[0]?.toFixed(2) ?? "0.00";
+    const weftVal = data.series[1]?.toFixed(2) ?? "0.00";
+    const totalVal = data.series[2]?.toFixed(2) ?? "0.00";
+
+    return (
+      <GlassCard className="overflow-hidden">
+        <div className={`p-4 border-b ${colorClass} bg-opacity-10 flex items-center gap-3`}>
+          <div className={`p-2 rounded-lg ${colorClass} bg-opacity-20 text-foreground`}>
+            <Icon className="h-5 w-5" />
+          </div>
+          <h3 className="font-semibold text-lg">{title}</h3>
+        </div>
+        <div className="p-6 grid grid-cols-3 gap-4 text-center">
+          <div className="space-y-1">
+            <p className="text-sm text-muted-foreground uppercase tracking-wider">Warp</p>
+            <p className="text-2xl font-bold">{warpVal}</p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-sm text-muted-foreground uppercase tracking-wider">Weft</p>
+            <p className="text-2xl font-bold">{weftVal}</p>
+          </div>
+          <div className="space-y-1 pt-2 md:pt-0 relative">
+            <div className="absolute left-0 top-1/2 -translate-y-1/2 h-8 w-px bg-border hidden md:block"></div>
+            <p className="text-sm font-bold text-primary uppercase tracking-wider">Average</p>
+            <p className="text-3xl font-bold text-primary">{totalVal}</p>
+          </div>
+        </div>
+      </GlassCard>
+    );
   };
 
-  // If graphical view is selected, render the graphical component
-  if (viewMode === 'graphical') {
-    return <AverageReportsGraphical />;
-  }
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -76,42 +101,12 @@ export default function AverageReportsPage() {
       >
         <div>
           <h1 className="text-3xl font-bold gradient-text">Average Reports</h1>
-          <p className="text-muted-foreground">Count, GLM, and GSM averages across sorts</p>
+          <p className="text-muted-foreground">Key performance metrics (GLM, GSM, Count)</p>
         </div>
-        <div className="flex gap-2">
-          <div className="flex gap-1 border rounded-md p-1">
-            <Button
-              variant={viewMode === 'table' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setViewMode('table')}
-            >
-              <Table2 className="h-4 w-4 mr-1" />
-              Table
-            </Button>
-            <Button
-              variant={viewMode === 'graphical' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setViewMode('graphical')}
-            >
-              <BarChart3 className="h-4 w-4 mr-1" />
-              Charts
-            </Button>
-          </div>
-          {currentTabConfig && (
-            <Button
-              variant={isPinned(currentTabConfig.reportId) ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => togglePin(currentTabConfig.reportId)}
-            >
-              <Pin className="h-4 w-4 mr-1" />
-              {isPinned(currentTabConfig.reportId) ? 'Pinned' : 'Pin'}
-            </Button>
-          )}
-          <Button variant="outline" size="sm">
-            <Download className="h-4 w-4 mr-1" />
-            Export
-          </Button>
-        </div>
+        <Button variant="outline" size="sm">
+          <Download className="h-4 w-4 mr-1" />
+          Export
+        </Button>
       </motion.div>
 
       {/* Filters */}
@@ -120,179 +115,71 @@ export default function AverageReportsPage() {
           <div className="flex-1 min-w-[200px]">
             <label className="block text-sm font-medium mb-2">
               <Calendar className="h-4 w-4 inline mr-1" />
-              Date
+              From Date
             </label>
             <input
               type="date"
-              value={formatDateForApi(selectedDate)}
-              onChange={(e) => setSelectedDate(new Date(e.target.value))}
+              value={formatDateForApi(fromDate)}
+              onChange={(e) => setFromDate(new Date(e.target.value))}
               className="w-full px-3 py-2 border rounded-md bg-background"
             />
           </div>
           <div className="flex-1 min-w-[200px]">
             <label className="block text-sm font-medium mb-2">
-              <Clock className="h-4 w-4 inline mr-1" />
-              Shift
+              <Calendar className="h-4 w-4 inline mr-1" />
+              To Date
             </label>
-            <select
-              value={selectedShift}
-              onChange={(e) => setSelectedShift(e.target.value)}
+            <input
+              type="date"
+              value={formatDateForApi(toDate)}
+              onChange={(e) => setToDate(new Date(e.target.value))}
               className="w-full px-3 py-2 border rounded-md bg-background"
-            >
-              <option value="">All Shifts</option>
-              <option value="A">Shift A</option>
-              <option value="B">Shift B</option>
-              <option value="C">Shift C</option>
-            </select>
+            />
           </div>
-          <Button onClick={fetchReportData} disabled={loading}>
-            {loading ? 'Loading...' : 'Refresh'}
+          <Button onClick={fetchData} disabled={loading}>
+            {loading ? 'Refreshing...' : 'Refresh Data'}
           </Button>
         </div>
       </GlassCard>
 
       {error && (
         <GlassCard className="p-4 bg-destructive/10 border-destructive">
-          <p className="text-destructive">{error}</p>
+          <p className="text-destructive font-medium">{error}</p>
         </GlassCard>
       )}
 
-      <GlassCard className="p-6">
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-          </div>
-        ) : !reportData ? (
-          <div className="text-center py-12 text-muted-foreground">
-            No data available
-          </div>
-        ) : (
-          <Tabs value={activeTab} onValueChange={handleTabChange}>
-            <TabsList className="grid grid-cols-3 lg:grid-cols-9 gap-1 h-auto p-1 mb-6">
-              {tabConfig.map((tab) => (
-                <TabsTrigger
-                  key={tab.id}
-                  value={tab.id}
-                  className="text-xs py-2 px-2"
-                >
-                  <tab.icon className="h-3 w-3 mr-1 hidden sm:inline" />
-                  {tab.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+      {loading ? (
+        <div className="flex items-center justify-center py-20">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <MetricCard
+            title="Avg GLM"
+            icon={Ruler}
+            data={glmData}
+            colorClass="bg-blue-500/10 border-blue-500/20"
+          />
+          <MetricCard
+            title="Avg GSM"
+            icon={Scale}
+            data={gsmData}
+            colorClass="bg-green-500/10 border-green-500/20"
+          />
+          <MetricCard
+            title="Avg Count"
+            icon={Calculator}
+            data={countData}
+            colorClass="bg-amber-500/10 border-amber-500/20"
+          />
+        </div>
+      )}
 
-            <TabsContent value="warp-count">
-              <DataTable
-                columns={[
-                  { key: 'sortNo', header: 'Sort No', sortable: true },
-                  { key: 'description', header: 'Description' },
-                  { key: 'warpCount', header: 'Warp Count', sortable: true },
-                  { key: 'loomCount', header: 'Loom Count', sortable: true },
-                ]}
-                data={reportData.warpCount}
-              />
-            </TabsContent>
-
-            <TabsContent value="weft-count">
-              <DataTable
-                columns={[
-                  { key: 'sortNo', header: 'Sort No', sortable: true },
-                  { key: 'description', header: 'Description' },
-                  { key: 'weftCount', header: 'Weft Count', sortable: true },
-                  { key: 'loomCount', header: 'Loom Count', sortable: true },
-                ]}
-                data={reportData.weftCount}
-              />
-            </TabsContent>
-
-            <TabsContent value="count">
-              <DataTable
-                columns={[
-                  { key: 'sortNo', header: 'Sort No', sortable: true },
-                  { key: 'description', header: 'Description' },
-                  { key: 'warpCount', header: 'Warp Count', sortable: true },
-                  { key: 'weftCount', header: 'Weft Count', sortable: true },
-                  { key: 'loomCount', header: 'Loom Count', sortable: true },
-                ]}
-                data={reportData.warpCount.map((w, i) => ({
-                  ...w,
-                  weftCount: reportData.weftCount[i]?.weftCount || '',
-                }))}
-              />
-            </TabsContent>
-
-            <TabsContent value="warp-glm">
-              <DataTable
-                columns={[
-                  { key: 'sortNo', header: 'Sort No', sortable: true },
-                  { key: 'warpGlm', header: 'Warp GLM (g/m)', sortable: true },
-                  { key: 'loomCount', header: 'Loom Count', sortable: true },
-                ]}
-                data={reportData.glm}
-              />
-            </TabsContent>
-
-            <TabsContent value="weft-glm">
-              <DataTable
-                columns={[
-                  { key: 'sortNo', header: 'Sort No', sortable: true },
-                  { key: 'weftGlm', header: 'Weft GLM (g/m)', sortable: true },
-                  { key: 'loomCount', header: 'Loom Count', sortable: true },
-                ]}
-                data={reportData.glm}
-              />
-            </TabsContent>
-
-            <TabsContent value="glm">
-              <DataTable
-                columns={[
-                  { key: 'sortNo', header: 'Sort No', sortable: true },
-                  { key: 'warpGlm', header: 'Warp GLM', sortable: true },
-                  { key: 'weftGlm', header: 'Weft GLM', sortable: true },
-                  { key: 'totalGlm', header: 'Total GLM', sortable: true },
-                  { key: 'loomCount', header: 'Loom Count', sortable: true },
-                ]}
-                data={reportData.glm}
-              />
-            </TabsContent>
-
-            <TabsContent value="warp-gsm">
-              <DataTable
-                columns={[
-                  { key: 'sortNo', header: 'Sort No', sortable: true },
-                  { key: 'warpGsm', header: 'Warp GSM (g/m²)', sortable: true },
-                  { key: 'loomCount', header: 'Loom Count', sortable: true },
-                ]}
-                data={reportData.gsm}
-              />
-            </TabsContent>
-
-            <TabsContent value="weft-gsm">
-              <DataTable
-                columns={[
-                  { key: 'sortNo', header: 'Sort No', sortable: true },
-                  { key: 'weftGsm', header: 'Weft GSM (g/m²)', sortable: true },
-                  { key: 'loomCount', header: 'Loom Count', sortable: true },
-                ]}
-                data={reportData.gsm}
-              />
-            </TabsContent>
-
-            <TabsContent value="gsm">
-              <DataTable
-                columns={[
-                  { key: 'sortNo', header: 'Sort No', sortable: true },
-                  { key: 'warpGsm', header: 'Warp GSM', sortable: true },
-                  { key: 'weftGsm', header: 'Weft GSM', sortable: true },
-                  { key: 'totalGsm', header: 'Total GSM', sortable: true },
-                  { key: 'loomCount', header: 'Loom Count', sortable: true },
-                ]}
-                data={reportData.gsm}
-              />
-            </TabsContent>
-          </Tabs>
-        )}
-      </GlassCard>
+      {!loading && !error && (!glmData || !gsmData || !countData) && (
+        <div className="text-center py-12 text-muted-foreground">
+          No data available for the selected range.
+        </div>
+      )}
     </div>
   );
 }

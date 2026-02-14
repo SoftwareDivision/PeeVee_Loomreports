@@ -1,206 +1,320 @@
-import { useMemo, useState } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { ChevronDown, ChevronRight } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ReportContainer } from '@/components/reports/ReportContainer';
-import { getGroupWiseProduction, type GroupProduction } from '@/services/reportMockData';
-import { GlassCard } from '@/components/ui/glass-card';
+import { useState, useEffect } from 'react';
+import { format } from 'date-fns';
+import { Calendar, RefreshCw, Filter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { formatEfficiency } from '@/utils/rpmCalculator';
-import { cn } from '@/lib/utils';
+import { GlassCard } from '@/components/ui/glass-card';
+import { api } from '@/lib/api';
+import { toast } from 'sonner';
+import { ReportContainer } from '@/components/reports/ReportContainer';
+import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
-const COLORS = ['hsl(var(--primary))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))'];
+// --- Types ---
+interface ShiftMetrics {
+  production: number;
+  efficiency: number;
+  lossEfficiency: number;
+  totalEfficiency: number;
+}
+
+interface GroupProductionDto {
+  groupId: number;
+  groupName: string;
+  loomRanges: string;
+  shiftA: ShiftMetrics;
+  shiftB: ShiftMetrics;
+  shiftC: ShiftMetrics;
+  totalMeters: number;
+  averageEfficiency: number;
+  avgEPI: number;
+  avgPick: number;
+  avgRPM: number;
+}
+
+interface MajorDetention {
+  type: string;
+  today: number;
+  upToDate: number;
+}
 
 export default function GroupWiseReport() {
-  const data = useMemo(() => getGroupWiseProduction(), []);
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [data, setData] = useState<GroupProductionDto[]>([]);
+  const [detentions, setDetentions] = useState<MajorDetention[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [date, setDate] = useState<Date>(new Date());
 
-  const toggleGroup = (groupId: string) => {
-    setExpandedGroups(prev => {
-      const next = new Set(prev);
-      if (next.has(groupId)) {
-        next.delete(groupId);
-      } else {
-        next.add(groupId);
+  useEffect(() => {
+    fetchData();
+  }, [date]);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      // Fetch Group (Group-wise) Data
+      const res = await api.get(`/api/Reports/group-wise?date=${format(date, 'yyyy-MM-dd')}`);
+      if (res.ok) {
+        const json = await res.json();
+        setData(json.groups || []);
       }
-      return next;
-    });
+
+      // Fetch Dashboard Data for Side Panel (Detentions, etc.)
+      const resDash = await api.get('/api/Reports/dashboard');
+      if (resDash.ok) {
+        const jsonDash = await resDash.json();
+        setDetentions(jsonDash.majorDetentions || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch report data", error);
+      toast.error("Failed to load report data");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const pieData = useMemo(() => 
-    data.map((group) => ({
-      name: group.groupName,
-      value: group.totalProduction,
-    })),
-    [data]
-  );
+  const handleExport = () => {
+    if (!data.length) return;
+    const csvHeader = 'Group,Range,Shift A Prod,Shift B Prod,Shift C Prod,Total Mtrs,Avg Eff\n';
+    const csvRows = data.map(g =>
+      `${g.groupName},"${g.loomRanges}",${g.shiftA.production},${g.shiftB.production},${g.shiftC.production},${g.totalMeters},${g.averageEfficiency.toFixed(2)}`
+    ).join('\n');
 
-  const barData = useMemo(() => 
-    data.map((group) => ({
-      name: group.groupName.replace('Group ', '').split(' - ')[0],
-      production: group.totalProduction,
-      efficiency: Math.round(group.averageEfficiency * 100),
-      looms: group.loomCount,
-    })),
-    [data]
-  );
+    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `group-wise-report-${format(date, 'yyyy-MM-dd')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
-  const totals = useMemo(() => ({
-    looms: data.reduce((sum, g) => sum + g.loomCount, 0),
-    production: data.reduce((sum, g) => sum + g.totalProduction, 0),
-    efficiency: data.reduce((sum, g) => sum + g.averageEfficiency, 0) / data.length,
-  }), [data]);
+  const handlePrint = () => window.print();
 
-  const chartView = (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      {/* Bar Chart */}
-      <div className="h-[350px]">
-        <h4 className="text-sm font-medium mb-4 text-muted-foreground">Production by Group</h4>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={barData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis 
-              dataKey="name" 
-              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-            />
-            <YAxis tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
-            <Tooltip 
-              contentStyle={{ 
-                backgroundColor: 'hsl(var(--card))',
-                border: '1px solid hsl(var(--border))',
-                borderRadius: '8px',
-              }}
-              formatter={(value: number, name: string) => [
-                name === 'efficiency' ? `${value}%` : value.toLocaleString(),
-                name === 'production' ? 'Production' : 'Efficiency'
-              ]}
-            />
-            <Bar dataKey="production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+  // --- Calculations for Sidebar Summary ---
+  const totalShiftA = data.reduce((sum, item) => sum + item.shiftA.production, 0);
+  const totalShiftB = data.reduce((sum, item) => sum + item.shiftB.production, 0);
+  const totalShiftC = data.reduce((sum, item) => sum + item.shiftC.production, 0);
+  const grandTotal = totalShiftA + totalShiftB + totalShiftC;
 
-      {/* Pie Chart */}
-      <div className="h-[350px]">
-        <h4 className="text-sm font-medium mb-4 text-muted-foreground">Production Share</h4>
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={pieData}
-              cx="50%"
-              cy="50%"
-              labelLine={false}
-              outerRadius={120}
-              fill="#8884d8"
-              dataKey="value"
-              label={({ name, percent }) => `${name.split(' - ')[0]} ${(percent * 100).toFixed(0)}%`}
-            >
-              {pieData.map((_, index) => (
-                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-              ))}
-            </Pie>
-            <Tooltip 
-              contentStyle={{ 
-                backgroundColor: 'hsl(var(--card))',
-                border: '1px solid hsl(var(--border))',
-                borderRadius: '8px',
-              }}
-              formatter={(value: number) => value.toLocaleString()}
-            />
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
+  const activeGroupsA = data.filter(d => d.shiftA.efficiency > 0);
+  const avgEffA = activeGroupsA.length ? activeGroupsA.reduce((sum, d) => sum + d.shiftA.efficiency, 0) / activeGroupsA.length : 0;
 
-  const tableView = (
-    <div className="space-y-2">
-      {/* Header Row */}
-      <div className="grid grid-cols-5 gap-4 px-4 py-2 text-sm font-semibold text-muted-foreground border-b border-border">
-        <span>Group / Loom</span>
-        <span className="text-center">Looms</span>
-        <span className="text-right">Production</span>
-        <span className="text-right">Efficiency</span>
-        <span></span>
-      </div>
+  const activeGroupsB = data.filter(d => d.shiftB.efficiency > 0);
+  const avgEffB = activeGroupsB.length ? activeGroupsB.reduce((sum, d) => sum + d.shiftB.efficiency, 0) / activeGroupsB.length : 0;
 
-      {/* Group Rows */}
-      {data.map((group, gIdx) => (
-        <div key={group.groupId}>
-          {/* Group Header */}
-          <GlassCard 
-            className={cn(
-              "p-4 cursor-pointer hover:bg-accent/50 transition-colors",
-              expandedGroups.has(group.groupId) && "bg-accent/30"
-            )}
-            onClick={() => toggleGroup(group.groupId)}
-          >
-            <div className="grid grid-cols-5 gap-4 items-center">
-              <div className="flex items-center gap-2 font-medium">
-                {expandedGroups.has(group.groupId) ? (
-                  <ChevronDown className="h-4 w-4" />
-                ) : (
-                  <ChevronRight className="h-4 w-4" />
-                )}
-                <span style={{ color: COLORS[gIdx] }}>{group.groupName}</span>
-              </div>
-              <span className="text-center">{group.loomCount}</span>
-              <span className="text-right font-semibold">{group.totalProduction.toLocaleString()}</span>
-              <span className="text-right">{formatEfficiency(group.averageEfficiency)}</span>
-              <span></span>
-            </div>
-          </GlassCard>
+  const activeGroupsC = data.filter(d => d.shiftC.efficiency > 0);
+  const avgEffC = activeGroupsC.length ? activeGroupsC.reduce((sum, d) => sum + d.shiftC.efficiency, 0) / activeGroupsC.length : 0;
 
-          {/* Loom Details */}
-          <AnimatePresence>
-            {expandedGroups.has(group.groupId) && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="ml-8 border-l-2 border-border pl-4"
-              >
-                {group.looms.map((loom) => (
-                  <div 
-                    key={loom.loomNo}
-                    className="grid grid-cols-5 gap-4 py-2 px-4 text-sm hover:bg-accent/30 rounded"
-                  >
-                    <span className="text-muted-foreground">Loom #{loom.loomNo}</span>
-                    <span></span>
-                    <span className="text-right">{loom.production.toLocaleString()}</span>
-                    <span className="text-right">{formatEfficiency(loom.efficiency)}</span>
-                    <span></span>
-                  </div>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      ))}
+  const overallAvgEff = (avgEffA + avgEffB + avgEffC) / ((avgEffA ? 1 : 0) + (avgEffB ? 1 : 0) + (avgEffC ? 1 : 0) || 1);
 
-      {/* Total Row */}
-      <GlassCard className="p-4 mt-4 bg-primary/5">
-        <div className="grid grid-cols-5 gap-4 items-center font-semibold">
-          <span>Grand Total</span>
-          <span className="text-center">{totals.looms}</span>
-          <span className="text-right text-primary">{totals.production.toLocaleString()}</span>
-          <span className="text-right">{formatEfficiency(totals.efficiency)}</span>
-          <span></span>
-        </div>
-      </GlassCard>
-    </div>
-  );
+  const activeGroups = data.filter(d => d.totalMeters > 0);
+  const plantAvgPick = activeGroups.length ? activeGroups.reduce((sum, d) => sum + d.avgPick, 0) / activeGroups.length : 0;
+  const plantAvgEPI = activeGroups.length ? activeGroups.reduce((sum, d) => sum + d.avgEPI, 0) / activeGroups.length : 0;
+  const plantAvgRPM = activeGroups.length ? activeGroups.reduce((sum, d) => sum + d.avgRPM, 0) / activeGroups.length : 0;
+
+  // Chart Data Preparation
+  const chartData = data.map(g => ({
+    name: g.groupName.replace('Group ', 'G'),
+    Production: g.totalMeters,
+    Efficiency: g.averageEfficiency
+  }));
 
   return (
     <ReportContainer
       title="Group-wise Production"
-      description="Production aggregated by loom groups with drill-down"
-      chartView={chartView}
-      tableView={tableView}
-      onExport={() => console.log('Export Group-wise')}
-      onPrint={() => window.print()}
+      description={`Production summary by Group • ${format(date, 'MMM d, yyyy')}`}
+      onExport={handleExport}
+      onPrint={handlePrint}
+      chartView={
+        <div className="h-[350px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={12} domain={[0, 100]} />
+              <Tooltip
+                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+              />
+              <Legend />
+              <Bar yAxisId="left" dataKey="Production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Production (Mtr)" />
+              <Bar yAxisId="right" dataKey="Efficiency" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} name="Efficiency (%)" />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      }
+      tableView={
+        <div className="flex flex-col lg:flex-row gap-6">
+          {/* Main Grid: Groups */}
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
+            {data.map((group) => {
+              const groupTitle = `${group.groupName}:(${group.loomRanges})`;
+
+              return (
+                <GlassCard key={group.groupId} className="p-0 overflow-hidden border-2 border-primary/10">
+                  {/* Group Header */}
+                  <div className="bg-primary/5 px-4 py-2 border-b border-primary/10 flex justify-between items-center">
+                    <span className="font-bold text-sm block truncate" title={groupTitle}>{groupTitle}</span>
+                    <div className="text-right">
+                      <span className="text-[10px] text-muted-foreground uppercase block">Today's</span>
+                      <span className="text-[10px] text-muted-foreground uppercase block">UpTo Date</span>
+                    </div>
+                  </div>
+
+                  <div className="flex text-xs">
+                    {/* Left Table (Shifts) */}
+                    <div className="flex-1 border-r border-primary/10">
+                      <div className="grid grid-cols-4 bg-muted/30 font-semibold text-center border-b border-primary/10 py-1">
+                        <div></div>
+                        <div>A</div>
+                        <div>B</div>
+                        <div>C</div>
+                      </div>
+                      {/* Rows */}
+                      <div className="grid grid-cols-4 text-center border-b border-primary/10 py-1 bg-card/50">
+                        <div className="font-medium text-muted-foreground pl-1 text-left">Total Mtrs</div>
+                        <div>{(group.shiftA.production || 0).toLocaleString()}</div>
+                        <div>{(group.shiftB.production || 0).toLocaleString()}</div>
+                        <div>{(group.shiftC.production || 0).toLocaleString()}</div>
+                      </div>
+                      <div className="grid grid-cols-4 text-center border-b border-primary/10 py-1">
+                        <div className="font-medium text-muted-foreground pl-1 text-left">Efficiency</div>
+                        <div className={group.shiftA.efficiency ? "" : "text-muted-foreground/30"}>{group.shiftA.efficiency || "--"}</div>
+                        <div className={group.shiftB.efficiency ? "" : "text-muted-foreground/30"}>{group.shiftB.efficiency || "--"}</div>
+                        <div className={group.shiftC.efficiency ? "" : "text-muted-foreground/30"}>{group.shiftC.efficiency || "--"}</div>
+                      </div>
+                      <div className="grid grid-cols-4 text-center border-b border-primary/10 py-1 bg-card/50">
+                        <div className="font-medium text-muted-foreground pl-1 text-left">Loss Eff</div>
+                        <div className="text-muted-foreground/50">{group.shiftA.lossEfficiency ? group.shiftA.lossEfficiency : "0.00"}</div>
+                        <div className="text-muted-foreground/50">{group.shiftB.lossEfficiency ? group.shiftB.lossEfficiency : "0.00"}</div>
+                        <div className="text-muted-foreground/50">{group.shiftC.lossEfficiency ? group.shiftC.lossEfficiency : "0.00"}</div>
+                      </div>
+                      <div className="grid grid-cols-4 text-center border-b border-primary/10 py-1 font-semibold">
+                        <div className="text-muted-foreground pl-1 text-left">Total</div>
+                        <div>{group.shiftA.totalEfficiency || "--"}</div>
+                        <div>{group.shiftB.totalEfficiency || "--"}</div>
+                        <div>{group.shiftC.totalEfficiency || "--"}</div>
+                      </div>
+                    </div>
+
+                    {/* Right List (Summary) */}
+                    <div className="w-1/3 p-2 space-y-2 bg-muted/5">
+                      <div className="flex justify-between items-center border-b border-dashed border-muted/20 pb-1">
+                        <span className="text-muted-foreground scale-90 origin-left">Total Mtr</span>
+                        <span className="font-bold">{group.totalMeters.toLocaleString()}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-muted-foreground scale-90 origin-left">Avg Effi</span>
+                        <span className="font-bold text-primary">{group.averageEfficiency.toFixed(2)}%</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-muted-foreground scale-90 origin-left">Avg EPI</span>
+                        <span className="">{group.avgEPI.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-muted-foreground scale-90 origin-left">Avg Pick</span>
+                        <span className="">{group.avgPick.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-muted-foreground scale-90 origin-left">Avg RPM</span>
+                        <span className="">{group.avgRPM.toFixed(0)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </GlassCard>
+              );
+            })}
+          </div>
+
+          {/* Sidebar Summary */}
+          <div className="w-full lg:w-80 space-y-6">
+            <GlassCard className="p-4">
+              <h3 className="font-semibold mb-3 text-sm uppercase tracking-wider text-muted-foreground">Shift Summary</h3>
+              <div className="text-sm">
+                <div className="grid grid-cols-3 font-semibold mb-2 border-b pb-1">
+                  <span>Shift</span>
+                  <span className="text-right">Prod.</span>
+                  <span className="text-right">Eff %</span>
+                </div>
+                <div className="grid grid-cols-3 py-1 border-b border-dashed">
+                  <span>A</span>
+                  <span className="text-right font-mono">{totalShiftA.toLocaleString()}</span>
+                  <span className="text-right font-mono">{avgEffA.toFixed(1)}</span>
+                </div>
+                <div className="grid grid-cols-3 py-1 border-b border-dashed">
+                  <span>B</span>
+                  <span className="text-right font-mono">{totalShiftB.toLocaleString()}</span>
+                  <span className="text-right font-mono">{avgEffB.toFixed(1)}</span>
+                </div>
+                <div className="grid grid-cols-3 py-1 border-b border-dashed">
+                  <span>C</span>
+                  <span className="text-right font-mono">{totalShiftC.toLocaleString()}</span>
+                  <span className="text-right font-mono">{avgEffC.toFixed(1)}</span>
+                </div>
+                <div className="grid grid-cols-3 py-2 font-bold bg-muted/20 mt-1">
+                  <span>Total</span>
+                  <span className="text-right font-mono">{grandTotal.toLocaleString()}</span>
+                  <span className="text-right font-mono">{overallAvgEff.toFixed(1)}</span>
+                </div>
+              </div>
+            </GlassCard>
+
+            <GlassCard className="p-4 bg-primary/5 border-primary/20">
+              <h3 className="font-semibold mb-3 text-sm uppercase tracking-wider text-primary">Plant Avg</h3>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span>Avg Pick</span>
+                  <span className="font-bold">{plantAvgPick.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Avg EPI</span>
+                  <span className="font-bold">{plantAvgEPI.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Avg RPM</span>
+                  <span className="font-bold">{plantAvgRPM.toFixed(2)}</span>
+                </div>
+              </div>
+            </GlassCard>
+
+            <GlassCard className="p-0 overflow-hidden">
+              <div className="p-3 bg-red-500/10 border-b border-red-500/10">
+                <h3 className="font-semibold text-sm text-red-500">Major Detentions</h3>
+              </div>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-muted/30">
+                    <th className="text-left p-2">Reason</th>
+                    <th className="text-right p-2">Today</th>
+                    <th className="text-right p-2">UptD</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detentions.map((d, i) => (
+                    <tr key={i} className="border-b border-muted/20 last:border-0 hover:bg-muted/10">
+                      <td className="p-2 font-medium">{d.type}</td>
+                      <td className="p-2 text-right">{d.today}</td>
+                      <td className="p-2 text-right text-muted-foreground">{d.upToDate}</td>
+                    </tr>
+                  ))}
+                  {!detentions.length && (
+                    <tr><td colSpan={3} className="p-4 text-center text-muted-foreground">No detentions</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </GlassCard>
+          </div>
+        </div>
+      }
     >
-      {null}
+      <div className="mb-4">
+        <ReportFilterBar
+          date={date}
+          onDateChange={setDate}
+          onRefresh={fetchData}
+          loading={loading}
+          showShift={false} // Group wise usually isn't filtered by shift in the view, it shows all shifts in table
+        />
+      </div>
     </ReportContainer>
   );
 }

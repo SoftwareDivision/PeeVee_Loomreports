@@ -1,149 +1,240 @@
-import { useMemo } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell } from 'recharts';
+import { useState, useEffect } from 'react';
+import { format } from 'date-fns';
+import { RefreshCw, Filter, Plus, PieChart as PieChartIcon, Upload } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
+import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { DataTable } from '@/components/reports/DataTable';
-import { getKnottingGaittingReport, type KnottingGaittingEntry } from '@/services/reportMockData';
-import { Badge } from '@/components/ui/badge';
-import { GlassCard } from '@/components/ui/glass-card';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend } from 'recharts';
+import { useAuth } from '@/hooks/useAuth';
+import { ExcelImportModal } from '@/components/reports/ExcelImportModal';
+import { KnottingGaittingForm } from '@/components/reports/forms/KnottingGaittingForm';
+
+interface KnottingGaittingData {
+  id: number;
+  date: string;
+  shift: string;
+  loomNo: number;
+  activityType: string; // "Knotting" or "Gaitting"
+  timeHours: number;
+  remarks: string;
+  isManualEntry: boolean;
+}
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
 
 export default function KnottingGaittingReport() {
-  const data = useMemo(() => getKnottingGaittingReport(), []);
+  const [data, setData] = useState<KnottingGaittingData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [date, setDate] = useState<Date>(new Date());
+  const [shift, setShift] = useState<string>("All");
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isAddOpen, setIsAddOpen] = useState(false);
 
-  // Aggregate by loom for timeline view
-  const loomSummary = useMemo(() => {
-    const summary = new Map<number, { knotting: number; gaitting: number }>();
-    
-    data.forEach((entry) => {
-      const current = summary.get(entry.loomNo) || { knotting: 0, gaitting: 0 };
-      if (entry.activityType === 'Knotting') {
-        current.knotting += entry.timeHours;
-      } else {
-        current.gaitting += entry.timeHours;
+  const { hasPermission } = useAuth();
+  const canWrite = hasPermission('write:knotting-gaitting') || true; // Default to true for now if no permission system
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const query = new URLSearchParams({
+        date: format(date, 'yyyy-MM-dd'),
+        ...(shift !== "All" && { shift })
+      });
+
+      const res = await api.get(`/api/Reports/knotting-gaitting?${query}`);
+      if (res.ok) {
+        const json = await res.json();
+        setData(json); // API returns array directly now
       }
-      summary.set(entry.loomNo, current);
-    });
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to fetch report");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    return Array.from(summary.entries())
-      .map(([loomNo, hours]) => ({
-        loomNo,
-        knotting: Math.round(hours.knotting * 10) / 10,
-        gaitting: Math.round(hours.gaitting * 10) / 10,
-        total: Math.round((hours.knotting + hours.gaitting) * 10) / 10,
-      }))
-      .sort((a, b) => a.loomNo - b.loomNo);
-  }, [data]);
+  useEffect(() => {
+    fetchData();
+  }, [date, shift]);
 
-  const totals = useMemo(() => ({
-    knotting: Math.round(loomSummary.reduce((sum, l) => sum + l.knotting, 0) * 10) / 10,
-    gaitting: Math.round(loomSummary.reduce((sum, l) => sum + l.gaitting, 0) * 10) / 10,
-    total: Math.round(loomSummary.reduce((sum, l) => sum + l.total, 0) * 10) / 10,
-    entries: data.length,
-  }), [loomSummary, data]);
+  const handleExport = () => {
+    if (!data.length) return;
+    const csvHeader = 'Date,Shift,Loom No,Activity,Time (Hrs),Remarks\n';
+    const csvRows = data.map(r =>
+      `${format(new Date(r.date), 'dd-MMM-yyyy')},${r.shift},${r.loomNo},${r.activityType},${r.timeHours},"${r.remarks || ''}"`
+    ).join('\n');
+
+    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `knotting-gaitting-${format(date, 'yyyy-MM-dd')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePrint = () => window.print();
+
+  const handleImport = async (importedData: any[]) => {
+    try {
+      // Map imported data to match backend model if necessary
+      // Ensure structure matches KnottingGaittingData
+      const payload = importedData.map(d => ({
+        ...d,
+        date: new Date(d.date).toISOString(), // Ensure ISO string
+        loomNo: Number(d.loomNo),
+        timeHours: Number(d.timeHours),
+        // Ensure other fields match
+      }));
+
+      const res = await api.post('/api/Reports/knotting-gaitting/bulk', payload);
+      if (res.ok) {
+        toast.success(`Imported ${importedData.length} records`);
+        fetchData();
+      } else {
+        toast.error("Failed to save imported data");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to save imported data");
+    }
+  };
+
+  const handleAddEntry = async (entryData: any) => {
+    try {
+      const payload = {
+        ...entryData,
+        date: new Date(entryData.date).toISOString(),
+        loomNo: Number(entryData.loomNo),
+        timeHours: Number(entryData.timeHours)
+      };
+
+      const res = await api.post('/api/Reports/knotting-gaitting', payload);
+      if (res.ok) {
+        toast.success("Entry added successfully");
+        fetchData();
+      } else {
+        toast.error("Failed to add entry");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to add entry");
+    }
+  };
+
+  // Chart Data
+  const chartData = [
+    { name: 'Knotting', value: data.filter(d => d.activityType === 'Knotting').length },
+    { name: 'Gaitting', value: data.filter(d => d.activityType === 'Gaitting').length },
+    { name: 'Other', value: data.filter(d => d.activityType !== 'Knotting' && d.activityType !== 'Gaitting').length }
+  ].filter(d => d.value > 0);
 
   const columns = [
-    { key: 'loomNo', header: 'Loom', align: 'center' as const },
-    { key: 'date', header: 'Date', align: 'left' as const },
-    { 
-      key: 'shift', 
-      header: 'Shift', 
-      align: 'center' as const,
-      render: (value: unknown) => (
-        <Badge variant="outline">{value as string}</Badge>
-      ),
+    { key: 'date' as const, header: 'Date', render: (val: unknown) => format(new Date(val as string), 'dd-MMM-yyyy') },
+    { key: 'shift' as const, header: 'Shift' },
+    { key: 'loomNo' as const, header: 'Loom No', sortable: true },
+    {
+      key: 'activityType' as const, header: 'Activity', render: (val: unknown) => (
+        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${val === 'Knotting' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}`}>
+          {val as string}
+        </span>
+      )
     },
-    { 
-      key: 'activityType', 
-      header: 'Activity', 
-      align: 'left' as const,
-      render: (value: unknown) => (
-        <Badge 
-          variant={value === 'Knotting' ? 'default' : 'secondary'}
-          className={value === 'Knotting' ? 'bg-primary' : 'bg-chart-2'}
-        >
-          {value as string}
-        </Badge>
-      ),
-    },
-    { 
-      key: 'timeHours', 
-      header: 'Time (Hours)', 
-      align: 'right' as const,
-      render: (value: unknown) => (value as number).toFixed(1),
-    },
-    { key: 'remarks', header: 'Remarks', align: 'left' as const },
+    { key: 'timeHours' as const, header: 'Time (Hrs)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(2) },
+    { key: 'remarks' as const, header: 'Remarks' },
   ];
-
-  const chartView = (
-    <div className="space-y-6">
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <GlassCard className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Total Entries</p>
-          <p className="text-2xl font-bold">{totals.entries}</p>
-        </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Knotting Hours</p>
-          <p className="text-2xl font-bold text-primary">{totals.knotting}h</p>
-        </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Gaitting Hours</p>
-          <p className="text-2xl font-bold text-chart-2">{totals.gaitting}h</p>
-        </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Total Hours</p>
-          <p className="text-2xl font-bold">{totals.total}h</p>
-        </GlassCard>
-      </div>
-
-      {/* Stacked Bar Chart by Loom */}
-      <div className="h-[350px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={loomSummary} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis 
-              dataKey="loomNo" 
-              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-              label={{ value: 'Loom No', position: 'bottom', fill: 'hsl(var(--muted-foreground))' }}
-            />
-            <YAxis 
-              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-              label={{ 
-                value: 'Hours', 
-                angle: -90, 
-                position: 'insideLeft',
-                fill: 'hsl(var(--muted-foreground))'
-              }}
-            />
-            <Tooltip 
-              contentStyle={{ 
-                backgroundColor: 'hsl(var(--card))',
-                border: '1px solid hsl(var(--border))',
-                borderRadius: '8px',
-              }}
-            />
-            <Legend />
-            <Bar dataKey="knotting" stackId="a" fill="hsl(var(--primary))" name="Knotting" radius={[0, 0, 0, 0]} />
-            <Bar dataKey="gaitting" stackId="a" fill="hsl(var(--chart-2))" name="Gaitting" radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-
-  const tableView = (
-    <DataTable data={data} columns={columns} keyField="id" />
-  );
 
   return (
     <ReportContainer
       title="Knotting & Gaitting Report"
-      description="Beam preparation activities tracking"
-      chartView={chartView}
-      tableView={tableView}
-      onExport={() => console.log('Export Knotting & Gaitting')}
-      onPrint={() => window.print()}
+      description={`Daily activity log • ${format(date, 'MMM d, yyyy')}`}
+      onExport={handleExport}
+      onPrint={handlePrint}
+      chartView={
+        <div className="h-[350px] flex items-center justify-center">
+          {chartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={false}
+                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                  outerRadius={120}
+                  fill="#8884d8"
+                  dataKey="value"
+                >
+                  {chartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <RechartsTooltip />
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="text-muted-foreground flex flex-col items-center">
+              <PieChartIcon className="h-12 w-12 mb-2 opacity-20" />
+              <span>No data to display</span>
+            </div>
+          )}
+        </div>
+      }
+      tableView={<DataTable data={data} columns={columns} />}
     >
-      {null}
+      <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 bg-card p-2 rounded border">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <input
+              type="date"
+              value={format(date, 'yyyy-MM-dd')}
+              onChange={(e) => e.target.value && setDate(new Date(e.target.value))}
+              className="bg-transparent border-none focus:outline-none text-sm w-[130px]"
+            />
+          </div>
+          <select
+            className="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            value={shift}
+            onChange={(e) => setShift(e.target.value)}
+          >
+            <option value="All">All Shifts</option>
+            <option value="A">Shift A</option>
+            <option value="B">Shift B</option>
+            <option value="C">Shift C</option>
+          </select>
+          <Button variant="outline" size="sm" onClick={fetchData}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
+            <Upload className="h-4 w-4 mr-2" /> Import Excel
+          </Button>
+          <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
+            <Plus className="h-4 w-4 mr-2" /> Add Entry
+          </Button>
+        </div>
+      </div>
+
+      <ExcelImportModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        onUpload={handleImport}
+        title="Import Knotting/Gaitting Data"
+      />
+
+      <KnottingGaittingForm
+        isOpen={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        onSubmit={handleAddEntry}
+      />
+
     </ReportContainer>
   );
 }

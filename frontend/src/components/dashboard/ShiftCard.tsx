@@ -1,86 +1,63 @@
 import { motion } from 'framer-motion';
-import { TrendingUp, TrendingDown, Minus, Clock } from 'lucide-react';
+import { TrendingUp, Minus } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
-import { cn } from '@/lib/utils';
-import type { ShiftEfficiencyReport } from '@/types';
-import { formatEfficiency } from '@/utils/rpmCalculator';
+import { Progress } from '@/components/ui/progress';
 
-interface ShiftCardProps {
-  data: ShiftEfficiencyReport;
-  delay?: number;
+export interface ShiftPerformance {
+  shift: string;
+  todayProduction: number;
+  todayEfficiency: number;
+  mtdProduction: number;
+  mtdEfficiency: number;
+  trend: 'up' | 'down' | 'stable';
 }
 
-const shiftLabels = {
-  A: { name: 'Morning Shift', time: '6:00 AM - 2:00 PM' },
-  B: { name: 'Afternoon Shift', time: '2:00 PM - 10:00 PM' },
-  C: { name: 'Night Shift', time: '10:00 PM - 6:00 AM' },
-};
-
-export function ShiftCard({ data, delay = 0 }: ShiftCardProps) {
-  const TrendIcon = data.trend === 'up' 
-    ? TrendingUp 
-    : data.trend === 'down' 
-    ? TrendingDown 
-    : Minus;
-
-  const trendColor = data.trend === 'up' 
-    ? 'text-success' 
-    : data.trend === 'down' 
-    ? 'text-destructive' 
-    : 'text-muted-foreground';
-
-  const shiftInfo = shiftLabels[data.shift];
+export function ShiftCard({ data, delay }: { data: ShiftPerformance; delay: number }) {
+  const getTrendIcon = (trend: string) => {
+    switch (trend) {
+      case 'up': return <TrendingUp className="w-4 h-4 text-emerald-500" />;
+      case 'down': return <TrendingUp className="w-4 h-4 text-rose-500 transform rotate-180" />;
+      default: return <Minus className="w-4 h-4 text-muted-foreground" />;
+    }
+  };
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.4, delay }}
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.5, delay }}
     >
-      <GlassCard hover className="p-6 h-full">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-xl font-bold gradient-text">Shift {data.shift}</h3>
-            <p className="text-sm text-muted-foreground">{shiftInfo.name}</p>
-          </div>
-          <div className="flex items-center gap-1 text-muted-foreground text-sm">
-            <Clock className="h-4 w-4" />
-            <span>{shiftInfo.time}</span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4 mb-4">
-          <div>
-            <p className="text-sm text-muted-foreground mb-1">Today Production</p>
-            <p className="text-2xl font-bold text-foreground">
-              {data.todayProduction.toLocaleString()}
-              <span className="text-sm font-normal text-muted-foreground ml-1">m</span>
-            </p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground mb-1">Today Efficiency</p>
-            <p className="text-2xl font-bold text-foreground">
-              {formatEfficiency(data.todayEfficiency)}
-            </p>
-          </div>
-        </div>
-
-        <div className="pt-4 border-t border-border/50">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Month to Date</p>
-              <p className="text-lg font-semibold text-foreground">
-                {data.mtdProduction.toLocaleString()} m
-              </p>
+      <GlassCard className="p-6">
+        <div className="flex justify-between items-center mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">
+              {data.shift}
             </div>
-            <div className="text-right">
-              <p className="text-xs text-muted-foreground">MTD Efficiency</p>
-              <div className={cn('flex items-center gap-1 justify-end', trendColor)}>
-                <TrendIcon className="h-4 w-4" />
-                <span className="text-lg font-semibold">
-                  {formatEfficiency(data.mtdEfficiency)}
-                </span>
-              </div>
+            <div>
+              <h4 className="font-semibold">Shift {data.shift}</h4>
+              <span className="text-xs text-muted-foreground">Current Status</span>
+            </div>
+          </div>
+          {getTrendIcon(data.trend)}
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <div className="flex justify-between text-sm mb-1">
+              <span className="text-muted-foreground">Efficiency</span>
+              <span className="font-bold">{data.todayEfficiency}%</span>
+            </div>
+            <Progress value={data.todayEfficiency} className="h-2" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 pt-2">
+            <div>
+              <span className="text-xs text-muted-foreground block">Production</span>
+              <span className="font-semibold">{data.todayProduction.toLocaleString()} m</span>
+            </div>
+            <div>
+              <span className="text-xs text-muted-foreground block">MTD Eff.</span>
+              <span className="font-semibold text-primary">{data.mtdEfficiency}%</span>
             </div>
           </div>
         </div>

@@ -1,204 +1,190 @@
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, Zap, Wind, Users, HelpCircle } from 'lucide-react';
+import { AlertTriangle, Zap, Wind, Users, HelpCircle, Loader2, RefreshCw } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
-import { getMajorDetentions } from '@/services/mockData';
 import { cn } from '@/lib/utils';
+import { api } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { ReportContainer } from '@/components/reports/ReportContainer';
+import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell } from 'recharts';
 
-const iconMap = {
+interface MajorDetention {
+  type: string;
+  today: number;
+  upToDate: number;
+  affectedLooms: number;
+}
+
+const iconMap: Record<string, React.ElementType> = {
   PowerFailure: Zap,
   Compressor: Wind,
   LabourShort: Users,
   Other: HelpCircle,
 };
 
+const colorMap: Record<string, string> = {
+  PowerFailure: 'text-yellow-400',
+  Compressor: 'text-blue-400',
+  LabourShort: 'text-orange-400',
+  Other: 'text-gray-400',
+};
+
+const barColors: Record<string, string> = {
+  PowerFailure: '#facc15', // yellow-400
+  Compressor: '#60a5fa',   // blue-400
+  LabourShort: '#fb923c',  // orange-400
+  Other: '#9ca3af',        // gray-400
+};
+
 export default function MajorDetentionsReport() {
-  const detentions = getMajorDetentions();
+  const [detentions, setDetentions] = useState<MajorDetention[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.get('/api/Reports/dashboard');
+      if (!res.ok) throw new Error('Failed to fetch detention data');
+      const data = await res.json();
+      if (data && data.majorDetentions) {
+        setDetentions(data.majorDetentions);
+      } else {
+        setDetentions([]);
+      }
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof Error ? err.message : 'Error loading data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePrint = () => window.print();
+
+  if (loading && !detentions.length) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <span className="ml-3 text-muted-foreground">Loading major detentions...</span>
+      </div>
+    );
+  }
+
+  const totalToday = detentions.reduce((sum, d) => sum + d.today, 0);
+  const totalUpToDate = detentions.reduce((sum, d) => sum + d.upToDate, 0);
+  const totalAffected = detentions.reduce((sum, d) => sum + d.affectedLooms, 0);
 
   return (
-    <div className="space-y-6">
-      {/* Page Title */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        <h1 className="text-3xl font-bold gradient-text">Major Detentions</h1>
-        <p className="text-muted-foreground">Critical alerts and system-wide detention tracking</p>
-      </motion.div>
-
-      {/* Alert Banner */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ delay: 0.1 }}
-      >
-        <GlassCard className="p-6 border-destructive/50 pulse-alert">
-          <div className="flex items-center gap-4">
-            <AlertTriangle className="h-8 w-8 text-destructive flex-shrink-0" />
-            <div>
-              <h2 className="text-xl font-bold text-destructive">Active Alerts</h2>
-              <p className="text-muted-foreground">
-                {detentions.filter(d => d.today > 0).length} major detention types affecting production today
-              </p>
-            </div>
-          </div>
-        </GlassCard>
-      </motion.div>
-
-      {/* Detention Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {detentions.map((detention, idx) => {
-          const Icon = iconMap[detention.type as keyof typeof iconMap] || HelpCircle;
-          const isPowerFailure = detention.type === 'PowerFailure';
-          const isCritical = detention.today > 30;
-
-          return (
-            <motion.div
-              key={detention.type}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 + idx * 0.1 }}
-            >
-              <GlassCard
-                className={cn(
-                  'p-6',
-                  isPowerFailure && 'border-destructive/50',
-                  isCritical && !isPowerFailure && 'border-warning/50'
-                )}
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className={cn(
-                      'p-3 rounded-xl',
-                      isPowerFailure ? 'bg-destructive/10' : 'bg-primary/10'
-                    )}>
-                      <Icon className={cn(
-                        'h-6 w-6',
-                        isPowerFailure ? 'text-destructive' : 'text-primary'
-                      )} />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-semibold text-foreground">
-                        {detention.type.replace(/([A-Z])/g, ' $1').trim()}
-                      </h3>
-                      <p className="text-sm text-muted-foreground">
-                        {detention.affectedLooms} looms affected
-                      </p>
-                    </div>
-                  </div>
-                  {isCritical && (
-                    <span className="px-2 py-1 text-xs font-medium bg-destructive/10 text-destructive rounded-full">
-                      Critical
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-4">
-                  <div className="text-center p-3 rounded-lg bg-accent/50">
-                    <p className="text-xs text-muted-foreground mb-1">Today</p>
-                    <p className={cn(
-                      'text-xl font-bold',
-                      isCritical ? 'text-destructive' : 'text-foreground'
-                    )}>
-                      {detention.today}
-                      <span className="text-sm font-normal ml-1">min</span>
-                    </p>
-                  </div>
-                  <div className="text-center p-3 rounded-lg bg-accent/50">
-                    <p className="text-xs text-muted-foreground mb-1">Up-to-Date</p>
-                    <p className="text-xl font-bold text-foreground">
-                      {detention.upToDate}
-                      <span className="text-sm font-normal ml-1">min</span>
-                    </p>
-                  </div>
-                  <div className="text-center p-3 rounded-lg bg-accent/50">
-                    <p className="text-xs text-muted-foreground mb-1">Affected</p>
-                    <p className="text-xl font-bold text-foreground">
-                      {detention.affectedLooms}
-                      <span className="text-sm font-normal ml-1">looms</span>
-                    </p>
-                  </div>
-                </div>
-
-                {/* Progress bar showing today's share */}
-                <div className="mt-4">
-                  <div className="flex justify-between text-xs text-muted-foreground mb-1">
-                    <span>Today's Share</span>
-                    <span>{Math.round((detention.today / detention.upToDate) * 100)}%</span>
-                  </div>
-                  <div className="h-2 bg-accent rounded-full overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${(detention.today / detention.upToDate) * 100}%` }}
-                      transition={{ duration: 0.8, delay: 0.5 + idx * 0.1 }}
-                      className={cn(
-                        'h-full rounded-full',
-                        isPowerFailure ? 'bg-destructive' : 'bg-primary'
-                      )}
-                    />
-                  </div>
-                </div>
-              </GlassCard>
-            </motion.div>
-          );
-        })}
-      </div>
-
-      {/* Summary Table */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.6 }}
-      >
-        <GlassCard className="p-6">
-          <h3 className="text-lg font-semibold text-foreground mb-4">Summary Table</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="px-4 py-3 text-left text-sm font-semibold text-foreground">Type</th>
-                  <th className="px-4 py-3 text-right text-sm font-semibold text-foreground">Today (min)</th>
-                  <th className="px-4 py-3 text-right text-sm font-semibold text-foreground">Up-to-Date (min)</th>
-                  <th className="px-4 py-3 text-right text-sm font-semibold text-foreground">Looms Affected</th>
-                  <th className="px-4 py-3 text-center text-sm font-semibold text-foreground">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {detentions.map((d) => (
-                  <tr key={d.type} className="border-b border-border/50 hover:bg-accent/50">
-                    <td className="px-4 py-3 font-medium">{d.type.replace(/([A-Z])/g, ' $1').trim()}</td>
-                    <td className="px-4 py-3 text-right">{d.today}</td>
-                    <td className="px-4 py-3 text-right">{d.upToDate}</td>
-                    <td className="px-4 py-3 text-right">{d.affectedLooms}</td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={cn(
-                        'px-2 py-1 text-xs font-medium rounded-full',
-                        d.today > 30 ? 'bg-destructive/10 text-destructive' :
-                        d.today > 0 ? 'bg-warning/10 text-warning' :
-                        'bg-success/10 text-success'
-                      )}>
-                        {d.today > 30 ? 'Critical' : d.today > 0 ? 'Active' : 'Clear'}
-                      </span>
-                    </td>
-                  </tr>
+    <ReportContainer
+      title="Major Detentions"
+      description="Key detention categories affecting production"
+      onPrint={handlePrint}
+      chartView={
+        <div className="h-[350px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={detentions} layout="vertical" margin={{ top: 20, right: 30, left: 40, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+              <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <YAxis dataKey="type" type="category" stroke="hsl(var(--muted-foreground))" fontSize={12} width={100} />
+              <Tooltip
+                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+                cursor={{ fill: 'hsl(var(--primary)/0.1)' }}
+              />
+              <Legend />
+              <Bar dataKey="today" name="Today (min)" radius={[0, 4, 4, 0]}>
+                {detentions.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={barColors[entry.type] || barColors.Other} />
                 ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-accent/50 font-semibold">
-                  <td className="px-4 py-3">Total</td>
-                  <td className="px-4 py-3 text-right text-primary">
-                    {detentions.reduce((sum, d) => sum + d.today, 0)} min
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {detentions.reduce((sum, d) => sum + d.upToDate, 0)} min
-                  </td>
-                  <td className="px-4 py-3 text-right">—</td>
-                  <td className="px-4 py-3 text-center">—</td>
-                </tr>
-              </tfoot>
-            </table>
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      }
+      tableView={
+        <div className="space-y-6">
+          {/* Summary */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <GlassCard className="p-5 text-center">
+              <AlertTriangle className="h-8 w-8 text-yellow-400 mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">Today's Total</p>
+              <p className="text-3xl font-bold">{totalToday.toLocaleString()} min</p>
+            </GlassCard>
+            <GlassCard className="p-5 text-center">
+              <p className="text-sm text-muted-foreground">Up-to-Date Total</p>
+              <p className="text-3xl font-bold">{totalUpToDate.toLocaleString()} min</p>
+            </GlassCard>
+            <GlassCard className="p-5 text-center">
+              <p className="text-sm text-muted-foreground">Affected Looms</p>
+              <p className="text-3xl font-bold text-primary">{totalAffected}</p>
+            </GlassCard>
           </div>
-        </GlassCard>
-      </motion.div>
-    </div>
+
+          {/* Detention Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {detentions.map((det, index) => {
+              const Icon = iconMap[det.type] || HelpCircle;
+              const color = colorMap[det.type] || 'text-muted-foreground';
+
+              return (
+                <motion.div key={det.type} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.1 }}>
+                  <GlassCard className="p-6">
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className={cn('p-3 rounded-xl bg-accent/50', color)}>
+                        <Icon className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold text-foreground">{det.type}</h3>
+                        <p className="text-xs text-muted-foreground">{det.affectedLooms} looms affected</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="p-3 rounded-lg bg-accent/30">
+                        <p className="text-xs text-muted-foreground">Today</p>
+                        <p className="text-xl font-bold">{det.today.toLocaleString()} min</p>
+                      </div>
+                      <div className="p-3 rounded-lg bg-accent/30">
+                        <p className="text-xs text-muted-foreground">Up-to-Date</p>
+                        <p className="text-xl font-bold">{det.upToDate.toLocaleString()} min</p>
+                      </div>
+                    </div>
+
+                    {/* Simple bar */}
+                    <div className="mt-4">
+                      <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                        <span>Today vs Up-to-Date</span>
+                        <span>{det.upToDate > 0 ? Math.round((det.today / det.upToDate) * 100) : 0}%</span>
+                      </div>
+                      <div className="h-2 bg-accent/30 rounded-full overflow-hidden">
+                        <div
+                          className={cn('h-full rounded-full', color.replace('text-', 'bg-'))}
+                          style={{ width: `${det.upToDate > 0 ? Math.min((det.today / det.upToDate) * 100, 100) : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  </GlassCard>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      }
+    >
+      <div className="mb-4">
+        <ReportFilterBar
+          onRefresh={fetchData}
+          loading={loading}
+          showDate={false}
+          showShift={false}
+        />
+      </div>
+    </ReportContainer>
   );
 }

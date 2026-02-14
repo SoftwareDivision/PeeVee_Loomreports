@@ -51,10 +51,9 @@ async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string
   const data = XLSX.utils.sheet_to_json<unknown[]>(worksheet, { header: 1 });
   const preview: ProductionLog[] = [];
   const errors: { row: number; message: string }[] = [];
+  const loomSet = new Set<number>();
 
   // Headers should be at row index 6 (0-based)
-  // [0] SORTKEY, [1] Shiftname, [2] Loom, [3] Style, [4] Beam, [5] RPM, [6] Effic, [7] Run, [8] Stop, [9] Product(1000pick), [10] Product(meter)
-
   const HEADER_ROW_IDX = 6;
   if (data.length <= HEADER_ROW_IDX) {
     return {
@@ -76,30 +75,49 @@ async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string
     try {
       // Col 1: Shiftname (Date + Shift) e.g., "2026/01/14.A"
       const shiftNameRaw = String(row[1] || '').trim();
-      if (!shiftNameRaw) continue;
+      if (!shiftNameRaw) continue; // Skip empty rows
 
       const [datePart, shiftPart] = shiftNameRaw.split('.');
       if (!datePart || !shiftPart) {
-        // Skip invalid rows (maybe totals or empty)
-        continue;
+        // errors.push({ row: i + 1, message: 'Invalid Date/Shift format' });
+        continue; // Likely a total row or malformed
       }
 
-      // Convert date "2026/01/14" to "yyyy-MM-dd" if needed
-      // It matches yyyy/MM/dd, close enough.
       const date = datePart.replace(/\//g, '-');
       const shift = shiftPart.toUpperCase() as Shift;
 
       const loomNo = Number(row[2]);
       const sortNo = String(row[3] || '').trim();
       const beamNo = String(row[4] || '').trim();
-      const rpm = Number(row[5]); // Actual RPM from machine
+      const rpm = Number(row[5]);
       const efficiency = Number(row[6]);
       const runMinutes = Number(row[7]);
       const stopMinutes = Number(row[8]);
-      const productionPickThousand = Number(row[9]); // 1000 picks unit
+      const productionPickThousand = Number(row[9]);
       const productionMeters = Number(row[10]);
 
-      if (isNaN(loomNo)) continue;
+      // Validation
+      if (isNaN(loomNo) || loomNo <= 0) {
+        errors.push({ row: i + 1, message: `Invalid Loom No: ${row[2]}` });
+        continue;
+      }
+
+      if (loomSet.has(loomNo)) {
+        errors.push({ row: i + 1, message: `Duplicate Loom No: ${loomNo}` });
+        continue;
+      }
+      loomSet.add(loomNo);
+
+      if (isNaN(productionMeters) || productionMeters < 0) {
+        errors.push({ row: i + 1, message: 'Invalid Production Meter value' });
+        continue;
+      }
+
+      const normalizedEfficiency = efficiency > 1 ? efficiency / 100 : efficiency;
+      if (normalizedEfficiency < 0 || normalizedEfficiency > 1) {
+        errors.push({ row: i + 1, message: `Invalid Efficiency: ${efficiency}` });
+        continue;
+      }
 
       preview.push({
         id: `import-${date}-${loomNo}-${shift}`,
@@ -110,16 +128,16 @@ async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string
         sortId: `sort-${sortNo}`,
         sortNo,
         meter: productionMeters,
-        efficiency: efficiency > 1 ? efficiency / 100 : efficiency, // Normalize to 0-1
+        efficiency: normalizedEfficiency,
         pick: productionPickThousand * 1000,
-        rpmCalculated: rpm, // Use machine RPM
+        rpmCalculated: rpm,
         timeRunningHours: runMinutes / 60,
         beamNo,
         runMinutes,
         stopMinutes
       });
     } catch (err) {
-      // Ignore row parsing errors for now or log
+      errors.push({ row: i + 1, message: 'Unexpected error parsing row' });
     }
   }
 
@@ -127,7 +145,7 @@ async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string
   const firstRecord = preview[0];
 
   return {
-    success: preview.length > 0,
+    success: errors.length === 0 && preview.length > 0,
     filename,
     parsedDate: firstRecord?.date || '',
     parsedShift: firstRecord?.shift || 'A',
@@ -143,6 +161,7 @@ async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string
 export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
   const errors: { row: number; message: string }[] = [];
   const preview: ProductionLog[] = [];
+  const loomSet = new Set<number>();
 
   // Parse filename
   // Parse filename logic remains for standard files
@@ -248,6 +267,12 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
           errors.push({ row: i + 1, message: 'Invalid Loom No' });
           continue;
         }
+
+        if (loomSet.has(loomNo)) {
+          errors.push({ row: i + 1, message: `Duplicate Loom No: ${loomNo}` });
+          continue;
+        }
+        loomSet.add(loomNo);
 
         if (isNaN(meter) || meter < 0) {
           errors.push({ row: i + 1, message: 'Invalid Meter value' });

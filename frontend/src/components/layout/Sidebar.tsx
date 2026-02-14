@@ -26,10 +26,12 @@ import {
   Layers,
   FileSpreadsheet,
   LogOut,
+  Lock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { usePinnedReportsContext } from '@/contexts/PinnedReportsContext';
+import { useAuth } from '@/hooks/useAuth';
 import {
   CORE_REPORTS,
   AVERAGE_REPORTS,
@@ -75,6 +77,7 @@ interface CategoryGroupProps {
 function CategoryGroup({ category, reports, collapsed, onNavigate }: CategoryGroupProps) {
   const [isOpen, setIsOpen] = useState(category === 'core');
   const location = useLocation();
+  const { canAccessReport } = useAuth();
 
   // Unique parent href for combined report pages
   const getParentHref = (report: ReportDefinition) => {
@@ -92,19 +95,34 @@ function CategoryGroup({ category, reports, collapsed, onNavigate }: CategoryGro
         {reports.slice(0, 3).map((report) => {
           const Icon = getIcon(report.icon);
           const isActive = location.pathname === getParentHref(report);
+          const isAllowed = canAccessReport(report.requiredPermission);
+
           return (
-            <NavLink
-              key={report.id}
-              to={report.href}
-              onClick={onNavigate}
-              className={cn(
-                'flex items-center justify-center p-2 rounded-lg transition-colors',
-                isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'
-              )}
-              title={report.title}
-            >
-              <Icon className="h-4 w-4" />
-            </NavLink>
+            <div key={report.id} className="relative group">
+              <NavLink
+                to={isAllowed ? report.href : '#'}
+                onClick={(e) => {
+                  if (!isAllowed) {
+                    e.preventDefault();
+                    return;
+                  }
+                  onNavigate?.();
+                }}
+                className={cn(
+                  'flex items-center justify-center p-2 rounded-lg transition-colors',
+                  isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent',
+                  !isAllowed && 'opacity-50 cursor-not-allowed hover:bg-transparent'
+                )}
+                title={report.title}
+              >
+                <Icon className="h-4 w-4" />
+                {!isAllowed && (
+                  <div className="absolute -top-1 -right-1 bg-background rounded-full p-0.5 shadow-sm border">
+                    <Lock className="h-2.5 w-2.5 text-muted-foreground" />
+                  </div>
+                )}
+              </NavLink>
+            </div>
           );
         })}
       </div>
@@ -138,21 +156,30 @@ function CategoryGroup({ category, reports, collapsed, onNavigate }: CategoryGro
               {reports.map((report) => {
                 const Icon = getIcon(report.icon);
                 const isActive = location.pathname === getParentHref(report);
+                const isAllowed = canAccessReport(report.requiredPermission);
 
                 return (
                   <NavLink
                     key={report.id}
-                    to={report.href}
-                    onClick={onNavigate}
+                    to={isAllowed ? report.href : '#'}
+                    onClick={(e) => {
+                      if (!isAllowed) {
+                        e.preventDefault();
+                        return;
+                      }
+                      onNavigate?.();
+                    }}
                     className={cn(
-                      'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
+                      'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors group relative',
                       isActive
                         ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                      !isAllowed && 'opacity-60 cursor-not-allowed hover:bg-transparent hover:text-muted-foreground'
                     )}
                   >
                     <Icon className="h-4 w-4 flex-shrink-0" />
-                    <span className="truncate">{report.shortTitle}</span>
+                    <span className="truncate flex-1">{report.shortTitle}</span>
+                    {!isAllowed && <Lock className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
                   </NavLink>
                 );
               })}

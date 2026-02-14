@@ -1,0 +1,22 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace PeeVee.API.Models.Domain
+{
+    public class MachineProductionData
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        public DateTime Date { get; set; }
+
+        [Required]
+        public string MachineName { get; set; }
+
+        public decimal ShiftA { get; set; }
+        public decimal ShiftB { get; set; }
+        public decimal ShiftC { get; set; }
+
+        public bool IsManualEntry { get; set; }
+    }
+}

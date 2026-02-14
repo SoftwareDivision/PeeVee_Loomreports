@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PeeVee.API.Data;
+using PeeVee.API.Repositories;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
@@ -7,6 +8,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllers();
+
+// Register Repositories
+builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
 // Add Authentication
 builder.Services.AddAuthentication(options =>
@@ -77,6 +81,8 @@ app.UseCors("AllowAll");
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.UseMiddleware<PeeVee.API.Middleware.PermissionMiddleware>();
 
 app.MapControllers();
 

@@ -25,3 +25,28 @@ export const getAverageReports = async (
     }
     return await response.json();
 };
+
+export interface ExternalReportResponse {
+    labels: string[];
+    series: number[];
+}
+
+const EXPORTER_API_URL = import.meta.env.VITE_EXPORTER_API_URL || "";
+
+export const getGLMData = async (fromDate: string, toDate: string): Promise<ExternalReportResponse> => {
+    const response = await api.post(`${EXPORTER_API_URL}/api/Reports/GetDataGLM`, { fromDate, toDate });
+    if (!response.ok) throw new Error('Failed to fetch GLM data');
+    return await response.json();
+};
+
+export const getGSMData = async (fromDate: string, toDate: string): Promise<ExternalReportResponse> => {
+    const response = await api.post(`${EXPORTER_API_URL}/api/Reports/GetDataGSM`, { fromDate, toDate });
+    if (!response.ok) throw new Error('Failed to fetch GSM data');
+    return await response.json();
+};
+
+export const getAVGCountData = async (fromDate: string, toDate: string): Promise<ExternalReportResponse> => {
+    const response = await api.post(`${EXPORTER_API_URL}/api/Reports/GetAVGCount`, { fromDate, toDate });
+    if (!response.ok) throw new Error('Failed to fetch AVG Count data');
+    return await response.json();
+};

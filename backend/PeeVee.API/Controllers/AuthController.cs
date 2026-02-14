@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
 using PeeVee.API.DTOs;
-using PeeVee.API.Models;
-using System.Security.Cryptography;
+using PeeVee.API.Models.Domain;
 using System.Security.Cryptography;
 using System.Text;
 using System.Security.Claims;
@@ -26,6 +26,7 @@ namespace PeeVee.API.Controllers
         }
 
         [HttpPost("register")]
+        [Authorize]
         public async Task<IActionResult> Register(RegisterDto registerDto)
         {
             if (await _context.Users.AnyAsync(u => u.Email == registerDto.Email))
@@ -33,23 +34,16 @@ namespace PeeVee.API.Controllers
                 return BadRequest("Email already exists");
             }
 
-            using var hmac = new HMACSHA512();
-
-            var user = new User
+            var user = new Users
             {
                 Name = registerDto.Name,
                 Email = registerDto.Email.ToLower(),
-                PasswordHash = Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(registerDto.Password))),
                 RoleId = registerDto.RoleId,
-                Status = "Active"
+                Status = "Active",
+                CreatedAt = DateTime.UtcNow,
+                LastActive = DateTime.UtcNow,
+                PasswordHash = HashPassword(registerDto.Password) // Standardized to SHA256
             };
-
-            // For demo purposes, storing the salt isn't shown here but crucial for real apps.
-            // Using a simple hash for now to conform to single field in model.
-            // A better approach would be to have PasswordHash and PasswordSalt in User model.
-            // But let's stick to the model I created: PasswordHash string.
-            // Re-doing hash to depend just on password for simplicity in this "MVP" without salt column.
-            user.PasswordHash = HashPassword(registerDto.Password);
 
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
@@ -92,7 +86,7 @@ namespace PeeVee.API.Controllers
             return Convert.ToBase64String(hashedBytes);
         }
 
-        private string CreateToken(User user)
+        private string CreateToken(Users user)
         {
             var claims = new List<Claim>
             {
@@ -102,8 +96,8 @@ namespace PeeVee.API.Controllers
                 new Claim(ClaimTypes.Role, user.Role?.Name ?? "User")
             };
 
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]));
-            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha512Signature); // Using standard SHA512
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
+            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
             var tokenDescriptor = new SecurityTokenDescriptor
             {

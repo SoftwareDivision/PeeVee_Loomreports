@@ -2,14 +2,15 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
-using PeeVee.API.Models;
+using PeeVee.API.Models.Domain;
 using PeeVee.API.Models.DTOs;
 
 namespace PeeVee.API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    //[Authorize] // Temporarily disabled for easier testing if auth is flaky as per user request history
+    [Authorize]
+    [PeeVee.API.Attributes.PagePermission("Role Management")]
     public class RolesController : ControllerBase
     {
         private readonly AppDbContext _context;
@@ -96,7 +97,7 @@ namespace PeeVee.API.Controllers
         [HttpPost]
         public async Task<ActionResult<RoleDto>> PostRole([FromBody] CreateRoleDto roleDto)
         {
-            var role = new Role
+            var role = new Roles
             {
                 Name = roleDto.Name,
                 Description = roleDto.Description
@@ -189,7 +190,7 @@ namespace PeeVee.API.Controllers
                 }
                 else
                 {
-                    var newPerm = new RolePermission
+                    var newPerm = new RolePermissions
                     {
                         RoleId = permDto.RoleId,
                         AppPageId = permDto.AppPageId,

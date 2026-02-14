@@ -1,185 +1,135 @@
-import { useMemo } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Legend, Cell } from 'recharts';
+import { useState, useEffect } from 'react';
+import { Loader2, Zap, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { ReportContainer } from '@/components/reports/ReportContainer';
+import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
-import { getSortWiseRPMReport, type SortRPM } from '@/services/reportMockData';
-import { formatEfficiency } from '@/utils/rpmCalculator';
-import { Badge } from '@/components/ui/badge';
-import { GlassCard } from '@/components/ui/glass-card';
-import { cn } from '@/lib/utils';
+import { api } from '@/lib/api';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine } from 'recharts';
+
+interface SortRPMData {
+  sortNo: string;
+  rpm: number;
+  standardRPM: number;
+  deviation: number;
+}
+
+interface SortRPMResponse {
+  sorts: SortRPMData[];
+}
 
 export default function SortRPMReport() {
-  const data = useMemo(() => getSortWiseRPMReport(), []);
+  const [data, setData] = useState<SortRPMData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const chartData = useMemo(() => 
-    data.map((item) => ({
-      name: item.sortNo,
-      target: item.targetRPM,
-      actual: item.actualRPM,
-      variance: item.variance,
-    })),
-    [data]
-  );
+  useEffect(() => {
+    fetchData();
+  }, []);
 
-  const summary = useMemo(() => ({
-    totalSorts: data.length,
-    avgTargetRPM: Math.round(data.reduce((sum, d) => sum + d.targetRPM, 0) / data.length),
-    avgActualRPM: Math.round(data.reduce((sum, d) => sum + d.actualRPM, 0) / data.length * 10) / 10,
-    belowTarget: data.filter(d => d.variance < 0).length,
-    aboveTarget: data.filter(d => d.variance >= 0).length,
-  }), [data]);
+  const fetchData = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.get('/api/Reports/sort-rpm');
+      if (!res.ok) throw new Error('Failed to fetch RPM data');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const json: any = await res.json();
+      if (json && json.sorts) {
+        setData(json.sorts);
+      } else {
+        setData([]);
+      }
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof Error ? err.message : 'Error loading data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleExport = () => {
+    if (!data.length) return;
+    const csvHeader = 'Sort No,Actual RPM,Standard RPM,Deviation %\n';
+    const csvRows = data.map(r =>
+      `${r.sortNo},${r.rpm},${r.standardRPM},${r.deviation.toFixed(2)}%`
+    ).join('\n');
+
+    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sort-rpm-report.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePrint = () => window.print();
+
+  if (loading && !data.length) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <span className="ml-3 text-muted-foreground">Loading RPM analysis...</span>
+      </div>
+    );
+  }
 
   const columns = [
-    { key: 'sortNo', header: 'Sort No', align: 'left' as const },
-    { key: 'description', header: 'Description', align: 'left' as const },
-    { key: 'pick', header: 'Pick', align: 'center' as const },
-    { key: 'loomCount', header: 'Looms', align: 'center' as const },
-    { 
-      key: 'totalMeters', 
-      header: 'Meters', 
+    { key: 'sortNo' as const, header: 'Sort No' },
+    { key: 'rpm' as const, header: 'Actual RPM', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(1) },
+    { key: 'standardRPM' as const, header: 'Standard RPM', align: 'right' as const },
+    {
+      key: 'deviation' as const,
+      header: 'Deviation %',
       align: 'right' as const,
-      render: (value: unknown) => (value as number).toLocaleString(),
-    },
-    { 
-      key: 'efficiency', 
-      header: 'Efficiency', 
-      align: 'right' as const,
-      render: (value: unknown) => formatEfficiency(value as number),
-    },
-    { 
-      key: 'targetRPM', 
-      header: 'Target RPM', 
-      align: 'right' as const,
-    },
-    { 
-      key: 'actualRPM', 
-      header: 'Actual RPM', 
-      align: 'right' as const,
-      render: (value: unknown, row: SortRPM) => (
-        <span className={cn(
-          'font-semibold',
-          row.variance >= 0 ? 'text-success' : 'text-destructive'
-        )}>
-          {(value as number).toFixed(1)}
-        </span>
-      ),
-    },
-    { 
-      key: 'variance', 
-      header: 'Variance', 
-      align: 'right' as const,
-      render: (value: unknown) => {
-        const v = value as number;
-        return (
-          <Badge 
-            variant={v >= 0 ? 'default' : 'destructive'}
-            className={cn(
-              v >= 0 ? 'bg-success hover:bg-success/90' : ''
-            )}
-          >
-            {v >= 0 ? '+' : ''}{v.toFixed(1)}
-          </Badge>
-        );
-      },
+      render: (v: unknown) => {
+        const val = Number(v);
+        const color = Math.abs(val) > 5 ? 'text-destructive' : Math.abs(val) > 2 ? 'text-amber-500' : 'text-emerald-500';
+        return <span className={color}>{val > 0 ? '+' : ''}{val.toFixed(2)}%</span>;
+      }
     },
   ];
 
-  const chartView = (
-    <div className="space-y-6">
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <GlassCard className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Total Sorts</p>
-          <p className="text-2xl font-bold">{summary.totalSorts}</p>
-        </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Avg Target</p>
-          <p className="text-2xl font-bold">{summary.avgTargetRPM}</p>
-        </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Avg Actual</p>
-          <p className="text-2xl font-bold">{summary.avgActualRPM}</p>
-        </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Above Target</p>
-          <p className="text-2xl font-bold text-success">{summary.aboveTarget}</p>
-        </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Below Target</p>
-          <p className="text-2xl font-bold text-destructive">{summary.belowTarget}</p>
-        </GlassCard>
-      </div>
-
-      {/* RPM Comparison Chart */}
-      <div className="h-[400px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis 
-              dataKey="name" 
-              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-              angle={-45}
-              textAnchor="end"
-              height={60}
-            />
-            <YAxis 
-              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-              domain={[100, 'dataMax + 20']}
-              label={{ 
-                value: 'RPM', 
-                angle: -90, 
-                position: 'insideLeft',
-                fill: 'hsl(var(--muted-foreground))'
-              }}
-            />
-            <Tooltip 
-              contentStyle={{ 
-                backgroundColor: 'hsl(var(--card))',
-                border: '1px solid hsl(var(--border))',
-                borderRadius: '8px',
-              }}
-              formatter={(value: number, name: string) => [
-                value.toFixed(1),
-                name === 'target' ? 'Target RPM' : 'Actual RPM'
-              ]}
-            />
-            <Legend />
-            <Bar dataKey="target" fill="hsl(var(--muted))" name="Target RPM" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="actual" name="Actual RPM" radius={[4, 4, 0, 0]}>
-              {chartData.map((entry, index) => (
-                <Cell 
-                  key={`cell-${index}`} 
-                  fill={entry.variance >= 0 ? 'hsl(var(--success))' : 'hsl(var(--destructive))'} 
-                />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-
-      {/* Formula Note */}
-      <GlassCard className="p-4">
-        <p className="text-sm text-muted-foreground">
-          <strong>RPM Calculation:</strong> (Pick × Meter × Efficiency) ÷ Time
-        </p>
-      </GlassCard>
-    </div>
-  );
-
-  const tableView = (
-    <DataTable data={data} columns={columns} keyField="sortNo" />
-  );
-
   return (
     <ReportContainer
-      title="Sort-wise RPM Report"
-      description="RPM performance analysis by sort with target comparison"
-      chartView={chartView}
-      tableView={tableView}
-      onExport={() => console.log('Export Sort RPM')}
-      onPrint={() => window.print()}
+      title="Sort RPM Analysis"
+      description="Actual vs Standard RPM performance by sort"
+      onExport={handleExport}
+      onPrint={handlePrint}
+      chartView={
+        <div className="h-[350px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} domain={['auto', 'auto']} />
+              <Tooltip
+                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+              />
+              <Legend />
+              <Bar dataKey="rpm" fill="hsl(var(--primary))" name="Actual RPM" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="standardRPM" fill="hsl(var(--muted))" name="Standard RPM" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      }
+      tableView={<DataTable data={data} columns={columns} keyField="sortNo" />}
     >
-      {null}
+      <div className="mb-4">
+        <ReportFilterBar
+          onRefresh={fetchData}
+          loading={loading}
+          showDate={false}
+          showShift={false}
+        />
+      </div>
+
+      {error ? (
+        <div className="text-destructive p-4 text-center">{error}</div>
+      ) : (
+        <DataTable data={data} columns={columns} keyField="sortNo" />
+      )}
     </ReportContainer>
   );
 }

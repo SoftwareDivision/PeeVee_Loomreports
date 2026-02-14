@@ -1,38 +1,35 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
-using PeeVee.API.Models;
+using PeeVee.API.Models.Domain;
+using PeeVee.API.Repositories;
+using PeeVee.API.Specifications;
 
 namespace PeeVee.API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize]
+    [PeeVee.API.Attributes.PagePermission("Daily Production Data")]
     public class ProductionController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly IRepository<DailyProduction> _productionRepo;
 
-        public ProductionController(AppDbContext context)
+        public ProductionController(AppDbContext context, IRepository<DailyProduction> productionRepo)
         {
             _context = context;
+            _productionRepo = productionRepo;
         }
 
         // GET: api/Production
         [HttpGet]
         public async Task<ActionResult<IEnumerable<DailyProduction>>> GetProductions([FromQuery] DateTime? date, [FromQuery] string? shift)
         {
-            var query = _context.DailyProduction.AsQueryable();
-
-            if (date.HasValue)
-            {
-                query = query.Where(p => p.ProductionDate.Date == date.Value.Date);
-            }
-
-            if (!string.IsNullOrEmpty(shift))
-            {
-                query = query.Where(p => p.ShiftName == shift);
-            }
-
-            return await query.ToListAsync();
+            var spec = new ProductionFilterSpecification(date, shift);
+            var productions = await _productionRepo.ListAsync(spec);
+            return Ok(productions);
         }
 
         // POST: api/Production/upload

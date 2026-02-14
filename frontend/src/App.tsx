@@ -13,7 +13,7 @@ import ImportPage from "./pages/ImportPage";
 import NotFound from "./pages/NotFound";
 import Reports from "./pages/Reports";
 import UserManagement from "./pages/UserManagement";
-import RoleManagement from "./pages/RoleManagement"; // Import RoleManagement
+import RoleManagement from "./pages/RoleManagement";
 import SignIn from "./pages/auth/SignIn";
 
 // Core Reports
@@ -24,13 +24,25 @@ import KnottingGaittingReport from "./pages/reports/KnottingGaittingReport";
 import MachineWiseReport from "./pages/reports/MachineWiseReport";
 import DetentionReport from "./pages/reports/DetentionReport";
 import SortProductionReport from "./pages/reports/SortProductionReport";
+import ShiftWiseReport from "./pages/reports/ShiftWiseReport";
 
 // Combined Report Pages
 import AverageReportsPage from "./pages/reports/AverageReportsPage";
 import ReedSpaceReportsPage from "./pages/reports/ReedSpaceReportsPage";
 import SummaryReportsPage from "./pages/reports/SummaryReportsPage";
 
-// Placeholder for other reports
+// Count & Loom, Technical, Loom Details
+import CountReportsPage from "./pages/reports/CountReportsPage";
+import TechnicalReports from "./pages/reports/TechnicalReports";
+import TechnicalAverageReportsPage from "./pages/reports/TechnicalAverageReportsPage";
+import LoomDetailsReportPage from "./pages/reports/LoomDetailsReportPage";
+
+// Individual Report Pages
+import SortRPMReport from "./pages/reports/SortRPMReport";
+import MajorDetentionsReport from "./pages/reports/MajorDetentionsReport";
+import ShiftEfficiencyReport from "./pages/reports/ShiftEfficiencyReport";
+
+// Placeholder for routes with no dedicated page yet
 import PlaceholderReport from "./pages/reports/PlaceholderReport";
 
 // Master Pages
@@ -54,32 +66,52 @@ const App = () => (
             {/* Protected Routes */}
             <Route element={<ProtectedRoute />}>
               <Route element={<MainLayout />}>
+                <Route path="/" element={<Dashboard />} />
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/users" element={<UserManagement />} />
                 <Route path="/roles" element={<RoleManagement />} />
-                <Route path="/" element={<Dashboard />} />
+
+                {/* Core Reports */}
                 <Route path="/reports/monthly-loom" element={<MonthlyLoomReport />} />
                 <Route path="/reports/group-wise" element={<GroupWiseReport />} />
+                <Route path="/reports/shift-wise" element={<ShiftWiseReport />} />
                 <Route path="/reports/e-shed-jacquard" element={<EShedJacquardReport />} />
                 <Route path="/reports/knotting-gaitting" element={<KnottingGaittingReport />} />
                 <Route path="/reports/machine-wise" element={<MachineWiseReport />} />
                 <Route path="/reports/detentions" element={<DetentionReport />} />
                 <Route path="/reports/sort-production" element={<SortProductionReport />} />
+                <Route path="/reports/sort-rpm" element={<SortRPMReport />} />
+                <Route path="/reports/major-detentions" element={<MajorDetentionsReport />} />
+                <Route path="/reports/shift-efficiency" element={<ShiftEfficiencyReport />} />
+
+                {/* Average Reports */}
                 <Route path="/reports/averages" element={<AverageReportsPage />} />
+
+                {/* Reed Space Reports */}
                 <Route path="/reports/reed-space" element={<ReedSpaceReportsPage />} />
+
+                {/* Summary Reports */}
                 <Route path="/reports/summary" element={<SummaryReportsPage />} />
-                <Route path="/reports/weft-count-wise" element={<PlaceholderReport title="Weft Count Wise Report" />} />
-                <Route path="/reports/weft-loom-number" element={<PlaceholderReport title="Weft Count Wise Loom Number" />} />
-                <Route path="/reports/loom-program" element={<PlaceholderReport title="Loom Program" />} />
-                <Route path="/reports/sort-summary" element={<PlaceholderReport title="Sort Wise Summary" />} />
-                <Route path="/reports/loom-type" element={<PlaceholderReport title="Loom Type Wise Details" />} />
-                <Route path="/reports/weave-wise" element={<PlaceholderReport title="Weave Wise Loom Details" />} />
-                <Route path="/reports/frame-wise" element={<PlaceholderReport title="Frame Wise Loom Details" />} />
-                <Route path="/reports/ags-details" element={<PlaceholderReport title="AGS Loom Details" />} />
-                <Route path="/reports/name-selvedge" element={<PlaceholderReport title="Name Selvedge Loom Details" />} />
-                <Route path="/reports/avg-epi" element={<PlaceholderReport title="Average EPI" />} />
-                <Route path="/reports/avg-ppi" element={<PlaceholderReport title="Average PPI" />} />
-                <Route path="/reports/avg-reed-count" element={<PlaceholderReport title="Average Reed Count" />} />
+
+                {/* Count & Loom Reports */}
+                <Route path="/reports/weft-count-wise" element={<CountReportsPage />} />
+                <Route path="/reports/weft-loom-number" element={<CountReportsPage />} />
+                <Route path="/reports/loom-program" element={<LoomDetailsReportPage />} />
+
+                {/* Technical Reports */}
+                <Route path="/reports/sort-summary" element={<TechnicalReports />} />
+                <Route path="/reports/loom-type" element={<TechnicalReports />} />
+                <Route path="/reports/weave-wise" element={<TechnicalReports />} />
+                <Route path="/reports/frame-wise" element={<TechnicalReports />} />
+                <Route path="/reports/ags-details" element={<TechnicalReports />} />
+                <Route path="/reports/name-selvedge" element={<TechnicalReports />} />
+
+                {/* Technical Average Reports */}
+                <Route path="/reports/avg-epi" element={<TechnicalAverageReportsPage />} />
+                <Route path="/reports/avg-ppi" element={<TechnicalAverageReportsPage />} />
+                <Route path="/reports/avg-reed-count" element={<TechnicalAverageReportsPage />} />
+
+                {/* Import & Masters */}
                 <Route path="/import" element={<ImportPage />} />
                 <Route path="/masters/loom" element={<LoomMasterPage />} />
                 <Route path="/masters/sort" element={<SortMasterPage />} />

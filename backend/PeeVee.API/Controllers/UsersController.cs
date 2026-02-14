@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
 using PeeVee.API.DTOs;
-using PeeVee.API.Models;
+using PeeVee.API.Models.Domain;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -12,6 +12,7 @@ namespace PeeVee.API.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [PeeVee.API.Attributes.PagePermission("User Management")]
     public class UsersController : ControllerBase
     {
         private readonly AppDbContext _context;

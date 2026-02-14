@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://localhost:5178";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
 export const api = {
     async request(endpoint: string, options: RequestInit = {}) {
@@ -29,7 +29,9 @@ export const api = {
             (headers as any)["Authorization"] = `Bearer ${token}`;
         }
 
-        const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
+
+        const response = await fetch(url, {
             ...options,
             headers,
         });

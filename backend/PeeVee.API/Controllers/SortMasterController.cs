@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
-using PeeVee.API.Models;
+using PeeVee.API.Models.Domain;
 
 namespace PeeVee.API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize]
+    [PeeVee.API.Attributes.PagePermission("Sort Master")]
     public class SortMasterController : ControllerBase
     {
         private readonly AppDbContext _context;

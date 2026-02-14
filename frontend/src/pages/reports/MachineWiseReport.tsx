@@ -1,215 +1,197 @@
-import { useMemo, useState } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-import { Edit2, Save, X } from 'lucide-react';
-import { ReportContainer } from '@/components/reports/ReportContainer';
-import { DataTable } from '@/components/reports/DataTable';
-import { getMachineWiseProduction, type MachineProduction } from '@/services/reportMockData';
+import { useState, useEffect } from 'react';
+import { format } from 'date-fns';
+import { RefreshCw, Filter, Printer, Download, Plus, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { GlassCard } from '@/components/ui/glass-card';
+import { api } from '@/lib/api';
 import { toast } from 'sonner';
+import { ReportContainer } from '@/components/reports/ReportContainer';
+import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { DataTable } from '@/components/reports/DataTable';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { useAuth } from '@/hooks/useAuth';
+import { ExcelImportModal } from '@/components/reports/ExcelImportModal';
+import { MachineWiseForm } from '@/components/reports/forms/MachineWiseForm';
+
+interface MachineProductionData {
+  id: number;
+  date: string;
+  machineName: string;
+  shiftA: number;
+  shiftB: number;
+  shiftC: number;
+  isManualEntry: boolean;
+}
 
 export default function MachineWiseReport() {
-  const [data, setData] = useState<MachineProduction[]>(() => getMachineWiseProduction());
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editValues, setEditValues] = useState({ shiftA: 0, shiftB: 0, shiftC: 0 });
+  const [data, setData] = useState<MachineProductionData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [date, setDate] = useState<Date>(new Date());
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isAddOpen, setIsAddOpen] = useState(false);
 
-  const chartData = useMemo(() => 
-    data.map((item) => ({
-      name: item.machineName,
-      'Shift A': item.shiftA,
-      'Shift B': item.shiftB,
-      'Shift C': item.shiftC,
-    })),
-    [data]
-  );
+  const { hasPermission } = useAuth();
+  const canWrite = hasPermission('write:machine-wise') || true;
 
-  const handleEdit = (machine: MachineProduction) => {
-    setEditingId(machine.id);
-    setEditValues({
-      shiftA: machine.shiftA,
-      shiftB: machine.shiftB,
-      shiftC: machine.shiftC,
-    });
-  };
-
-  const handleSave = () => {
-    if (!editingId) return;
-    
-    setData(prev => prev.map(m => {
-      if (m.id === editingId) {
-        const total = editValues.shiftA + editValues.shiftB + editValues.shiftC;
-        return {
-          ...m,
-          shiftA: editValues.shiftA,
-          shiftB: editValues.shiftB,
-          shiftC: editValues.shiftC,
-          total,
-          isManualEntry: true,
-        };
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const res = await api.get(`/api/Reports/machine-wise?date=${format(date, 'yyyy-MM-dd')}`);
+      if (res.ok) {
+        const json = await res.json();
+        setData(json.machines || []);
       }
-      return m;
-    }));
-    
-    setEditingId(null);
-    toast.success('Production data updated');
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to fetch report");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleCancel = () => {
-    setEditingId(null);
+  useEffect(() => {
+    fetchData();
+  }, [date]);
+
+  const handleExport = () => {
+    if (!data.length) return;
+    const csvHeader = 'Machine,Shift A,Shift B,Shift C,Total\n';
+    const csvRows = data.map(item => {
+      const total = (item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0);
+      return `${item.machineName},${item.shiftA},${item.shiftB},${item.shiftC},${total}`
+    }).join('\n');
+
+    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `machine-wise-${format(date, 'yyyy-MM-dd')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
+
+  const handlePrint = () => window.print();
+
+  const handleImport = async (importedData: any[]) => {
+    try {
+      const payload = importedData.map(d => ({
+        ...d,
+        date: new Date(d.date).toISOString(),
+        shiftA: Number(d.shiftA || 0),
+        shiftB: Number(d.shiftB || 0),
+        shiftC: Number(d.shiftC || 0),
+      }));
+
+      const res = await api.post('/api/Reports/machine-wise/bulk', payload);
+      if (res.ok) {
+        toast.success(`Imported ${importedData.length} records`);
+        fetchData();
+      } else {
+        toast.error("Failed to save imported data");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to save imported data");
+    }
+  };
+
+  const handleAddEntry = async (entryData: any) => {
+    try {
+      const payload = {
+        ...entryData,
+        date: new Date(entryData.date).toISOString(),
+        shiftA: Number(entryData.shiftA || 0),
+        shiftB: Number(entryData.shiftB || 0),
+        shiftC: Number(entryData.shiftC || 0),
+      };
+
+      const res = await api.post('/api/Reports/machine-wise', payload);
+      if (res.ok) {
+        toast.success("Entry added successfully");
+        fetchData();
+      } else {
+        toast.error("Failed to add entry");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to add entry");
+    }
+  };
+
+
+  // Chart Data: Summarize Production by Shift
+  const chartData = [
+    { name: 'Shift A', Production: data.reduce((acc, curr) => acc + (curr.shiftA || 0), 0) },
+    { name: 'Shift B', Production: data.reduce((acc, curr) => acc + (curr.shiftB || 0), 0) },
+    { name: 'Shift C', Production: data.reduce((acc, curr) => acc + (curr.shiftC || 0), 0) },
+  ];
 
   const columns = [
-    { 
-      key: 'machineName', 
-      header: 'Machine', 
-      align: 'left' as const,
-      render: (value: unknown, row: MachineProduction) => (
-        <div className="flex items-center gap-2">
-          <span>{value as string}</span>
-          {row.isManualEntry && (
-            <Badge variant="outline" className="text-xs">Manual</Badge>
-          )}
-        </div>
-      ),
-    },
-    { 
-      key: 'shiftA', 
-      header: 'Shift A', 
-      align: 'right' as const,
-      render: (value: unknown, row: MachineProduction) => 
-        editingId === row.id ? (
-          <Input
-            type="number"
-            value={editValues.shiftA}
-            onChange={(e) => setEditValues(prev => ({ ...prev, shiftA: parseInt(e.target.value) || 0 }))}
-            className="w-20 h-8 text-right"
-          />
-        ) : value as number,
-    },
-    { 
-      key: 'shiftB', 
-      header: 'Shift B', 
-      align: 'right' as const,
-      render: (value: unknown, row: MachineProduction) => 
-        editingId === row.id ? (
-          <Input
-            type="number"
-            value={editValues.shiftB}
-            onChange={(e) => setEditValues(prev => ({ ...prev, shiftB: parseInt(e.target.value) || 0 }))}
-            className="w-20 h-8 text-right"
-          />
-        ) : value as number,
-    },
-    { 
-      key: 'shiftC', 
-      header: 'Shift C', 
-      align: 'right' as const,
-      render: (value: unknown, row: MachineProduction) => 
-        editingId === row.id ? (
-          <Input
-            type="number"
-            value={editValues.shiftC}
-            onChange={(e) => setEditValues(prev => ({ ...prev, shiftC: parseInt(e.target.value) || 0 }))}
-            className="w-20 h-8 text-right"
-          />
-        ) : value as number,
-    },
-    { 
-      key: 'total', 
-      header: 'Total', 
-      align: 'right' as const,
-      render: (value: unknown, row: MachineProduction) => 
-        editingId === row.id 
-          ? editValues.shiftA + editValues.shiftB + editValues.shiftC
-          : (value as number),
-    },
-    { 
-      key: 'actions', 
-      header: '', 
-      align: 'center' as const,
-      render: (_: unknown, row: MachineProduction) => 
-        editingId === row.id ? (
-          <div className="flex gap-1">
-            <Button size="icon" variant="ghost" onClick={handleSave} className="h-8 w-8">
-              <Save className="h-4 w-4 text-success" />
-            </Button>
-            <Button size="icon" variant="ghost" onClick={handleCancel} className="h-8 w-8">
-              <X className="h-4 w-4 text-destructive" />
-            </Button>
-          </div>
-        ) : (
-          <Button size="icon" variant="ghost" onClick={() => handleEdit(row)} className="h-8 w-8">
-            <Edit2 className="h-4 w-4" />
-          </Button>
-        ),
+    { key: 'machineName' as const, header: 'Machine Name', sortable: true },
+    { key: 'shiftA' as const, header: 'Shift A', align: 'right' as const, render: (v: unknown) => (v as number)?.toLocaleString() },
+    { key: 'shiftB' as const, header: 'Shift B', align: 'right' as const, render: (v: unknown) => (v as number)?.toLocaleString() },
+    { key: 'shiftC' as const, header: 'Shift C', align: 'right' as const, render: (v: unknown) => (v as number)?.toLocaleString() },
+    {
+      key: 'total' as const, header: 'Total', align: 'right' as const, render: (_: unknown, row: MachineProductionData) =>
+        ((row.shiftA || 0) + (row.shiftB || 0) + (row.shiftC || 0)).toLocaleString()
     },
   ];
 
-  const totalRow = useMemo(() => ({
-    shiftA: data.reduce((sum, m) => sum + m.shiftA, 0),
-    shiftB: data.reduce((sum, m) => sum + m.shiftB, 0),
-    shiftC: data.reduce((sum, m) => sum + m.shiftC, 0),
-    total: data.reduce((sum, m) => sum + m.total, 0),
-  }), [data]);
-
-  const chartView = (
-    <div className="h-[400px]">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-          <XAxis 
-            dataKey="name" 
-            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-            angle={-45}
-            textAnchor="end"
-            height={80}
-          />
-          <YAxis tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
-          <Tooltip 
-            contentStyle={{ 
-              backgroundColor: 'hsl(var(--card))',
-              border: '1px solid hsl(var(--border))',
-              borderRadius: '8px',
-            }}
-          />
-          <Legend />
-          <Bar dataKey="Shift A" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="Shift B" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="Shift C" fill="hsl(var(--chart-3))" radius={[4, 4, 0, 0]} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  );
-
-  const tableView = (
-    <div className="space-y-4">
-      <DataTable data={data} columns={columns} keyField="id" />
-      <GlassCard className="p-4">
-        <div className="flex justify-between items-center font-semibold">
-          <span>Grand Total</span>
-          <div className="flex gap-8 text-right">
-            <span>A: {totalRow.shiftA}</span>
-            <span>B: {totalRow.shiftB}</span>
-            <span>C: {totalRow.shiftC}</span>
-            <span className="text-primary">Total: {totalRow.total}</span>
-          </div>
-        </div>
-      </GlassCard>
-    </div>
-  );
-
   return (
     <ReportContainer
-      title="Machine-wise Production"
-      description="Production by auxiliary machines with manual entry support"
-      chartView={chartView}
-      tableView={tableView}
-      onExport={() => console.log('Export Machine-wise')}
-      onPrint={() => window.print()}
+      title="Machine Production Report"
+      description={`Production details per machine • ${format(date, 'MMM d, yyyy')}`}
+      onExport={handleExport}
+      onPrint={handlePrint}
+      chartView={
+        <div className="h-[350px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <Tooltip
+                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+                cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
+              />
+              <Legend />
+              <Bar dataKey="Production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={80} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      }
+      tableView={<DataTable data={data} columns={columns} />}
     >
-      {null}
+      <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <ReportFilterBar
+          date={date}
+          onDateChange={setDate}
+          onRefresh={fetchData}
+          loading={loading}
+          showShift={false}
+        />
+
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
+            <Upload className="h-4 w-4 mr-2" /> Import Excel
+          </Button>
+          <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
+            <Plus className="h-4 w-4 mr-2" /> Add Entry
+          </Button>
+        </div>
+      </div>
+
+      <ExcelImportModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        onUpload={handleImport}
+        title="Import Machine Production Data"
+      />
+
+      <MachineWiseForm
+        isOpen={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        onSubmit={handleAddEntry}
+      />
     </ReportContainer>
   );
 }
