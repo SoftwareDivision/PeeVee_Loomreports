@@ -58,11 +58,48 @@ namespace PeeVee.API.Controllers
                 foreach (var group in groups)
                 {
                     var date = group.Key.ProductionDate;
-                    var shift = group.Key.ShiftName;
+                    var shiftName = group.Key.ShiftName;
+
+                    // Validation: Cannot import data for the currently running shift
+                    // We only check this if the data is being uploaded for TODAY.
+                    // If uploading for past dates, it's allowed.
+                    if (date.Date == DateTime.Today)
+                    {
+                        var shiftMaster = await _context.ShiftMaster.FirstOrDefaultAsync(s => s.ShiftName == shiftName);
+                        if (shiftMaster != null && shiftMaster.StartTime.HasValue && shiftMaster.EndTime.HasValue)
+                        {
+                            var now = DateTime.Now.TimeOfDay;
+                            var start = shiftMaster.StartTime.Value;
+                            var end = shiftMaster.EndTime.Value;
+                            bool isRunning = false;
+
+                            if (start <= end)
+                            {
+                                // Normal shift (e.g., 08:00 to 16:00)
+                                if (now >= start && now <= end)
+                                {
+                                    isRunning = true;
+                                }
+                            }
+                            else
+                            {
+                                // Cross-day shift (e.g., 22:00 to 06:00)
+                                if (now >= start || now <= end)
+                                {
+                                    isRunning = true;
+                                }
+                            }
+
+                            if (isRunning)
+                            {
+                                return BadRequest($"Cannot import data for currently running shift: {shiftName}");
+                            }
+                        }
+                    }
 
                     // Optional: Clear existing data for this shift/date to prevent duplicates
                     var existing = await _context.DailyProduction
-                        .Where(p => p.ProductionDate == date && p.ShiftName == shift)
+                        .Where(p => p.ProductionDate == date && p.ShiftName == shiftName)
                         .ToListAsync();
                     
                     if (existing.Any())
