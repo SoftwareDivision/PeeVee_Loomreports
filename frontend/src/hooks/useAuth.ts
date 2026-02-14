@@ -133,6 +133,30 @@ export function useAuth() {
         return false;
     }, [user, isAdmin]);
 
+    const hasPermission = useCallback((permission: string): boolean => {
+        if (!user) return false;
+        if (isAdmin) return true;
+
+        const [action, pageKey] = permission.split(':');
+        const permissions = user.permissions || [];
+
+        // Try to find the page by Name or Route
+        const match = permissions.find(p =>
+            p.pageName.toLowerCase().includes(pageKey.toLowerCase()) ||
+            p.route.toLowerCase().includes(pageKey.toLowerCase())
+        );
+
+        if (!match) return false;
+
+        switch (action) {
+            case 'view': return match.canView;
+            case 'write':
+            case 'edit': return match.canEdit;
+            case 'delete': return match.canDelete;
+            default: return false;
+        }
+    }, [user, isAdmin]);
+
     const hasRole = useCallback((role: string): boolean => {
         if (!user) return false;
         return (user.roleName || user.role || '') === role;
@@ -146,6 +170,7 @@ export function useAuth() {
         canEditPage,
         canDeletePage,
         canAccessReport,
+        hasPermission,
         hasRole,
     };
 }

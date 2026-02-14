@@ -1,0 +1,73 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using PeeVee.API.Data;
+using PeeVee.API.Models.Domain;
+
+namespace PeeVee.API.Controllers
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    public class LoomGroupsController : ControllerBase
+    {
+        private readonly AppDbContext _context;
+
+        public LoomGroupsController(AppDbContext context)
+        {
+            _context = context;
+        }
+
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<LoomGroups>>> GetGroups()
+        {
+            return await _context.LoomGroups.ToListAsync();
+        }
+
+        [HttpPost]
+        public async Task<ActionResult<LoomGroups>> CreateGroup(LoomGroups group)
+        {
+            group.CreatedAt = DateTime.Now;
+            group.UpdatedAt = DateTime.Now;
+            _context.LoomGroups.Add(group);
+            await _context.SaveChangesAsync();
+            return CreatedAtAction(nameof(GetGroups), new { id = group.GroupId }, group);
+        }
+
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateGroup(int id, LoomGroups group)
+        {
+            if (id != group.GroupId) return BadRequest();
+
+            group.UpdatedAt = DateTime.Now;
+            _context.Entry(group).State = EntityState.Modified;
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!GroupExists(id)) return NotFound();
+                else throw;
+            }
+
+            return NoContent();
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteGroup(int id)
+        {
+            var group = await _context.LoomGroups.FindAsync(id);
+            if (group == null) return NotFound();
+
+            _context.LoomGroups.Remove(group);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
+        private bool GroupExists(int id)
+        {
+            return _context.LoomGroups.Any(e => e.GroupId == id);
+        }
+    }
+}

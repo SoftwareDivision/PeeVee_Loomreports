@@ -1,15 +1,20 @@
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
-import { Calendar, RefreshCw, Filter } from 'lucide-react';
+import { RefreshCw, Plus, PieChart as PieChartIcon, ArrowRight, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { GlassCard } from '@/components/ui/glass-card';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { LoomGroupForm } from '@/components/reports/forms/LoomGroupForm';
+import { cn } from '@/lib/utils';
 
 // --- Types ---
+interface MetricPair {
+  today: number;
+  upToDate: number;
+}
+
 interface ShiftMetrics {
   production: number;
   efficiency: number;
@@ -24,24 +29,44 @@ interface GroupProductionDto {
   shiftA: ShiftMetrics;
   shiftB: ShiftMetrics;
   shiftC: ShiftMetrics;
-  totalMeters: number;
-  averageEfficiency: number;
-  avgEPI: number;
-  avgPick: number;
-  avgRPM: number;
+  totalMeters: MetricPair;
+  averageEfficiency: MetricPair;
+  avgEPI: MetricPair;
+  avgPick: MetricPair;
+  avgRPM: MetricPair;
 }
 
-interface MajorDetention {
-  type: string;
-  today: number;
-  upToDate: number;
+interface ShiftSummary {
+  shift: string;
+  production: MetricPair;
+  efficiency: MetricPair;
+}
+
+interface PlantAvg {
+  avgPick: MetricPair;
+  avgEPI: MetricPair;
+  avgRPM: MetricPair;
+  totalPick: MetricPair;
+}
+
+interface DetentionMetric {
+  reason: string;
+  today: string;
+  upToDate: string;
+}
+
+interface GroupWiseReportData {
+  groups: GroupProductionDto[];
+  shiftSummary: ShiftSummary[];
+  plantAvg: PlantAvg;
+  majorDetentions: DetentionMetric[];
 }
 
 export default function GroupWiseReport() {
-  const [data, setData] = useState<GroupProductionDto[]>([]);
-  const [detentions, setDetentions] = useState<MajorDetention[]>([]);
+  const [data, setData] = useState<GroupWiseReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [date, setDate] = useState<Date>(new Date());
+  const [isAddOpen, setIsAddOpen] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -50,18 +75,10 @@ export default function GroupWiseReport() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // Fetch Group (Group-wise) Data
       const res = await api.get(`/api/Reports/group-wise?date=${format(date, 'yyyy-MM-dd')}`);
       if (res.ok) {
         const json = await res.json();
-        setData(json.groups || []);
-      }
-
-      // Fetch Dashboard Data for Side Panel (Detentions, etc.)
-      const resDash = await api.get('/api/Reports/dashboard');
-      if (resDash.ok) {
-        const jsonDash = await resDash.json();
-        setDetentions(jsonDash.majorDetentions || []);
+        setData(json);
       }
     } catch (error) {
       console.error("Failed to fetch report data", error);
@@ -72,10 +89,10 @@ export default function GroupWiseReport() {
   };
 
   const handleExport = () => {
-    if (!data.length) return;
-    const csvHeader = 'Group,Range,Shift A Prod,Shift B Prod,Shift C Prod,Total Mtrs,Avg Eff\n';
-    const csvRows = data.map(g =>
-      `${g.groupName},"${g.loomRanges}",${g.shiftA.production},${g.shiftB.production},${g.shiftC.production},${g.totalMeters},${g.averageEfficiency.toFixed(2)}`
+    if (!data?.groups.length) return;
+    const csvHeader = 'Group,Range,Today Prod,MTD Prod,Today Eff,MTD Eff\n';
+    const csvRows = data.groups.map(g =>
+      `${g.groupName},"${g.loomRanges}",${g.totalMeters.today},${g.totalMeters.upToDate},${g.averageEfficiency.today},${g.averageEfficiency.upToDate}`
     ).join('\n');
 
     const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
@@ -89,232 +106,242 @@ export default function GroupWiseReport() {
 
   const handlePrint = () => window.print();
 
-  // --- Calculations for Sidebar Summary ---
-  const totalShiftA = data.reduce((sum, item) => sum + item.shiftA.production, 0);
-  const totalShiftB = data.reduce((sum, item) => sum + item.shiftB.production, 0);
-  const totalShiftC = data.reduce((sum, item) => sum + item.shiftC.production, 0);
-  const grandTotal = totalShiftA + totalShiftB + totalShiftC;
+  const handleAddGroup = async (groupData: any) => {
+    try {
+      const res = await api.post('/api/LoomGroups', groupData);
+      if (res.ok) {
+        toast.success("Group added successfully");
+        fetchData();
+      } else {
+        toast.error("Failed to add group");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Error adding group");
+    }
+  };
 
-  const activeGroupsA = data.filter(d => d.shiftA.efficiency > 0);
-  const avgEffA = activeGroupsA.length ? activeGroupsA.reduce((sum, d) => sum + d.shiftA.efficiency, 0) / activeGroupsA.length : 0;
-
-  const activeGroupsB = data.filter(d => d.shiftB.efficiency > 0);
-  const avgEffB = activeGroupsB.length ? activeGroupsB.reduce((sum, d) => sum + d.shiftB.efficiency, 0) / activeGroupsB.length : 0;
-
-  const activeGroupsC = data.filter(d => d.shiftC.efficiency > 0);
-  const avgEffC = activeGroupsC.length ? activeGroupsC.reduce((sum, d) => sum + d.shiftC.efficiency, 0) / activeGroupsC.length : 0;
-
-  const overallAvgEff = (avgEffA + avgEffB + avgEffC) / ((avgEffA ? 1 : 0) + (avgEffB ? 1 : 0) + (avgEffC ? 1 : 0) || 1);
-
-  const activeGroups = data.filter(d => d.totalMeters > 0);
-  const plantAvgPick = activeGroups.length ? activeGroups.reduce((sum, d) => sum + d.avgPick, 0) / activeGroups.length : 0;
-  const plantAvgEPI = activeGroups.length ? activeGroups.reduce((sum, d) => sum + d.avgEPI, 0) / activeGroups.length : 0;
-  const plantAvgRPM = activeGroups.length ? activeGroups.reduce((sum, d) => sum + d.avgRPM, 0) / activeGroups.length : 0;
-
-  // Chart Data Preparation
-  const chartData = data.map(g => ({
-    name: g.groupName.replace('Group ', 'G'),
-    Production: g.totalMeters,
-    Efficiency: g.averageEfficiency
-  }));
+  if (!data && !loading) return <div className="p-8 text-center">No data available</div>;
 
   return (
     <ReportContainer
-      title="Group-wise Production"
+      title="Group-wise Production Report"
       description={`Production summary by Group • ${format(date, 'MMM d, yyyy')}`}
       onExport={handleExport}
       onPrint={handlePrint}
-      chartView={
-        <div className="h-[350px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={12} domain={[0, 100]} />
-              <Tooltip
-                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
-              />
-              <Legend />
-              <Bar yAxisId="left" dataKey="Production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Production (Mtr)" />
-              <Bar yAxisId="right" dataKey="Efficiency" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} name="Efficiency (%)" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      }
-      tableView={
-        <div className="flex flex-col lg:flex-row gap-6">
-          {/* Main Grid: Groups */}
-          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
-            {data.map((group) => {
-              const groupTitle = `${group.groupName}:(${group.loomRanges})`;
-
-              return (
-                <GlassCard key={group.groupId} className="p-0 overflow-hidden border-2 border-primary/10">
-                  {/* Group Header */}
-                  <div className="bg-primary/5 px-4 py-2 border-b border-primary/10 flex justify-between items-center">
-                    <span className="font-bold text-sm block truncate" title={groupTitle}>{groupTitle}</span>
-                    <div className="text-right">
-                      <span className="text-[10px] text-muted-foreground uppercase block">Today's</span>
-                      <span className="text-[10px] text-muted-foreground uppercase block">UpTo Date</span>
-                    </div>
-                  </div>
-
-                  <div className="flex text-xs">
-                    {/* Left Table (Shifts) */}
-                    <div className="flex-1 border-r border-primary/10">
-                      <div className="grid grid-cols-4 bg-muted/30 font-semibold text-center border-b border-primary/10 py-1">
-                        <div></div>
-                        <div>A</div>
-                        <div>B</div>
-                        <div>C</div>
-                      </div>
-                      {/* Rows */}
-                      <div className="grid grid-cols-4 text-center border-b border-primary/10 py-1 bg-card/50">
-                        <div className="font-medium text-muted-foreground pl-1 text-left">Total Mtrs</div>
-                        <div>{(group.shiftA.production || 0).toLocaleString()}</div>
-                        <div>{(group.shiftB.production || 0).toLocaleString()}</div>
-                        <div>{(group.shiftC.production || 0).toLocaleString()}</div>
-                      </div>
-                      <div className="grid grid-cols-4 text-center border-b border-primary/10 py-1">
-                        <div className="font-medium text-muted-foreground pl-1 text-left">Efficiency</div>
-                        <div className={group.shiftA.efficiency ? "" : "text-muted-foreground/30"}>{group.shiftA.efficiency || "--"}</div>
-                        <div className={group.shiftB.efficiency ? "" : "text-muted-foreground/30"}>{group.shiftB.efficiency || "--"}</div>
-                        <div className={group.shiftC.efficiency ? "" : "text-muted-foreground/30"}>{group.shiftC.efficiency || "--"}</div>
-                      </div>
-                      <div className="grid grid-cols-4 text-center border-b border-primary/10 py-1 bg-card/50">
-                        <div className="font-medium text-muted-foreground pl-1 text-left">Loss Eff</div>
-                        <div className="text-muted-foreground/50">{group.shiftA.lossEfficiency ? group.shiftA.lossEfficiency : "0.00"}</div>
-                        <div className="text-muted-foreground/50">{group.shiftB.lossEfficiency ? group.shiftB.lossEfficiency : "0.00"}</div>
-                        <div className="text-muted-foreground/50">{group.shiftC.lossEfficiency ? group.shiftC.lossEfficiency : "0.00"}</div>
-                      </div>
-                      <div className="grid grid-cols-4 text-center border-b border-primary/10 py-1 font-semibold">
-                        <div className="text-muted-foreground pl-1 text-left">Total</div>
-                        <div>{group.shiftA.totalEfficiency || "--"}</div>
-                        <div>{group.shiftB.totalEfficiency || "--"}</div>
-                        <div>{group.shiftC.totalEfficiency || "--"}</div>
-                      </div>
-                    </div>
-
-                    {/* Right List (Summary) */}
-                    <div className="w-1/3 p-2 space-y-2 bg-muted/5">
-                      <div className="flex justify-between items-center border-b border-dashed border-muted/20 pb-1">
-                        <span className="text-muted-foreground scale-90 origin-left">Total Mtr</span>
-                        <span className="font-bold">{group.totalMeters.toLocaleString()}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground scale-90 origin-left">Avg Effi</span>
-                        <span className="font-bold text-primary">{group.averageEfficiency.toFixed(2)}%</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground scale-90 origin-left">Avg EPI</span>
-                        <span className="">{group.avgEPI.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground scale-90 origin-left">Avg Pick</span>
-                        <span className="">{group.avgPick.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground scale-90 origin-left">Avg RPM</span>
-                        <span className="">{group.avgRPM.toFixed(0)}</span>
-                      </div>
-                    </div>
-                  </div>
-                </GlassCard>
-              );
-            })}
-          </div>
-
-          {/* Sidebar Summary */}
-          <div className="w-full lg:w-80 space-y-6">
-            <GlassCard className="p-4">
-              <h3 className="font-semibold mb-3 text-sm uppercase tracking-wider text-muted-foreground">Shift Summary</h3>
-              <div className="text-sm">
-                <div className="grid grid-cols-3 font-semibold mb-2 border-b pb-1">
-                  <span>Shift</span>
-                  <span className="text-right">Prod.</span>
-                  <span className="text-right">Eff %</span>
-                </div>
-                <div className="grid grid-cols-3 py-1 border-b border-dashed">
-                  <span>A</span>
-                  <span className="text-right font-mono">{totalShiftA.toLocaleString()}</span>
-                  <span className="text-right font-mono">{avgEffA.toFixed(1)}</span>
-                </div>
-                <div className="grid grid-cols-3 py-1 border-b border-dashed">
-                  <span>B</span>
-                  <span className="text-right font-mono">{totalShiftB.toLocaleString()}</span>
-                  <span className="text-right font-mono">{avgEffB.toFixed(1)}</span>
-                </div>
-                <div className="grid grid-cols-3 py-1 border-b border-dashed">
-                  <span>C</span>
-                  <span className="text-right font-mono">{totalShiftC.toLocaleString()}</span>
-                  <span className="text-right font-mono">{avgEffC.toFixed(1)}</span>
-                </div>
-                <div className="grid grid-cols-3 py-2 font-bold bg-muted/20 mt-1">
-                  <span>Total</span>
-                  <span className="text-right font-mono">{grandTotal.toLocaleString()}</span>
-                  <span className="text-right font-mono">{overallAvgEff.toFixed(1)}</span>
-                </div>
-              </div>
-            </GlassCard>
-
-            <GlassCard className="p-4 bg-primary/5 border-primary/20">
-              <h3 className="font-semibold mb-3 text-sm uppercase tracking-wider text-primary">Plant Avg</h3>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span>Avg Pick</span>
-                  <span className="font-bold">{plantAvgPick.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Avg EPI</span>
-                  <span className="font-bold">{plantAvgEPI.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Avg RPM</span>
-                  <span className="font-bold">{plantAvgRPM.toFixed(2)}</span>
-                </div>
-              </div>
-            </GlassCard>
-
-            <GlassCard className="p-0 overflow-hidden">
-              <div className="p-3 bg-red-500/10 border-b border-red-500/10">
-                <h3 className="font-semibold text-sm text-red-500">Major Detentions</h3>
-              </div>
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="bg-muted/30">
-                    <th className="text-left p-2">Reason</th>
-                    <th className="text-right p-2">Today</th>
-                    <th className="text-right p-2">UptD</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detentions.map((d, i) => (
-                    <tr key={i} className="border-b border-muted/20 last:border-0 hover:bg-muted/10">
-                      <td className="p-2 font-medium">{d.type}</td>
-                      <td className="p-2 text-right">{d.today}</td>
-                      <td className="p-2 text-right text-muted-foreground">{d.upToDate}</td>
-                    </tr>
-                  ))}
-                  {!detentions.length && (
-                    <tr><td colSpan={3} className="p-4 text-center text-muted-foreground">No detentions</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </GlassCard>
-          </div>
-        </div>
-      }
     >
-      <div className="mb-4">
+      <div className="mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <ReportFilterBar
           date={date}
           onDateChange={setDate}
           onRefresh={fetchData}
           loading={loading}
-          showShift={false} // Group wise usually isn't filtered by shift in the view, it shows all shifts in table
+          showShift={false}
+          className="flex-1"
         />
+        <Button onClick={() => setIsAddOpen(true)} className="whitespace-nowrap">
+          <Plus className="h-4 w-4 mr-2" /> Add Group
+        </Button>
       </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
+        {/* Main Content: 3 Columns of Groups */}
+        <div className="xl:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-6">
+          {data?.groups.map((group, idx) => (
+            <div key={group.groupId || idx} className="border border-slate-300 dark:border-slate-700 rounded-sm overflow-hidden bg-white dark:bg-slate-900 shadow-sm print:break-inside-avoid">
+              {/* Group Header */}
+              <div className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 px-3 py-1 flex justify-between items-center">
+                <span className="font-bold text-xs">{group.groupName} ({group.loomRanges})</span>
+                <div className="grid grid-cols-2 gap-4 text-[10px] font-bold text-slate-500 uppercase tracking-tighter">
+                  <span className="text-right pr-2">Today's</span>
+                  <span className="text-right">UpTo Date</span>
+                </div>
+              </div>
+
+              <div className="flex h-full">
+                {/* Left: Shift Matrix */}
+                <div className="flex-[2] border-r border-slate-300 dark:border-slate-700">
+                  <table className="w-full text-[11px] border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-300 dark:border-slate-700">
+                        <th className="w-16"></th>
+                        <th className="p-1 border-r border-slate-300 dark:border-slate-700 text-center font-bold">A</th>
+                        <th className="p-1 border-r border-slate-300 dark:border-slate-700 text-center font-bold">B</th>
+                        <th className="p-1 text-center font-bold">C</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-50/50 dark:bg-slate-800/30">Total Mtrs</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftA.production.toLocaleString()}</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftB.production.toLocaleString()}</td>
+                        <td className="p-1 text-right">{group.shiftC.production.toLocaleString()}</td>
+                      </tr>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-50/50 dark:bg-slate-800/30">Efficiency</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftA.efficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftB.efficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right">{group.shiftC.efficiency.toFixed(2)}</td>
+                      </tr>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-50/50 dark:bg-slate-800/30">Loss Eff</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftA.lossEfficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftB.lossEfficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right">{group.shiftC.lossEfficiency.toFixed(2)}</td>
+                      </tr>
+                      <tr>
+                        <td className="px-2 py-1 font-bold bg-slate-50/50 dark:bg-slate-800/30">Total</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-semibold">{group.shiftA.totalEfficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-semibold">{group.shiftB.totalEfficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right font-semibold">{group.shiftC.totalEfficiency.toFixed(2)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Right: Totals/Averages Summary */}
+                <div className="flex-1 bg-slate-50/30 dark:bg-slate-800/10">
+                  <table className="w-full text-[11px]">
+                    <tbody>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Total Mtr</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold">{group.totalMeters.today.toLocaleString()}</td>
+                        <td className="p-1 text-right font-bold text-slate-500">{group.totalMeters.upToDate.toLocaleString()}</td>
+                      </tr>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Avg Effi</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold text-blue-600 dark:text-blue-400">{group.averageEfficiency.today.toFixed(2)}</td>
+                        <td className="p-1 text-right font-bold text-slate-500">{group.averageEfficiency.upToDate.toFixed(2)}</td>
+                      </tr>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Avg EPI</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold">{group.avgEPI.today.toFixed(1)}</td>
+                        <td className="p-1 text-right font-bold text-slate-500">{group.avgEPI.upToDate.toFixed(1)}</td>
+                      </tr>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Avg Pick</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold">{group.avgPick.today.toFixed(1)}</td>
+                        <td className="p-1 text-right font-bold text-slate-500">{group.avgPick.upToDate.toFixed(1)}</td>
+                      </tr>
+                      <tr>
+                        <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Avg RPM</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold">{group.avgRPM.today.toFixed(0)}</td>
+                        <td className="p-1 text-right font-bold text-slate-500">{group.avgRPM.upToDate.toFixed(0)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Sidebar Summary (Right Panel) */}
+        <div className="xl:col-span-1 space-y-4">
+          {/* Shift Summary Table */}
+          <div className="border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-sm overflow-hidden shadow-sm">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <th className="p-2 text-left">Shift</th>
+                  <th className="p-2 text-right">Today's Production</th>
+                  <th className="p-2 text-right">Upto Date Production</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data?.shiftSummary.map(s => (
+                  <tr key={s.shift} className="border-b border-slate-200 dark:border-slate-800">
+                    <td className="p-2 font-bold">{s.shift}</td>
+                    <td className="p-2 text-right font-mono">{s.production.today.toFixed(1)}</td>
+                    <td className="p-2 text-right font-mono text-slate-500">{s.production.upToDate.toFixed(1)}</td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-50 dark:bg-slate-800/50 font-bold">
+                  <td className="p-2">Total</td>
+                  <td className="p-2 text-right font-mono">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.today, 0) || 0).toFixed(1)}</td>
+                  <td className="p-2 text-right font-mono">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.upToDate, 0) || 0).toFixed(1)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Plant Efficiency Table */}
+          <div className="border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-sm overflow-hidden shadow-sm">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <th className="p-2 text-left">Shift</th>
+                  <th className="p-2 text-right">Today's Effi</th>
+                  <th className="p-2 text-right">Upto Date Effi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data?.shiftSummary.map(s => (
+                  <tr key={s.shift} className="border-b border-slate-200 dark:border-slate-800">
+                    <td className="p-2 font-bold">{s.shift}</td>
+                    <td className="p-2 text-right font-mono text-blue-600 dark:text-blue-400 font-bold">{s.efficiency.today.toFixed(2)}</td>
+                    <td className="p-2 text-right font-mono text-slate-500">{s.efficiency.upToDate.toFixed(2)}</td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-50 dark:bg-slate-800/50 font-bold">
+                  <td className="p-2">Total</td>
+                  <td className="p-2 text-right font-mono text-blue-600 dark:text-blue-400">{(data?.shiftSummary.reduce((acc, s) => acc + s.efficiency.today, 0) / (data?.shiftSummary.length || 1) || 0).toFixed(2)}</td>
+                  <td className="p-2 text-right font-mono">{(data?.shiftSummary.reduce((acc, s) => acc + s.efficiency.upToDate, 0) / (data?.shiftSummary.length || 1) || 0).toFixed(2)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Plant Averages */}
+          <div className="border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-sm overflow-hidden shadow-sm p-3 space-y-3">
+            <h3 className="text-xs font-bold uppercase text-slate-500 border-b pb-1">Plant Performance</h3>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="font-bold">Avg. Pick</div>
+              <div className="text-right font-mono font-bold">{data?.plantAvg.avgPick.today.toFixed(2)} / <span className="text-slate-500">{data?.plantAvg.avgPick.upToDate.toFixed(2)}</span></div>
+
+              <div className="font-bold">Avg. EPI</div>
+              <div className="text-right font-mono font-bold">{data?.plantAvg.avgEPI.today.toFixed(2)} / <span className="text-slate-500">{data?.plantAvg.avgEPI.upToDate.toFixed(2)}</span></div>
+
+              <div className="font-bold">Avg. RPM</div>
+              <div className="text-right font-mono font-bold">{data?.plantAvg.avgRPM.today.toFixed(0)} / <span className="text-slate-500">{data?.plantAvg.avgRPM.upToDate.toFixed(0)}</span></div>
+
+              <div className="font-bold">Total Pick</div>
+              <div className="text-right font-mono font-bold">{data?.plantAvg.totalPick.today.toLocaleString()} / <span className="text-slate-500">{data?.plantAvg.totalPick.upToDate.toLocaleString()}</span></div>
+            </div>
+          </div>
+
+          {/* Major Detentions */}
+          <div className="border border-red-200 dark:border-red-900 bg-white dark:bg-slate-900 rounded-sm overflow-hidden shadow-sm">
+            <div className="bg-red-50 dark:bg-red-950 p-2 border-b border-red-200 dark:border-red-900">
+              <h3 className="text-xs font-bold text-red-600 dark:text-red-400">Major Detentions (HH:MM)</h3>
+            </div>
+            <table className="w-full text-[10px]">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
+                  <th className="p-1 text-left">Reason</th>
+                  <th className="p-1 text-right">Today</th>
+                  <th className="p-1 text-right">Upto Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data?.majorDetentions.map((m, i) => (
+                  <tr key={i} className="border-b border-slate-100 dark:border-slate-900 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                    <td className="p-1 font-medium">{m.reason}</td>
+                    <td className="p-1 text-right font-mono">{m.today}</td>
+                    <td className="p-1 text-right font-mono text-slate-500">{m.upToDate}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <LoomGroupForm
+        isOpen={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        onSubmit={handleAddGroup}
+      />
     </ReportContainer>
   );
 }

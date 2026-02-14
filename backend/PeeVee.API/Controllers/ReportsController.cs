@@ -418,108 +418,183 @@ namespace PeeVee.API.Controllers
 
         // ─────────────────────────────────────────────
         //  1. Group-wise Report
+        [HttpGet("group-wise")]
         [PeeVee.API.Attributes.PagePermission("Group Wise Report")]
         public async Task<ActionResult<GroupWiseReportDto>> GetGroupWiseReport(
             [FromQuery] DateTime? date,
             [FromQuery] string? shift)
         {
-            var targetDate = date ?? DateTime.UtcNow.Date;
+            var targetDate = date?.Date ?? DateTime.UtcNow.Date;
+            var startOfMonth = new DateTime(targetDate.Year, targetDate.Month, 1);
+            
             var groups = await _context.LoomGroups.ToListAsync();
-            var looms = await _context.LoomMaster.ToListAsync();
             var sorts = await _context.SortMaster.ToListAsync();
             var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
-            var spec = new ProductionFilterSpecification(targetDate, shift);
-            var productionData = await _productionRepo.ListAsync(spec);
+            // Fetch Today's Data
+            var todaySpec = new ProductionFilterSpecification(targetDate, null);
+            var todayProdData = await _productionRepo.ListAsync(todaySpec);
+
+            // Fetch MTD Data
+            var mtdSpec = new ProductionFilterSpecification(startOfMonth, targetDate, null);
+            var mtdProdData = await _productionRepo.ListAsync(mtdSpec);
+
+            // Fetch Detention Data for Summary
+            var todayDetentionSpec = new DetentionFilterSpecification(targetDate, null);
+            var todayDetentions = await _detentionRepo.ListAsync(todayDetentionSpec);
+            
+            var mtdDetentionSpec = new DetentionFilterSpecification(null, null, startOfMonth, targetDate);
+            var mtdDetentions = await _detentionRepo.ListAsync(mtdDetentionSpec);
 
             var result = new GroupWiseReportDto();
 
             foreach (var group in groups)
             {
-                // Parse Loom Ranges (e.g., "1-54", "515-520, 521-525")
-                var groupLoomNos = new List<int>();
-                var ranges = group.LoomRanges.Split(new[] { ',', '&' }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (var range in ranges)
-                {
-                    var parts = range.Trim().Split('-');
-                    if (parts.Length == 2 && int.TryParse(parts[0], out int start) && int.TryParse(parts[1], out int end))
-                    {
-                        for (int i = start; i <= end; i++) groupLoomNos.Add(i);
-                    }
-                    else if (parts.Length == 1 && int.TryParse(parts[0], out int single))
-                    {
-                        groupLoomNos.Add(single);
-                    }
-                }
+                // Parse Loom Ranges
+                var groupLoomNos = ParseLoomRanges(group.LoomRanges);
 
-                var groupData = productionData.Where(p => groupLoomNos.Contains(p.LoomNo)).ToList();
+                var groupToday = todayProdData.Where(p => groupLoomNos.Contains(p.LoomNo)).ToList();
+                var groupMtd = mtdProdData.Where(p => groupLoomNos.Contains(p.LoomNo)).ToList();
                 
-                // Helper to calc shift metrics
+                // Helper to calc shift metrics (Today only usually for the grid)
                 ShiftMetricsDto CalcShiftMetrics(string shiftName)
                 {
-                    var sData = groupData.Where(p => p.ShiftName == shiftName).ToList();
+                    var sData = groupToday.Where(p => p.ShiftName == shiftName).ToList();
                     var prod = sData.Sum(p => p.ProductionMeters ?? 0);
-                    
-                    // Specific logic: Weighted Avg Efficiency? Or Avg of Avg?
-                    // User image shows Efficiency row. 
                     var eff = sData.Any(p => (p.Efficiency ?? 0) > 0) 
                         ? sData.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) 
                         : 0;
-
-                    // Loss = 100 - Eff (simplified assumption based on "Loss Eff" label)
                     var loss = eff > 0 ? (100 - eff) : 0;
                     
-                    // Total = Eff (Net) - based on image row "Total" matching "Efficiency" usually, or Eff - Loss? 
-                    // User image: Eff=83.66, Loss=0, Total=83.66. So Total = Eff.
-                    var total = eff;
-
                     return new ShiftMetricsDto
                     {
                         Production = Math.Round(prod, 1),
                         Efficiency = Math.Round(eff, 2),
                         LossEfficiency = Math.Round(loss, 2),
-                        TotalEfficiency = Math.Round(total, 2)
+                        TotalEfficiency = Math.Round(eff, 2)
                     };
                 }
 
-                var shiftA = CalcShiftMetrics("A");
-                var shiftB = CalcShiftMetrics("B");
-                var shiftC = CalcShiftMetrics("C");
-
-                // Avg EPI, Pick, RPM
-                // Get sorts for these looms to find EPI/Pick/RPM
-                var groupSortNos = groupData.Select(p => p.SortNo).Distinct().ToList();
-                var groupSorts = groupSortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-
-                var avgEpi = groupSorts.Any() ? groupSorts.Average(s => s.EndsInch1 ?? 0) : 0;
-                var avgPick = groupSorts.Any() ? groupSorts.Average(s => s.PicksInch1 ?? 0) : 0;
-                var avgRpm = groupData.Any() ? groupData.Average(p => p.RPM ?? 0) : 0;
+                // Group Metrics Today
+                var todayTotalMeters = groupToday.Sum(p => p.ProductionMeters ?? 0);
+                var todayEff = groupToday.Any(p => (p.Efficiency ?? 0) > 0) ? groupToday.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0;
+                var todayRpm = groupToday.Any(p => (p.RPM ?? 0) > 0) ? groupToday.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0;
                 
-                // Overall Eff (Avg of shifts with data)
-                var activeShifts = 0;
-                double totalEffSum = 0;
-                if (shiftA.Production > 0) { totalEffSum += shiftA.Efficiency; activeShifts++; }
-                if (shiftB.Production > 0) { totalEffSum += shiftB.Efficiency; activeShifts++; }
-                if (shiftC.Production > 0) { totalEffSum += shiftC.Efficiency; activeShifts++; }
-                var avgGroupEff = activeShifts > 0 ? totalEffSum / activeShifts : 0;
+                var groupTodaySortNos = groupToday.Select(p => p.SortNo).Distinct().ToList();
+                var groupTodaySorts = groupTodaySortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
+                var todayEpi = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.EndsInch1 ?? 0) : 0;
+                var todayPick = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.PicksInch1 ?? 0) : 0;
+
+                // Group Metrics MTD
+                var mtdTotalMeters = groupMtd.Sum(p => p.ProductionMeters ?? 0);
+                var mtdEff = groupMtd.Any(p => (p.Efficiency ?? 0) > 0) ? groupMtd.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0;
+                var mtdRpm = groupMtd.Any(p => (p.RPM ?? 0) > 0) ? groupMtd.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0;
+                
+                var groupMtdSortNos = groupMtd.Select(p => p.SortNo).Distinct().ToList();
+                var groupMtdSorts = groupMtdSortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
+                var mtdEpi = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.EndsInch1 ?? 0) : 0;
+                var mtdPick = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.PicksInch1 ?? 0) : 0;
 
                 result.Groups.Add(new GroupProductionDto
                 {
                     GroupId = group.GroupId,
                     GroupName = group.GroupName,
                     LoomRanges = group.LoomRanges,
-                    ShiftA = shiftA,
-                    ShiftB = shiftB,
-                    ShiftC = shiftC,
-                    TotalMeters = Math.Round(shiftA.Production + shiftB.Production + shiftC.Production, 1),
-                    AverageEfficiency = Math.Round(avgGroupEff, 2),
-                    AvgEPI = Math.Round(avgEpi, 2),
-                    AvgPick = Math.Round(avgPick, 2),
-                    AvgRPM = Math.Round(avgRpm, 2)
+                    ShiftA = CalcShiftMetrics("A"),
+                    ShiftB = CalcShiftMetrics("B"),
+                    ShiftC = CalcShiftMetrics("C"),
+                    TotalMeters = new MetricPairDto { Today = Math.Round(todayTotalMeters, 1), UpToDate = Math.Round(mtdTotalMeters, 1) },
+                    AverageEfficiency = new MetricPairDto { Today = Math.Round(todayEff, 2), UpToDate = Math.Round(mtdEff, 2) },
+                    AvgEPI = new MetricPairDto { Today = Math.Round(todayEpi, 2), UpToDate = Math.Round(mtdEpi, 2) },
+                    AvgPick = new MetricPairDto { Today = Math.Round(todayPick, 2), UpToDate = Math.Round(mtdPick, 2) },
+                    AvgRPM = new MetricPairDto { Today = Math.Round(todayRpm, 1), UpToDate = Math.Round(mtdRpm, 1) }
+                });
+            }
+
+            // Calculations for Shift Summary
+            foreach (var s in new[] { "A", "B", "C" })
+            {
+                var sToday = todayProdData.Where(p => p.ShiftName == s).ToList();
+                var sMtd = mtdProdData.Where(p => p.ShiftName == s).ToList();
+                
+                result.ShiftSummary.Add(new ShiftSummaryDto
+                {
+                    Shift = s,
+                    Production = new MetricPairDto { 
+                        Today = Math.Round(sToday.Sum(p => p.ProductionMeters ?? 0), 1), 
+                        UpToDate = Math.Round(sMtd.Sum(p => p.ProductionMeters ?? 0), 1) 
+                    },
+                    Efficiency = new MetricPairDto { 
+                        Today = Math.Round(sToday.Any(p => (p.Efficiency ?? 0) > 0) ? sToday.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0, 2),
+                        UpToDate = Math.Round(sMtd.Any(p => (p.Efficiency ?? 0) > 0) ? sMtd.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0, 2)
+                    }
+                });
+            }
+
+            // Plant Averages
+            var plantTodaySorts = todayProdData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
+            var plantMtdSorts = mtdProdData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
+
+            result.PlantAvg = new PlantAvgDto
+            {
+                AvgPick = new MetricPairDto { Today = Math.Round(plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.PicksInch1 ?? 0) : 0, 2), UpToDate = Math.Round(plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.PicksInch1 ?? 0) : 0, 2) },
+                AvgEPI = new MetricPairDto { Today = Math.Round(plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.EndsInch1 ?? 0) : 0, 2), UpToDate = Math.Round(plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.EndsInch1 ?? 0) : 0, 2) },
+                AvgRPM = new MetricPairDto { Today = Math.Round(todayProdData.Any(p => (p.RPM ?? 0) > 0) ? todayProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0, 1), UpToDate = Math.Round(mtdProdData.Any(p => (p.RPM ?? 0) > 0) ? mtdProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0, 1) },
+                TotalPick = new MetricPairDto { Today = Math.Round(todayProdData.Sum(p => p.ProductionPick ?? 0), 0), UpToDate = Math.Round(mtdProdData.Sum(p => p.ProductionPick ?? 0), 0) }
+            };
+
+            // Major Detentions
+            string FormatStopMinutes(double totalMins)
+            {
+                var span = TimeSpan.FromMinutes(totalMins);
+                return $"{(int)span.TotalHours:D2}:{span.Minutes:D2}";
+            }
+
+            var detentionReasons = new[] { "POWER FAILURE/TRIP", "COMPRESSOR", "LABOUR SHORT", "OTHER" };
+            foreach (var reason in detentionReasons)
+            {
+                double todayVal = 0;
+                if (reason == "POWER FAILURE/TRIP") todayVal = todayDetentions.Sum(d => (double)d.PowerFailure);
+                else if (reason == "COMPRESSOR") todayVal = todayDetentions.Sum(d => (double)d.Compressor);
+                else if (reason == "LABOUR SHORT") todayVal = todayDetentions.Sum(d => (double)d.LabourShort);
+                else todayVal = todayDetentions.Sum(d => (double)d.Other);
+
+                double mtdVal = 0;
+                if (reason == "POWER FAILURE/TRIP") mtdVal = mtdDetentions.Sum(d => (double)d.PowerFailure);
+                else if (reason == "COMPRESSOR") mtdVal = mtdDetentions.Sum(d => (double)d.Compressor);
+                else if (reason == "LABOUR SHORT") mtdVal = mtdDetentions.Sum(d => (double)d.LabourShort);
+                else mtdVal = mtdDetentions.Sum(d => (double)d.Other);
+
+                result.MajorDetentions.Add(new DetentionSummaryMetricDto
+                {
+                    Reason = reason,
+                    Today = FormatStopMinutes(todayVal),
+                    UpToDate = FormatStopMinutes(mtdVal)
                 });
             }
 
             return Ok(result);
+        }
+
+        private List<int> ParseLoomRanges(string loomRanges)
+        {
+            var result = new List<int>();
+            if (string.IsNullOrEmpty(loomRanges)) return result;
+
+            var ranges = loomRanges.Split(new[] { ',', '&' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var range in ranges)
+            {
+                var parts = range.Trim().Split('-');
+                if (parts.Length == 2 && int.TryParse(parts[0], out int start) && int.TryParse(parts[1], out int end))
+                {
+                    for (int i = start; i <= end; i++) result.Add(i);
+                }
+                else if (parts.Length == 1 && int.TryParse(parts[0], out int single))
+                {
+                    result.Add(single);
+                }
+            }
+            return result;
         }
 
         // ─────────────────────────────────────────────

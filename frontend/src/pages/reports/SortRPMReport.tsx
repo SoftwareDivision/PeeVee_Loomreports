@@ -52,18 +52,18 @@ export default function SortRPMReport() {
     try {
       let queryParams = '';
       if (filterMode === 'current') {
-        queryParams = `date = ${format(date, 'yyyy-MM-dd')} `;
+        queryParams = `date=${format(date, 'yyyy-MM-dd')}`;
       } else if (filterMode === 'month') {
-        queryParams = `startDate = ${format(startOfMonth(date), 'yyyy-MM-dd')}& endDate=${format(endOfMonth(date), 'yyyy-MM-dd')} `;
+        queryParams = `startDate=${format(startOfMonth(date), 'yyyy-MM-dd')}&endDate=${format(endOfMonth(date), 'yyyy-MM-dd')}`;
       } else if (filterMode === 'custom' && dateRange?.from) {
         const start = format(dateRange.from, 'yyyy-MM-dd');
         const end = dateRange.to ? format(dateRange.to, 'yyyy-MM-dd') : start;
-        queryParams = `startDate = ${start}& endDate=${end} `;
+        queryParams = `startDate=${start}&endDate=${end}`;
       } else {
-        queryParams = `date = ${format(new Date(), 'yyyy-MM-dd')} `;
+        queryParams = `date=${format(new Date(), 'yyyy-MM-dd')}`;
       }
 
-      const res = await api.get(`/ api / Reports / sort - rpm ? ${queryParams} `);
+      const res = await api.get(`/api/Reports/sort-rpm?${queryParams}`);
       if (res.ok) {
         const json = await res.json();
         // Assuming the API returns { sorts: [...] } based on previous code

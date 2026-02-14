@@ -19,8 +19,12 @@ interface DetentionData {
   shift: string;
   loomNo: number;
   beamKnotting: number;
+  beamGaitting: number;
   electrical: number;
-  mechanical: number;
+  general: number;
+  powerFailure: number;
+  compressor: number;
+  labourShort: number;
   other: number;
   totalDetention: number;
   remarks: string;
@@ -97,9 +101,9 @@ export default function DetentionReport() {
 
   const handleExport = () => {
     if (!filteredData.length) return;
-    const csvHeader = 'Date,Shift,Loom No,Beam Knotting,Electrical,Mechanical,Other,Total,Remarks\n';
+    const csvHeader = 'Date,Shift,Loom No,Beam Knotting,Beam Gaitting,Electrical,General,Power Failure,Compressor,Labour Short,Other,Total,Remarks\n';
     const csvRows = filteredData.map(r =>
-      `${format(new Date(r.date), 'dd-MMM-yyyy')},${r.shift},${r.loomNo},${r.beamKnotting},${r.electrical},${r.mechanical},${r.other},${r.totalDetention},"${r.remarks || ''}"`
+      `${format(new Date(r.date), 'dd-MMM-yyyy')},${r.shift},${r.loomNo},${r.beamKnotting},${r.beamGaitting},${r.electrical},${r.general},${r.powerFailure},${r.compressor},${r.labourShort},${r.other},${r.totalDetention},"${r.remarks || ''}"`
     ).join('\n');
 
     const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
@@ -120,8 +124,12 @@ export default function DetentionReport() {
         date: new Date(d.date).toISOString(),
         loomNo: Number(d.loomNo),
         beamKnotting: Number(d.beamKnotting || 0),
+        beamGaitting: Number(d.beamGaitting || 0),
         electrical: Number(d.electrical || 0),
-        mechanical: Number(d.mechanical || 0),
+        general: Number(d.general || 0),
+        powerFailure: Number(d.powerFailure || 0),
+        compressor: Number(d.compressor || 0),
+        labourShort: Number(d.labourShort || 0),
         other: Number(d.other || 0),
         remarks: d.remarks || "",
         isManualEntry: false,
@@ -147,8 +155,12 @@ export default function DetentionReport() {
         date: new Date(entryData.date).toISOString(),
         loomNo: Number(entryData.loomNo),
         beamKnotting: Number(entryData.beamKnotting || 0),
+        beamGaitting: Number(entryData.beamGaitting || 0),
         electrical: Number(entryData.electrical || 0),
-        mechanical: Number(entryData.mechanical || 0),
+        general: Number(entryData.general || 0),
+        powerFailure: Number(entryData.powerFailure || 0),
+        compressor: Number(entryData.compressor || 0),
+        labourShort: Number(entryData.labourShort || 0),
         other: Number(entryData.other || 0),
         isManualEntry: true,
       };
@@ -169,8 +181,12 @@ export default function DetentionReport() {
   // Chart Data (using filtered data)
   const chartData = [
     { name: 'Beam Knotting', value: filteredData.reduce((acc, curr) => acc + curr.beamKnotting, 0) },
+    { name: 'Beam Gaitting', value: filteredData.reduce((acc, curr) => acc + curr.beamGaitting, 0) },
     { name: 'Electrical', value: filteredData.reduce((acc, curr) => acc + curr.electrical, 0) },
-    { name: 'Mechanical', value: filteredData.reduce((acc, curr) => acc + curr.mechanical, 0) },
+    { name: 'General', value: filteredData.reduce((acc, curr) => acc + curr.general, 0) },
+    { name: 'Power Failure', value: filteredData.reduce((acc, curr) => acc + curr.powerFailure, 0) },
+    { name: 'Compressor', value: filteredData.reduce((acc, curr) => acc + curr.compressor, 0) },
+    { name: 'Labour Short', value: filteredData.reduce((acc, curr) => acc + curr.labourShort, 0) },
     { name: 'Other', value: filteredData.reduce((acc, curr) => acc + curr.other, 0) },
   ].filter(d => d.value > 0);
 
@@ -179,8 +195,12 @@ export default function DetentionReport() {
     { key: 'shift' as const, header: 'Shift' },
     { key: 'loomNo' as const, header: 'Loom No', sortable: true },
     { key: 'beamKnotting' as const, header: 'Beam Knotting', align: 'right' as const },
+    { key: 'beamGaitting' as const, header: 'Beam Gaitting', align: 'right' as const },
     { key: 'electrical' as const, header: 'Electrical', align: 'right' as const },
-    { key: 'mechanical' as const, header: 'Mechanical', align: 'right' as const },
+    { key: 'general' as const, header: 'General', align: 'right' as const },
+    { key: 'powerFailure' as const, header: 'Power Failure', align: 'right' as const },
+    { key: 'compressor' as const, header: 'Compressor', align: 'right' as const },
+    { key: 'labourShort' as const, header: 'Labour Short', align: 'right' as const },
     { key: 'other' as const, header: 'Other', align: 'right' as const },
     { key: 'totalDetention' as const, header: 'Total (Min)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(0) },
     { key: 'remarks' as const, header: 'Remarks' },
