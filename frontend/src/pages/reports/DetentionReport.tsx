@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { RefreshCw, Filter, Plus, PieChart as PieChartIcon, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
@@ -12,6 +12,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { ExcelImportModal } from '@/components/reports/ExcelImportModal';
 import { DetentionForm } from '@/components/reports/forms/DetentionForm';
 import { DateRange } from 'react-day-picker';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 
 interface DetentionData {
   id: number;
@@ -35,7 +37,7 @@ export default function DetentionReport() {
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(new Date());
+  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date())
@@ -46,8 +48,8 @@ export default function DetentionReport() {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
 
-  const { hasPermission } = useAuth();
-  const canWrite = hasPermission('write:detention') || true;
+  const { canAccessReport } = useAuth();
+  const canWrite = canAccessReport('write:detention') || true;
 
   const fetchData = async () => {
     setLoading(true);
@@ -97,21 +99,28 @@ export default function DetentionReport() {
 
   const handleExport = () => {
     if (!filteredData.length) return;
-    const csvHeader = 'Date,Shift,Loom No,Beam Knotting,Electrical,Mechanical,Other,Total,Remarks\n';
-    const csvRows = filteredData.map(r =>
-      `${format(new Date(r.date), 'dd-MMM-yyyy')},${r.shift},${r.loomNo},${r.beamKnotting},${r.electrical},${r.mechanical},${r.other},${r.totalDetention},"${r.remarks || ''}"`
-    ).join('\n');
-
-    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `detention-report-${format(date, 'yyyy-MM-dd')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    exportToExcel({
+      data: filteredData as unknown as Record<string, unknown>[],
+      columns: [
+        { key: 'date', header: 'Date' },
+        { key: 'shift', header: 'Shift' },
+        { key: 'loomNo', header: 'Loom No' },
+        { key: 'beamKnotting', header: 'Beam Knotting' },
+        { key: 'electrical', header: 'Electrical' },
+        { key: 'mechanical', header: 'Mechanical' },
+        { key: 'other', header: 'Other' },
+        { key: 'totalDetention', header: 'Total' },
+        { key: 'remarks', header: 'Remarks' },
+      ],
+      filename: `detention-report-${format(date, 'yyyy-MM-dd')}`,
+    });
   };
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => handlePrintReport({
+    title: 'Detention Report',
+    dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
+    filters: { Shift: shift },
+  });
 
   const handleImport = async (importedData: any[]) => {
     try {

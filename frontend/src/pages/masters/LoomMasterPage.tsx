@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Search, Edit, Trash2, Download, Upload, Server, Layers, Settings } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Download, Upload, Server, Layers, Settings, Printer } from 'lucide-react';
+import { format } from 'date-fns';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { GlassCard } from '@/components/ui/glass-card';
@@ -216,6 +219,27 @@ export default function LoomMasterPage() {
         setCurrentPage(1);
     };
 
+    const handleExport = () => {
+        if (!filteredLooms.length) return;
+        exportToExcel({
+            data: filteredLooms as unknown as Record<string, unknown>[],
+            columns: [
+                { key: 'loomNo', header: 'Loom No' },
+                { key: 'wvgShed', header: 'Shed' },
+                { key: 'loomType', header: 'Type' },
+                { key: 'noOfFrames', header: 'Frames' },
+                { key: 'loomWidth', header: 'Width' },
+                { key: 'ags', header: 'AGS' },
+            ],
+            filename: `loom-master-${format(new Date(), 'yyyy-MM-dd')}`,
+        });
+    };
+
+    const handlePrint = () => handlePrintReport({
+        title: 'Loom Master List',
+        dateLabel: format(new Date(), 'MMM d, yyyy'),
+    });
+
     return (
         <div className="space-y-6 container mx-auto p-6">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -229,7 +253,10 @@ export default function LoomMasterPage() {
                     <Button variant="outline" onClick={() => checkPermission('edit', () => setIsImportOpen(true))}>
                         <Upload className="mr-2 h-4 w-4" /> Import
                     </Button>
-                    <Button variant="outline" onClick={() => { }}>
+                    <Button variant="outline" onClick={handlePrint}>
+                        <Printer className="mr-2 h-4 w-4" /> Print
+                    </Button>
+                    <Button variant="outline" onClick={handleExport}>
                         <Download className="mr-2 h-4 w-4" /> Export
                     </Button>
                     <Button onClick={() => checkPermission('edit', handleAdd)}>

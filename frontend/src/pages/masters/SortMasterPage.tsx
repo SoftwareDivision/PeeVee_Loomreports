@@ -1,5 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Plus, Search, Edit, Trash2, Download, Upload, Package, Layers } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Download, Upload, Package, Layers, Printer } from 'lucide-react';
+import { format } from 'date-fns';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { GlassCard } from '@/components/ui/glass-card';
@@ -196,6 +199,28 @@ export default function SortMasterPage() {
         setCurrentPage(1);
     }, [searchQuery]);
 
+    const handleExport = () => {
+        if (!filteredSorts.length) return;
+        exportToExcel({
+            data: filteredSorts as unknown as Record<string, unknown>[],
+            columns: [
+                { key: 'sortNo', header: 'Sort No' },
+                { key: 'weave', header: 'Weave' },
+                { key: 'reedCount', header: 'Reed' },
+                { key: 'picksInch1', header: 'Pick' },
+                { key: 'reedSpace', header: 'Width' },
+                { key: 'hsnCode', header: 'HSN' },
+                { key: 'remarks', header: 'Remarks' },
+            ],
+            filename: `sort-master-${format(new Date(), 'yyyy-MM-dd')}`,
+        });
+    };
+
+    const handlePrint = () => handlePrintReport({
+        title: 'Sort Master List',
+        dateLabel: format(new Date(), 'MMM d, yyyy'),
+    });
+
     const handleItemsPerPageChange = (newItemsPerPage: number) => {
         setItemsPerPage(newItemsPerPage);
         setCurrentPage(1);
@@ -214,7 +239,10 @@ export default function SortMasterPage() {
                     <Button variant="outline" onClick={() => checkPermission('edit', () => setIsImportOpen(true))}>
                         <Upload className="mr-2 h-4 w-4" /> Import
                     </Button>
-                    <Button variant="outline"><Download className="mr-2 h-4 w-4" /> Export</Button>
+                    <Button variant="outline" onClick={handlePrint}>
+                        <Printer className="mr-2 h-4 w-4" /> Print
+                    </Button>
+                    <Button variant="outline" onClick={handleExport}><Download className="mr-2 h-4 w-4" /> Export</Button>
                     <Button onClick={() => checkPermission('edit', handleAdd)}><Plus className="mr-2 h-4 w-4" /> Add Sort</Button>
                 </div>
             </div>

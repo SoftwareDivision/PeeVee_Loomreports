@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
-import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { RefreshCw, Download, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell, ComposedChart, Area } from 'recharts';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 import { getShedWiseSummaryReport, ShedWiseSummaryDto, ShedPerformanceDto } from '@/services/reportService';
 import { DateRange } from 'react-day-picker';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,7 +18,7 @@ export default function ShedWiseSummaryReport() {
 
     // Filter States
     const [filterMode, setFilterMode] = useState<FilterMode>('current');
-    const [date, setDate] = useState<Date>(new Date());
+    const [date, setDate] = useState<Date>(subDays(new Date(), 1));
     const [dateRange, setDateRange] = useState<DateRange | undefined>({
         from: startOfMonth(new Date()),
         to: endOfMonth(new Date())
@@ -58,21 +60,24 @@ export default function ShedWiseSummaryReport() {
 
     const handleExport = () => {
         if (!data?.sheds.length) return;
-        const csvHeader = 'Shed,Loom Count,Avg Efficiency (%),Total Prod (Mtrs),Avg RPM,Total Detention (Mins)\n';
-        const csvRows = data.sheds.map(item => {
-            return `${item.shedName},${item.loomCount},${item.averageEfficiency},${item.totalProductionMeters},${item.averageRPM},${item.totalDetentionMinutes}`
-        }).join('\n');
-
-        const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `shed-wise-summary-${format(new Date(), 'yyyy-MM-dd')}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
+        exportToExcel({
+            data: data.sheds as unknown as Record<string, unknown>[],
+            columns: [
+                { key: 'shedName', header: 'Shed' },
+                { key: 'loomCount', header: 'Loom Count' },
+                { key: 'averageEfficiency', header: 'Avg Efficiency (%)' },
+                { key: 'totalProductionMeters', header: 'Total Prod (Mtrs)' },
+                { key: 'averageRPM', header: 'Avg RPM' },
+                { key: 'totalDetentionMinutes', header: 'Total Detention (Mins)' },
+            ],
+            filename: `shed-wise-summary-${format(date, 'yyyy-MM-dd')}`,
+        });
     };
 
-    const handlePrint = () => window.print();
+    const handlePrint = () => handlePrintReport({
+        title: 'Shed-Wise Summary Report',
+        dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
+    });
 
     // Chart Data Preparation
     const effChartData = data?.sheds.map(s => ({

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { TablePagination } from '../ui/table-pagination';
@@ -22,15 +22,13 @@ interface DataTableProps<T> {
 export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSize = 10 }: DataTableProps<T>) {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(defaultPageSize);
+  const [sortKey, setSortKey] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
   // Reset to first page when data changes (e.g. filters applied)
   useEffect(() => {
     setCurrentPage(1);
   }, [data.length]);
-
-  const totalPages = Math.ceil(data.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedData = data.slice(startIndex, startIndex + itemsPerPage);
 
   const getValue = (row: T, key: string | keyof T): unknown => {
     const keys = String(key).split('.');
@@ -39,6 +37,37 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
       value = (value as Record<string, unknown>)?.[k];
     }
     return value;
+  };
+
+  // Sorted data (stable sort)
+  const sortedData = useMemo(() => {
+    if (!sortKey) return data;
+    return [...data].sort((a, b) => {
+      const aVal = getValue(a, sortKey);
+      const bVal = getValue(b, sortKey);
+      if (aVal == null) return 1;
+      if (bVal == null) return -1;
+      // Numeric comparison if both are numbers
+      if (typeof aVal === 'number' && typeof bVal === 'number') {
+        return sortDirection === 'asc' ? aVal - bVal : bVal - aVal;
+      }
+      const cmp = String(aVal).localeCompare(String(bVal), undefined, { numeric: true });
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [data, sortKey, sortDirection]);
+
+  const totalPages = Math.ceil(sortedData.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const paginatedData = sortedData.slice(startIndex, startIndex + itemsPerPage);
+
+  const handleSort = (key: string) => {
+    if (sortKey === key) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortKey(key);
+      setSortDirection('asc');
+    }
+    setCurrentPage(1);
   };
 
   return (
@@ -54,10 +83,22 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
                     'px-4 py-3 text-sm font-semibold text-foreground',
                     col.align === 'right' && 'text-right',
                     col.align === 'center' && 'text-center',
-                    col.align !== 'right' && col.align !== 'center' && 'text-left'
+                    col.align !== 'right' && col.align !== 'center' && 'text-left',
+                    col.sortable && 'cursor-pointer select-none hover:text-primary transition-colors'
                   )}
+                  onClick={col.sortable ? () => handleSort(String(col.key)) : undefined}
                 >
-                  {col.header}
+                  <span className="inline-flex items-center gap-1">
+                    {col.header}
+                    {col.sortable && sortKey === String(col.key) && (
+                      <span className="text-primary text-xs">
+                        {sortDirection === 'asc' ? '▲' : '▼'}
+                      </span>
+                    )}
+                    {col.sortable && sortKey !== String(col.key) && (
+                      <span className="text-muted-foreground/40 text-xs">⇅</span>
+                    )}
+                  </span>
                 </th>
               ))}
             </tr>
@@ -104,11 +145,11 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
         </table>
       </div>
 
-      {data.length > 0 && (
+      {sortedData.length > 0 && (
         <TablePagination
           currentPage={currentPage}
           totalPages={totalPages}
-          totalItems={data.length}
+          totalItems={sortedData.length}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
           onItemsPerPageChange={(newSize) => {
@@ -120,3 +161,4 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
     </div>
   );
 }
+

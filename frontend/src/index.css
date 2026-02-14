@@ -277,3 +277,58 @@
     text-wrap: balance;
   }
 }
+
+/* ===== PRINT STYLES ===== */
+@media print {
+  /* Hide non-report UI elements */
+  nav, aside, .sidebar, header,
+  button, [data-print-hide],
+  .no-print, .glass-sidebar,
+  [data-radix-popper-content-wrapper] {
+    display: none !important;
+  }
+
+  /* Print header (injected by printUtils.ts) */
+  .print-header {
+    display: block !important;
+  }
+
+  /* Make report fill page */
+  body {
+    background: white !important;
+    color: black !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  main, .report-content {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Glass card transparency off for print */
+  .glass-card {
+    background: white !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border: 1px solid #ddd !important;
+  }
+
+  /* Table print rules */
+  table {
+    page-break-inside: auto;
+    width: 100% !important;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    page-break-inside: avoid;
+  }
+
+  /* Charts don't print well — hide them */
+  .recharts-responsive-container {
+    display: none !important;
+  }
+}
