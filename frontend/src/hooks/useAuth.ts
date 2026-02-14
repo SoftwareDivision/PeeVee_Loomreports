@@ -1,18 +1,38 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 
-// Define the User interface based on what's stored in localStorage
-// Adjust this based on your actual user object structure
+// Permission entry from the login response
+export interface UserPermission {
+    pageName: string;
+    route: string;
+    canView: boolean;
+    canEdit: boolean;
+    canDelete: boolean;
+}
+
 export interface User {
-    id: string;
+    id: number;
     name: string;
     email: string;
-    role: string;
-    permissions?: string[]; // Array of permission strings, e.g., 'view:reports', 'edit:users'
+    roleId?: number;
+    roleName?: string;
+    role?: string;
+    token?: string;
+    permissions?: UserPermission[];
 }
 
 export function useAuth() {
-    const [user, setUser] = useState<User | null>(null);
-    const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const [user, setUser] = useState<User | null>(() => {
+        try {
+            const userString = localStorage.getItem('user');
+            return userString ? JSON.parse(userString) : null;
+        } catch {
+            return null;
+        }
+    });
+
+    const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+        return !!localStorage.getItem('user');
+    });
 
     useEffect(() => {
         const checkAuth = () => {
@@ -37,8 +57,6 @@ export function useAuth() {
 
         // Listen for storage events to update auth state across tabs/windows
         window.addEventListener('storage', checkAuth);
-
-        // Custom event for immediate updates within the same window (e.g., after login/logout)
         window.addEventListener('auth-change', checkAuth);
 
         return () => {
@@ -47,31 +65,87 @@ export function useAuth() {
         };
     }, []);
 
-    const hasPermission = (permission: string): boolean => {
+    const isAdmin = useMemo(() => {
         if (!user) return false;
-        // If user is Admin, they usually have all permissions
-        if (user.role === 'Admin' || user.role === 'SuperAdmin') return true;
+        const role = user.roleName || user.role || '';
+        return role === 'Administrator' || role === 'Admin' || role === 'SuperAdmin';
+    }, [user]);
 
-        return user.permissions?.includes(permission) || false;
-    };
+    // Helper to find permission for a route (exact or parent)
+    const getPermissions = useCallback((route: string): UserPermission | undefined => {
+        if (!user || !user.permissions) return undefined;
 
-    const hasRole = (role: string): boolean => {
+        // Exact match
+        const exact = user.permissions.find(p => p.route === route);
+        if (exact) return exact;
+
+        // Parent route match (e.g., /reports/monthly-loom → check /reports)
+        const parent = user.permissions.find(p => route.startsWith(p.route) && p.route !== '/');
+        if (parent) return parent;
+
+        return undefined;
+    }, [user]);
+
+    // Check if user has CanView for a specific page by its route
+    const canViewPage = useCallback((route: string): boolean => {
         if (!user) return false;
-        return user.role === role;
-    };
+        if (isAdmin) return true;
 
-    // Helper to check if user has access to a specific report
-    // If report has no required permission, everyone can access
-    const canAccessReport = (requiredPermission?: string): boolean => {
+        const perm = getPermissions(route);
+        return perm ? perm.canView : false;
+    }, [user, isAdmin, getPermissions]);
+
+    // Check if user has CanEdit for a specific page by its route
+    const canEditPage = useCallback((route: string): boolean => {
+        if (!user) return false;
+        if (isAdmin) return true;
+
+        const perm = getPermissions(route);
+        return perm ? perm.canEdit : false;
+    }, [user, isAdmin, getPermissions]);
+
+    // Check if user has CanDelete for a specific page by its route
+    const canDeletePage = useCallback((route: string): boolean => {
+        if (!user) return false;
+        if (isAdmin) return true;
+
+        const perm = getPermissions(route);
+        return perm ? perm.canDelete : false;
+    }, [user, isAdmin, getPermissions]);
+
+    // Check by page name (for reports using requiredPermission field like 'view:group-wise')
+    const canAccessReport = useCallback((requiredPermission?: string): boolean => {
         if (!requiredPermission) return true;
-        return hasPermission(requiredPermission);
-    };
+        if (!user) return false;
+        if (isAdmin) return true;
+
+        const permissions = user.permissions || [];
+
+        // requiredPermission format: 'view:report-id' → extract report name
+        // Try matching by page name (case-insensitive partial match)
+        const permKey = requiredPermission.replace('view:', '').replace(/-/g, ' ');
+        const match = permissions.find(p =>
+            p.pageName.toLowerCase().includes(permKey.toLowerCase()) ||
+            p.route.toLowerCase().includes(requiredPermission.replace('view:', ''))
+        );
+
+        if (match) return match.canView;
+        return false;
+    }, [user, isAdmin]);
+
+    const hasRole = useCallback((role: string): boolean => {
+        if (!user) return false;
+        return (user.roleName || user.role || '') === role;
+    }, [user]);
 
     return {
         user,
         isAuthenticated,
-        hasPermission,
-        hasRole,
+        isAdmin,
+        canViewPage,
+        canEditPage,
+        canDeletePage,
         canAccessReport,
+        hasRole,
     };
 }

@@ -53,6 +53,8 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
+import PermissionDeniedDialog from '@/components/common/PermissionDeniedDialog';
+import { useAuth } from "@/hooks/useAuth";
 
 interface Role {
     id: number;
@@ -96,6 +98,28 @@ export default function RoleManagement() {
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [formData, setFormData] = useState({ name: "", description: "" });
+
+    const { canEditPage, canDeletePage, isAdmin } = useAuth();
+    const canEdit = canEditPage('/roles');
+    const canDelete = canDeletePage('/roles');
+
+    const [isPermissionAlertOpen, setIsPermissionAlertOpen] = useState(false);
+
+    const checkPermission = (type: 'edit' | 'delete', action: () => void) => {
+        if (isAdmin) {
+            action();
+            return;
+        }
+        if (type === 'edit' && canEdit) {
+            action();
+            return;
+        }
+        if (type === 'delete' && canDelete) {
+            action();
+            return;
+        }
+        setIsPermissionAlertOpen(true);
+    };
 
     useEffect(() => {
         fetchRoles();
@@ -337,7 +361,12 @@ export default function RoleManagement() {
                     <div className="flex gap-2 w-full sm:w-auto">
                         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                             <DialogTrigger asChild>
-                                <Button className="gap-2 flex-1 sm:flex-none">
+                                <Button className="gap-2 flex-1 sm:flex-none" onClick={(e) => {
+                                    if (!canEdit && !isAdmin) {
+                                        e.preventDefault();
+                                        setIsPermissionAlertOpen(true);
+                                    }
+                                }}>
                                     <Plus className="h-4 w-4" />
                                     Add Role
                                 </Button>
@@ -384,7 +413,7 @@ export default function RoleManagement() {
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
-                        <Button onClick={handleSyncPages} variant="outline" disabled={isLoading} className="gap-2">
+                        <Button onClick={() => checkPermission('edit', handleSyncPages)} variant="outline" disabled={isLoading} className="gap-2">
                             <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
                             <span className="hidden sm:inline">Sync</span>
                         </Button>
@@ -454,7 +483,10 @@ export default function RoleManagement() {
                                                         variant="ghost"
                                                         size="icon"
                                                         className="h-8 w-8 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                                                        onClick={(e) => { e.stopPropagation(); handleDeleteRole(role.id, role.name); }}
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            checkPermission('delete', () => handleDeleteRole(role.id, role.name));
+                                                        }}
                                                     >
                                                         <Trash2 className="h-4 w-4" />
                                                     </Button>
@@ -489,7 +521,7 @@ export default function RoleManagement() {
                                             <CardDescription className="mt-1 text-sm">{selectedRole.description}</CardDescription>
                                         </div>
                                         <Button
-                                            onClick={handleSavePermissions}
+                                            onClick={() => checkPermission('edit', handleSavePermissions)}
                                             disabled={isSaving || !hasUnsavedChanges}
                                             className="gap-2 w-full sm:w-auto"
                                             size="sm"
@@ -619,6 +651,11 @@ export default function RoleManagement() {
                     </Card>
                 </div>
             </div>
+            {/* Permission Alert Dialog */}
+            <PermissionDeniedDialog
+                open={isPermissionAlertOpen}
+                onOpenChange={setIsPermissionAlertOpen}
+            />
         </TooltipProvider>
     );
 }

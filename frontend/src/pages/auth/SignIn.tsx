@@ -48,6 +48,8 @@ export default function SignIn() {
 
             const user = await response.json();
             localStorage.setItem("user", JSON.stringify(user));
+            // Notify other components (like useAuth) of the change
+            window.dispatchEvent(new Event("auth-change"));
             toast.success("Logged in successfully");
             navigate("/");
         } catch (error) {
