@@ -993,8 +993,12 @@ namespace PeeVee.API.Controllers
             {
                 SortNo = sg.SortNo ?? "Unknown",
                 Description = sortLookup.ContainsKey(sg.SortNo ?? "")
-                    ? (sortLookup[sg.SortNo!].Weave ?? sortLookup[sg.SortNo!].Remarks ?? "")
-                    : "",
+                    ? (!string.IsNullOrEmpty(sortLookup[sg.SortNo!].Weave) 
+                        ? sortLookup[sg.SortNo!].Weave 
+                        : (!string.IsNullOrEmpty(sortLookup[sg.SortNo!].Remarks)
+                            ? sortLookup[sg.SortNo!].Remarks
+                            : $"{sortLookup[sg.SortNo!].WarpCount1} x {sortLookup[sg.SortNo!].WeftCount1} / {sortLookup[sg.SortNo!].EndsInch1} x {sortLookup[sg.SortNo!].PicksInch1}"))
+                    : "Desc Not Found",
                 TotalMeters = Math.Round(sg.TotalMeters, 1),
                 LoomCount = sg.LoomCount,
                 AverageEfficiency = Math.Round(sg.AvgEfficiency / 100.0, 4), // Convert to 0-1 scale
@@ -1005,7 +1009,68 @@ namespace PeeVee.API.Controllers
         }
 
         // ─────────────────────────────────────────────
-        //  7. Reed Space Reports
+        //  7. Shift Wise Production Report
+        //  Aggregates production and efficiency by shift (Today vs Month-to-Date)
+        // ─────────────────────────────────────────────
+        [HttpGet("shift-wise")]
+        [PeeVee.API.Attributes.PagePermission("Reports Dashboard")]
+        public async Task<ActionResult<ShiftWiseReportDto>> GetShiftWiseReport([FromQuery] DateTime? date)
+        {
+            var today = date ?? DateTime.UtcNow.Date;
+            var monthStart = new DateTime(today.Year, today.Month, 1);
+            
+            // Fetch all shifts
+            var shifts = await _context.ShiftMaster
+                .OrderBy(s => s.ShiftName)
+                .Select(s => s.ShiftName)
+                .ToListAsync();
+
+            // Fetch Today's Data
+            var todayData = await _context.DailyProduction
+                .Where(p => p.ProductionDate.Date == today)
+                .GroupBy(p => p.ShiftName)
+                .Select(g => new
+                {
+                    Shift = g.Key,
+                    Production = g.Sum(p => p.ProductionMeters ?? 0),
+                    Efficiency = g.Where(x => x.RunMinutes > 0).Average(p => p.Efficiency ?? 0) // Avoid divide by zero if possible, or just avg
+                })
+                .ToListAsync();
+
+            // Fetch Upto Date (MTD) Data
+            var mtdData = await _context.DailyProduction
+                .Where(p => p.ProductionDate.Date >= monthStart && p.ProductionDate.Date <= today)
+                .GroupBy(p => p.ShiftName)
+                .Select(g => new
+                {
+                    Shift = g.Key,
+                    Production = g.Sum(p => p.ProductionMeters ?? 0),
+                    Efficiency = g.Where(x => x.RunMinutes > 0).Average(p => p.Efficiency ?? 0)
+                })
+                .ToListAsync();
+
+            var result = new ShiftWiseReportDto();
+
+            foreach (var shift in shifts)
+            {
+                var tData = todayData.FirstOrDefault(x => x.Shift == shift);
+                var mData = mtdData.FirstOrDefault(x => x.Shift == shift);
+
+                result.Shifts.Add(new ShiftWiseItemDto
+                {
+                    Shift = shift,
+                    TodayProduction = Math.Round(tData?.Production ?? 0, 1),
+                    TodayEfficiency = Math.Round(tData?.Efficiency ?? 0, 1),
+                    UptoDateProduction = Math.Round(mData?.Production ?? 0, 1),
+                    UptoDateEfficiency = Math.Round(mData?.Efficiency ?? 0, 1)
+                });
+            }
+
+            return Ok(result);
+        }
+
+        // ─────────────────────────────────────────────
+        //  8. Reed Space Reports
         //  Groups loom data by reed space dimensions
         // ─────────────────────────────────────────────
         [HttpGet("reed-space")]

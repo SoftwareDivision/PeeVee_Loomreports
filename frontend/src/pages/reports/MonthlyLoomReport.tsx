@@ -172,41 +172,20 @@ export default function MonthlyLoomReport() {
       }
       tableView={
         <div>
-          {/* Highlight Section */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-4">
-              <h4 className="flex items-center text-green-600 font-semibold mb-3">
-                <ArrowUp className="h-4 w-4 mr-2" /> Top {highlightParams.count} Looms ({highlightParams.metric})
-              </h4>
-              <div className="space-y-2">
-                {highest.map(l => (
-                  <div key={l.loomNo} className="flex justify-between text-sm">
-                    <span>Loom {l.loomNo}</span>
-                    <span className="font-medium">
-                      {highlightParams.metric === 'efficiency' ? formatEfficiency(l.averageEfficiency) : l.totalProduction.toLocaleString()}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4">
-              <h4 className="flex items-center text-red-600 font-semibold mb-3">
-                <ArrowDown className="h-4 w-4 mr-2" /> Bottom {highlightParams.count} Looms ({highlightParams.metric})
-              </h4>
-              <div className="space-y-2">
-                {lowest.map(l => (
-                  <div key={l.loomNo} className="flex justify-between text-sm">
-                    <span>Loom {l.loomNo}</span>
-                    <span className="font-medium">
-                      {highlightParams.metric === 'efficiency' ? formatEfficiency(l.averageEfficiency) : l.totalProduction.toLocaleString()}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <DataTable
+            data={data}
+            columns={[
+              { key: 'loomNo', header: 'Loom No', sortable: true },
+              { key: 'totalProduction', header: 'Production', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+            ]}
+            keyField="loomNo"
+          />
+          <div className="mt-4 p-4 bg-muted/50 rounded-lg flex justify-between items-center font-semibold border border-border">
+            <span>Grand Total Production</span>
+            <span>
+              {data.reduce((acc, curr) => acc + (curr.totalProduction || 0), 0).toLocaleString()} mtrs
+            </span>
           </div>
-
-          <DataTable data={data} columns={columns} keyField="loomNo" />
         </div>
       }
     >
