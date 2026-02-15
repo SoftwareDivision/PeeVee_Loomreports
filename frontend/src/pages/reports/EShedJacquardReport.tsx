@@ -1,13 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Loader2, Filter, Search } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ReportContainer } from '@/components/reports/ReportContainer';
+import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
 import { api } from '@/lib/api';
-import { subDays, format } from 'date-fns';
+import { subDays, format, startOfMonth, endOfMonth } from 'date-fns';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell } from 'recharts';
 import { formatEfficiency } from '@/utils/rpmCalculator';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
+import { DateRange } from 'react-day-picker';
 
 interface ShedProduction {
   id: number;
@@ -31,19 +35,33 @@ export default function EShedJacquardReport() {
 
   const yesterday = subDays(new Date(), 1);
   const [date, setDate] = useState<Date>(yesterday);
+  const [filterMode, setFilterMode] = useState<FilterMode>('current');
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
+  const [shift, setShift] = useState<string>('All');
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     fetchData();
-  }, [date]);
+  }, [date, filterMode, dateRange, shift]);
 
   const fetchData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const dateStr = format(date, 'yyyy-MM-dd');
-      const res = await api.get(`/api/Reports/e-shed-jacquard?date=${dateStr}`);
+      const params = new URLSearchParams();
+      if (filterMode === 'current') {
+        params.append('date', format(date, 'yyyy-MM-dd'));
+      } else if (filterMode === 'month') {
+        params.append('startDate', format(startOfMonth(date), 'yyyy-MM-dd'));
+        params.append('endDate', format(endOfMonth(date), 'yyyy-MM-dd'));
+      } else if (filterMode === 'custom' && dateRange?.from) {
+        params.append('startDate', format(dateRange.from, 'yyyy-MM-dd'));
+        if (dateRange.to) params.append('endDate', format(dateRange.to, 'yyyy-MM-dd'));
+      }
+      if (shift && shift !== 'All') params.append('shift', shift);
+
+      const res = await api.get(`/api/Reports/e-shed-jacquard?${params.toString()}`);
       if (!res.ok) throw new Error('Failed to fetch E-Shed reports');
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const json: any = await res.json();
       if (json && json.sheds) {
         setData(json.sheds);
@@ -58,23 +76,35 @@ export default function EShedJacquardReport() {
     }
   };
 
-  const handleExport = () => {
-    if (!data.length) return;
-    const csvHeader = 'Shed,Loom Count,Production,Efficiency,Avg RPM\n';
-    const csvRows = data.map(r =>
-      `${r.shed},${r.loomCount},${r.production},${formatEfficiency(r.efficiency)},${r.avgRPM.toFixed(1)}`
-    ).join('\n');
+  // Client-side search filtering
+  const filteredData = useMemo(() => {
+    if (!searchTerm) return data;
+    const term = searchTerm.toLowerCase();
+    return data.filter(r => r.shed.toLowerCase().includes(term));
+  }, [data, searchTerm]);
 
-    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `e-shed-report-${format(date, 'yyyy-MM-dd')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleExport = () => {
+    exportToExcel({
+      data: filteredData as unknown as Record<string, unknown>[],
+      columns: [
+        { key: 'shed', header: 'Loom Type / Shed' },
+        { key: 'loomCount', header: 'Loom Count' },
+        { key: 'production', header: 'Total Production' },
+        { key: 'efficiency', header: 'Avg Efficiency' },
+        { key: 'avgRPM', header: 'Avg RPM' },
+      ],
+      filename: `e-shed-report-${format(date, 'yyyy-MM-dd')}`,
+      sheetName: 'E-Shed Jacquard',
+    });
   };
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => {
+    handlePrintReport({
+      title: 'E-Shed & Jacquard Report',
+      dateLabel: `Date: ${format(date, 'dd MMM yyyy')}`,
+      filters: { Shift: shift },
+    });
+  };
 
   if (loading && !data.length) {
     return (
@@ -138,27 +168,32 @@ export default function EShedJacquardReport() {
           </ResponsiveContainer>
         </div>
       }
-      tableView={<DataTable data={data} columns={columns} keyField="id" />}
+      tableView={<DataTable data={filteredData} columns={columns} keyField="id" />}
     >
-      <div className="mb-4 flex items-center gap-2">
-        <div className="flex items-center gap-2 bg-card p-2 rounded border">
-          <Filter className="h-4 w-4 text-muted-foreground" />
-          <input
-            type="date"
-            value={format(date, 'yyyy-MM-dd')}
-            onChange={(e) => e.target.value && setDate(new Date(e.target.value))}
-            className="bg-transparent border-none focus:outline-none text-sm"
-          />
-        </div>
-        <Button variant="outline" size="sm" onClick={fetchData}>
-          <Search className="h-4 w-4 mr-2" /> Refresh
-        </Button>
+      <div className="mb-4">
+        <ReportFilterBar
+          filterMode={filterMode}
+          onFilterModeChange={setFilterMode}
+          date={date}
+          onDateChange={setDate}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          showShift={true}
+          shift={shift}
+          onShiftChange={setShift}
+          showSearch={true}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder="Search shed..."
+          onRefresh={fetchData}
+          loading={loading}
+        />
       </div>
 
       {error ? (
         <div className="text-destructive p-4 text-center">{error}</div>
       ) : (
-        <DataTable data={data} columns={columns} keyField="id" />
+        <DataTable data={filteredData} columns={columns} keyField="id" />
       )}
     </ReportContainer>
   );

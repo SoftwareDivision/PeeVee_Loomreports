@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTable } from '@/components/reports/DataTable';
+import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
 import { api } from '@/lib/api';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 
 interface ReedSpaceLoom {
   id: number;
@@ -29,11 +32,20 @@ interface ReedSpaceReport {
   ranges: ReedSpaceRange[];
 }
 
+const TAB_MAP: Record<string, { label: string; dataKey: keyof ReedSpaceReport }> = {
+  all: { label: 'All Looms', dataKey: 'allLooms' },
+  '190cm': { label: '190 cm', dataKey: 'looms190cm' },
+  '210cm': { label: '210 cm', dataKey: 'looms210cm' },
+  below74: { label: 'Below 74.5"', dataKey: 'below74' },
+  ranges: { label: 'Range Summary', dataKey: 'ranges' },
+};
+
 export default function ReedSpaceReportsPage() {
   const [data, setData] = useState<ReedSpaceReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => { fetchData(); }, []);
 
@@ -50,6 +62,40 @@ export default function ReedSpaceReportsPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const currentTabData = useMemo(() => {
+    if (!data) return [];
+    const key = TAB_MAP[activeTab]?.dataKey || 'allLooms';
+    return (data[key] as any[]) || [];
+  }, [data, activeTab]);
+
+  const filteredData = useMemo(() => {
+    if (!searchTerm) return currentTabData;
+    const term = searchTerm.toLowerCase();
+    return currentTabData.filter((r: any) =>
+      String(r.loomNo ?? r.range ?? '').toLowerCase().includes(term) ||
+      String(r.sortNo ?? '').toLowerCase().includes(term) ||
+      String(r.status ?? '').toLowerCase().includes(term)
+    );
+  }, [currentTabData, searchTerm]);
+
+  const handleExport = () => {
+    const tabLabel = TAB_MAP[activeTab]?.label || 'Reed Space';
+    const cols = activeTab === 'ranges' ? rangeCols : loomCols;
+    exportToExcel({
+      data: filteredData as unknown as Record<string, unknown>[],
+      columns: cols,
+      filename: `reed-space-${activeTab}`,
+      sheetName: tabLabel,
+    });
+  };
+
+  const handlePrint = () => {
+    handlePrintReport({
+      title: 'Reed Space Reports',
+      dateLabel: `View: ${TAB_MAP[activeTab]?.label || activeTab}`,
+    });
   };
 
   if (loading) return (
@@ -91,35 +137,37 @@ export default function ReedSpaceReportsPage() {
         <p className="text-muted-foreground">Loom distribution by reed space dimensions</p>
       </motion.div>
 
+      <ReportFilterBar
+        showDate={false}
+        showSearch={true}
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Search loom/sort..."
+        onRefresh={fetchData}
+        loading={loading}
+      />
+
       <GlassCard className="p-6">
+        <div className="flex justify-end gap-2 mb-4">
+          <button onClick={handleExport} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Export</button>
+          <button onClick={handlePrint} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Print</button>
+        </div>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 mb-4">
-            <TabsTrigger value="all">All Looms</TabsTrigger>
-            <TabsTrigger value="190cm">190 cm</TabsTrigger>
-            <TabsTrigger value="210cm">210 cm</TabsTrigger>
-            <TabsTrigger value="below74">Below 74.5"</TabsTrigger>
-            <TabsTrigger value="ranges">Range Summary</TabsTrigger>
+            {Object.entries(TAB_MAP).map(([key, { label }]) => (
+              <TabsTrigger key={key} value={key}>{label}</TabsTrigger>
+            ))}
           </TabsList>
 
-          <TabsContent value="all">
-            <DataTable data={data.allLooms} columns={loomCols} keyField="id" />
-          </TabsContent>
-
-          <TabsContent value="190cm">
-            <DataTable data={data.looms190cm} columns={loomCols} keyField="id" />
-          </TabsContent>
-
-          <TabsContent value="210cm">
-            <DataTable data={data.looms210cm} columns={loomCols} keyField="id" />
-          </TabsContent>
-
-          <TabsContent value="below74">
-            <DataTable data={data.below74} columns={loomCols} keyField="id" />
-          </TabsContent>
-
-          <TabsContent value="ranges">
-            <DataTable data={data.ranges} columns={rangeCols} keyField="range" />
-          </TabsContent>
+          {Object.entries(TAB_MAP).map(([key]) => (
+            <TabsContent key={key} value={key}>
+              <DataTable
+                data={key === activeTab ? filteredData : (data[TAB_MAP[key].dataKey] as any[])}
+                columns={key === 'ranges' ? rangeCols : loomCols}
+                keyField={key === 'ranges' ? 'range' : 'id'}
+              />
+            </TabsContent>
+          ))}
         </Tabs>
       </GlassCard>
     </div>

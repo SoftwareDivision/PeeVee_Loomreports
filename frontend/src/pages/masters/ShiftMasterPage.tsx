@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Plus, Edit, Trash2, Download, Upload, Clock, Printer } from 'lucide-react';
+import { Plus, Edit, Trash2, Download, Upload, Clock, Printer, Search } from 'lucide-react';
 import { format } from 'date-fns';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
@@ -67,6 +67,7 @@ export default function ShiftMasterPage() {
     const [editingShift, setEditingShift] = useState<ShiftMaster | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
 
     // Pagination state
     const [currentPage, setCurrentPage] = useState(1);
@@ -160,19 +161,26 @@ export default function ShiftMasterPage() {
         }
     };
 
+    // Filter shifts
+    const filteredShifts = useMemo(() => {
+        if (!searchTerm) return shifts;
+        const lower = searchTerm.toLowerCase();
+        return shifts.filter(s => s.shiftName?.toLowerCase().includes(lower));
+    }, [shifts, searchTerm]);
+
     // Paginated shifts
     const paginatedShifts = useMemo(() => {
         const startIndex = (currentPage - 1) * itemsPerPage;
         const endIndex = startIndex + itemsPerPage;
-        return shifts.slice(startIndex, endIndex);
-    }, [shifts, currentPage, itemsPerPage]);
+        return filteredShifts.slice(startIndex, endIndex);
+    }, [filteredShifts, currentPage, itemsPerPage]);
 
-    const totalPages = Math.ceil(shifts.length / itemsPerPage);
+    const totalPages = Math.ceil(filteredShifts.length / itemsPerPage);
 
     const handleExport = () => {
-        if (!shifts.length) return;
+        if (!filteredShifts.length) return;
         exportToExcel({
-            data: shifts as unknown as Record<string, unknown>[],
+            data: filteredShifts as unknown as Record<string, unknown>[],
             columns: [
                 { key: 'shiftName', header: 'Shift Name' },
                 { key: 'startTime', header: 'Start Time' },
@@ -201,7 +209,16 @@ export default function ShiftMasterPage() {
                     </h1>
                     <p className="text-muted-foreground">Manage production shifts and timings</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-center">
+                    <div className="relative w-48 lg:w-64">
+                        <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            placeholder="Search shifts..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="pl-8"
+                        />
+                    </div>
                     <Button variant="outline" onClick={() => checkPermission('edit', () => setIsImportOpen(true))}>
                         <Upload className="mr-2 h-4 w-4" /> Import
                     </Button>
@@ -287,7 +304,7 @@ export default function ShiftMasterPage() {
                 <TablePagination
                     currentPage={currentPage}
                     totalPages={totalPages}
-                    totalItems={shifts.length}
+                    totalItems={filteredShifts.length}
                     itemsPerPage={itemsPerPage}
                     onPageChange={setCurrentPage}
                     onItemsPerPageChange={handleItemsPerPageChange}

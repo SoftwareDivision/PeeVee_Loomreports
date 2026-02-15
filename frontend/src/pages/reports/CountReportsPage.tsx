@@ -1,12 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { ReportContainer } from '@/components/reports/ReportContainer';
+import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getCountLoomReport, type CountLoomData, type CountLoomDetail } from '@/services/countLoomService';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 
 export default function CountReportsPage() {
     const [warpData, setWarpData] = useState<CountLoomData | null>(null);
@@ -14,6 +17,7 @@ export default function CountReportsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState('weft-count-wise');
+    const [searchTerm, setSearchTerm] = useState('');
 
     useEffect(() => { fetchData(); }, []);
 
@@ -32,6 +36,35 @@ export default function CountReportsPage() {
         } finally {
             setLoading(false);
         }
+    };
+
+    const currentData = activeTab === 'weft-count-wise' ? weftData?.data : warpData?.data;
+
+    const filteredData = useMemo(() => {
+        if (!currentData) return [];
+        if (!searchTerm) return currentData;
+        const term = searchTerm.toLowerCase();
+        return currentData.filter(r =>
+            String(r.loomNo).includes(term) ||
+            (r.sortNo && r.sortNo.toLowerCase().includes(term)) ||
+            (r.groupKey && r.groupKey.toLowerCase().includes(term))
+        );
+    }, [currentData, searchTerm]);
+
+    const handleExport = () => {
+        exportToExcel({
+            data: filteredData as unknown as Record<string, unknown>[],
+            columns: detailCols,
+            filename: `count-report-${activeTab}`,
+            sheetName: activeTab === 'weft-count-wise' ? 'Weft Count Wise' : 'Weft Loom Number',
+        });
+    };
+
+    const handlePrint = () => {
+        handlePrintReport({
+            title: 'Count & Loom Reports',
+            dateLabel: `Tab: ${activeTab === 'weft-count-wise' ? 'Weft Count Wise' : 'Weft Loom Number'}`,
+        });
     };
 
     if (loading) return (
@@ -58,12 +91,30 @@ export default function CountReportsPage() {
 
     return (
         <div className="space-y-6">
-            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-                <h1 className="text-3xl font-bold gradient-text">Count & Loom Reports</h1>
-                <p className="text-muted-foreground">Warp and weft count wise production details</p>
+            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+                <div>
+                    <h1 className="text-3xl font-bold gradient-text">Count & Loom Reports</h1>
+                    <p className="text-muted-foreground">Warp and weft count wise production details</p>
+                </div>
             </motion.div>
 
+            <ReportFilterBar
+                showDate={false}
+                showSearch={true}
+                searchTerm={searchTerm}
+                onSearchChange={setSearchTerm}
+                searchPlaceholder="Search loom/sort/count..."
+                onRefresh={fetchData}
+                loading={loading}
+            />
+
             <GlassCard className="p-6">
+                <div className="flex justify-end gap-2 mb-4">
+                    <button onClick={handleExport} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Export</button>
+                    <button onClick={handlePrint} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Print</button>
+                </div>
                 <Tabs value={activeTab} onValueChange={setActiveTab}>
                     <TabsList className="grid grid-cols-2 mb-4">
                         <TabsTrigger value="weft-count-wise">Weft Count Wise</TabsTrigger>
@@ -74,7 +125,7 @@ export default function CountReportsPage() {
                         {weftData && (
                             <>
                                 <p className="text-sm text-muted-foreground mb-4">Total Looms: {weftData.totalLooms}</p>
-                                <DataTable data={weftData.data} columns={detailCols} keyField="id" />
+                                <DataTable data={activeTab === 'weft-count-wise' ? filteredData : weftData.data} columns={detailCols} keyField="id" />
                             </>
                         )}
                     </TabsContent>
@@ -83,7 +134,7 @@ export default function CountReportsPage() {
                         {warpData && (
                             <>
                                 <p className="text-sm text-muted-foreground mb-4">Total Looms: {warpData.totalLooms}</p>
-                                <DataTable data={warpData.data} columns={detailCols} keyField="id" />
+                                <DataTable data={activeTab === 'weft-loom-number' ? filteredData : warpData.data} columns={detailCols} keyField="id" />
                             </>
                         )}
                     </TabsContent>

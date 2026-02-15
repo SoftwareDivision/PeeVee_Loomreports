@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { format, startOfMonth, endOfMonth, addMonths, subMonths } from 'date-fns';
-import { Filter, RefreshCw, Search, X, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Filter, RefreshCw, Search, X, Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronsUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { DateRange } from 'react-day-picker';
 
@@ -39,6 +41,18 @@ interface ReportFilterBarProps {
     onSearchChange?: (term: string) => void;
     searchPlaceholder?: string;
     showSearch?: boolean;
+
+    // Loom Filter (multi-select)
+    loomNos?: number[];
+    onLoomNosChange?: (loomNos: number[]) => void;
+    showLoom?: boolean;
+    availableLooms?: number[];
+
+    // Shed Filter (multi-select)
+    sheds?: string[];
+    onShedsChange?: (sheds: string[]) => void;
+    showShed?: boolean;
+    availableSheds?: string[];
 }
 
 export function ReportFilterBar({
@@ -58,8 +72,36 @@ export function ReportFilterBar({
     onSearchChange,
     searchPlaceholder = "Search...",
     showSearch = false,
+    loomNos,
+    onLoomNosChange,
+    showLoom = false,
+    availableLooms = [],
+    sheds,
+    onShedsChange,
+    showShed = false,
+    availableSheds = [],
     className,
 }: ReportFilterBarProps & { className?: string }) {
+
+    // Loom multi-select toggle
+    const toggleLoom = (loomNo: number) => {
+        if (!onLoomNosChange || !loomNos) return;
+        onLoomNosChange(
+            loomNos.includes(loomNo)
+                ? loomNos.filter(l => l !== loomNo)
+                : [...loomNos, loomNo]
+        );
+    };
+
+    // Shed multi-select toggle
+    const toggleShed = (shed: string) => {
+        if (!onShedsChange || !sheds) return;
+        onShedsChange(
+            sheds.includes(shed)
+                ? sheds.filter(s => s !== shed)
+                : [...sheds, shed]
+        );
+    };
 
     // Month Navigation for 'month' mode
     const handleMonthChange = (direction: 'prev' | 'next') => {
@@ -169,6 +211,80 @@ export function ReportFilterBar({
                         <SelectItem value="C">Shift C</SelectItem>
                     </SelectContent>
                 </Select>
+            )}
+
+            {/* Loom Multi-Select */}
+            {showLoom && onLoomNosChange && availableLooms.length > 0 && (
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm" className="h-9 min-w-[120px] justify-between">
+                            {loomNos && loomNos.length > 0
+                                ? `${loomNos.length} Loom${loomNos.length > 1 ? 's' : ''}`
+                                : 'All Looms'}
+                            <ChevronsUpDown className="ml-1 h-3 w-3 opacity-50" />
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[200px] p-2" align="start">
+                        <div className="flex items-center justify-between mb-2 px-1">
+                            <span className="text-xs font-medium text-muted-foreground">Select Looms</span>
+                            {loomNos && loomNos.length > 0 && (
+                                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => onLoomNosChange([])}>
+                                    Clear
+                                </Button>
+                            )}
+                        </div>
+                        <ScrollArea className="h-[200px]">
+                            <div className="space-y-1">
+                                {availableLooms.map(loom => (
+                                    <label key={loom} className="flex items-center gap-2 px-2 py-1.5 rounded-sm hover:bg-accent cursor-pointer text-sm">
+                                        <Checkbox
+                                            checked={loomNos?.includes(loom) ?? false}
+                                            onCheckedChange={() => toggleLoom(loom)}
+                                        />
+                                        Loom {loom}
+                                    </label>
+                                ))}
+                            </div>
+                        </ScrollArea>
+                    </PopoverContent>
+                </Popover>
+            )}
+
+            {/* Shed Multi-Select */}
+            {showShed && onShedsChange && availableSheds.length > 0 && (
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm" className="h-9 min-w-[120px] justify-between">
+                            {sheds && sheds.length > 0
+                                ? `${sheds.length} Shed${sheds.length > 1 ? 's' : ''}`
+                                : 'All Sheds'}
+                            <ChevronsUpDown className="ml-1 h-3 w-3 opacity-50" />
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[200px] p-2" align="start">
+                        <div className="flex items-center justify-between mb-2 px-1">
+                            <span className="text-xs font-medium text-muted-foreground">Select Sheds</span>
+                            {sheds && sheds.length > 0 && (
+                                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => onShedsChange([])}>
+                                    Clear
+                                </Button>
+                            )}
+                        </div>
+                        <ScrollArea className="h-[200px]">
+                            <div className="space-y-1">
+                                {availableSheds.map(shed => (
+                                    <label key={shed} className="flex items-center gap-2 px-2 py-1.5 rounded-sm hover:bg-accent cursor-pointer text-sm">
+                                        <Checkbox
+                                            checked={sheds?.includes(shed) ?? false}
+                                            onCheckedChange={() => toggleShed(shed)}
+                                        />
+                                        {shed}
+                                    </label>
+                                ))}
+                            </div>
+                        </ScrollArea>
+                    </PopoverContent>
+                </Popover>
             )}
 
             {/* Search Input */}
