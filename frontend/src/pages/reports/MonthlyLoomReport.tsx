@@ -60,12 +60,19 @@ export default function MonthlyLoomReport() {
       if (!res.ok) throw new Error('Failed to fetch monthly loom report');
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const json: any = await res.json();
-      if (json && json.reportData) {
-        setData(json.reportData);
-        setDays(json.daysInMonth || []);
+
+      // Calculate days in month
+      const daysInMonth = [];
+      const numDays = new Date(parseInt(year), parseInt(month), 0).getDate();
+      for (let i = 1; i <= numDays; i++) {
+        daysInMonth.push(`${year}-${month.padStart(2, '0')}-${i.toString().padStart(2, '0')}`);
+      }
+      setDays(daysInMonth);
+
+      if (json && json.looms) {
+        setData(json.looms);
       } else {
         setData([]);
-        setDays([]);
       }
     } catch (err) {
       console.error(err);

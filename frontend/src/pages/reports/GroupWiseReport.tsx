@@ -193,9 +193,9 @@ export default function GroupWiseReport() {
                     <tbody>
                       <tr className="border-b border-slate-200 dark:border-slate-800">
                         <td className="px-2 py-1 font-bold bg-slate-50/50 dark:bg-slate-800/30">Total Mtrs</td>
-                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftA.production.toLocaleString()}</td>
-                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftB.production.toLocaleString()}</td>
-                        <td className="p-1 text-right">{group.shiftC.production.toLocaleString()}</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftA.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftB.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                        <td className="p-1 text-right">{group.shiftC.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
                       </tr>
                       <tr className="border-b border-slate-200 dark:border-slate-800">
                         <td className="px-2 py-1 font-bold bg-slate-50/50 dark:bg-slate-800/30">Efficiency</td>
@@ -225,8 +225,8 @@ export default function GroupWiseReport() {
                     <tbody>
                       <tr className="border-b border-slate-200 dark:border-slate-800">
                         <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Total Mtr</td>
-                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold">{group.totalMeters.today.toLocaleString()}</td>
-                        <td className="p-1 text-right font-bold text-slate-500">{group.totalMeters.upToDate.toLocaleString()}</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold">{group.totalMeters.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                        <td className="p-1 text-right font-bold text-slate-500">{group.totalMeters.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
                       </tr>
                       <tr className="border-b border-slate-200 dark:border-slate-800">
                         <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Avg Effi</td>
@@ -272,14 +272,14 @@ export default function GroupWiseReport() {
                 {data?.shiftSummary.map(s => (
                   <tr key={s.shift} className="border-b border-slate-200 dark:border-slate-800">
                     <td className="p-2 font-bold">{s.shift}</td>
-                    <td className="p-2 text-right font-mono">{s.production.today.toFixed(1)}</td>
-                    <td className="p-2 text-right font-mono text-slate-500">{s.production.upToDate.toFixed(1)}</td>
+                    <td className="p-2 text-right font-mono">{s.production.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                    <td className="p-2 text-right font-mono text-slate-500">{s.production.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
                   </tr>
                 ))}
                 <tr className="bg-slate-50 dark:bg-slate-800/50 font-bold">
                   <td className="p-2">Total</td>
-                  <td className="p-2 text-right font-mono">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.today, 0) || 0).toFixed(1)}</td>
-                  <td className="p-2 text-right font-mono">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.upToDate, 0) || 0).toFixed(1)}</td>
+                  <td className="p-2 text-right font-mono">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.today, 0) || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                  <td className="p-2 text-right font-mono">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.upToDate, 0) || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
                 </tr>
               </tbody>
             </table>
@@ -326,7 +326,7 @@ export default function GroupWiseReport() {
               <div className="text-right font-mono font-bold">{data?.plantAvg.avgRPM.today.toFixed(0)} / <span className="text-slate-500">{data?.plantAvg.avgRPM.upToDate.toFixed(0)}</span></div>
 
               <div className="font-bold">Total Pick</div>
-              <div className="text-right font-mono font-bold">{data?.plantAvg.totalPick.today.toLocaleString()} / <span className="text-slate-500">{data?.plantAvg.totalPick.upToDate.toLocaleString()}</span></div>
+              <div className="text-right font-mono font-bold">{data?.plantAvg.totalPick.today.toLocaleString(undefined, { maximumFractionDigits: 0 })} / <span className="text-slate-500">{data?.plantAvg.totalPick.upToDate.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span></div>
             </div>
           </div>
 
@@ -365,3 +365,4 @@ export default function GroupWiseReport() {
     </ReportContainer>
   );
 }
+

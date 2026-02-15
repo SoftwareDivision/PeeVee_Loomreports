@@ -1,36 +1,69 @@
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Loader2, Filter, Search } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { ReportContainer } from '@/components/reports/ReportContainer';
-import { DataTable } from '@/components/reports/DataTable';
+import { format, subDays } from 'date-fns';
 import { api } from '@/lib/api';
-import { subDays, format } from 'date-fns';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell } from 'recharts';
-import { formatEfficiency } from '@/utils/rpmCalculator';
+import { toast } from 'sonner';
+import { ReportContainer } from '@/components/reports/ReportContainer';
+import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { exportToExcel } from '@/utils/excelExport';
+import { handlePrintReport } from '@/utils/printUtils';
 
-interface ShedProduction {
-  id: number;
-  shed: string;
-  loomCount: number;
+// --- Types (Reusing same structure as GroupWiseReport) ---
+interface MetricPair {
+  today: number;
+  upToDate: number;
+}
+
+interface ShiftMetrics {
   production: number;
   efficiency: number;
-  avgRPM: number;
+  lossEfficiency: number;
+  totalEfficiency: number;
 }
 
-interface EShedResponse {
-  sheds: ShedProduction[];
+interface GroupProductionDto {
+  groupId: number;
+  groupName: string;
+  loomRanges: string; // This might be empty or specific for LoomTypes
+  shiftA: ShiftMetrics;
+  shiftB: ShiftMetrics;
+  shiftC: ShiftMetrics;
+  totalMeters: MetricPair;
+  averageEfficiency: MetricPair;
+  avgEPI: MetricPair;
+  avgPick: MetricPair;
+  avgRPM: MetricPair;
 }
 
-const COLORS = ['hsl(var(--primary))', 'hsl(201, 68%, 51%)', 'hsl(201, 96%, 32%)', 'hsl(36, 100%, 50%)'];
+interface ShiftSummary {
+  shift: string;
+  production: MetricPair;
+  efficiency: MetricPair;
+}
+
+interface PlantAvg {
+  avgPick: MetricPair;
+  avgEPI: MetricPair;
+  avgRPM: MetricPair;
+  totalPick: MetricPair;
+}
+
+interface DetentionMetric {
+  reason: string;
+  today: string;
+  upToDate: string;
+}
+
+interface EShedJacquardReportData {
+  groups: GroupProductionDto[];
+  shiftSummary: ShiftSummary[];
+  plantAvg: PlantAvg;
+  majorDetentions: DetentionMetric[];
+}
 
 export default function EShedJacquardReport() {
-  const [data, setData] = useState<ShedProduction[]>([]);
+  const [data, setData] = useState<EShedJacquardReportData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const yesterday = subDays(new Date(), 1);
-  const [date, setDate] = useState<Date>(yesterday);
+  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
 
   useEffect(() => {
     fetchData();
@@ -38,128 +71,269 @@ export default function EShedJacquardReport() {
 
   const fetchData = async () => {
     setLoading(true);
-    setError(null);
     try {
-      const dateStr = format(date, 'yyyy-MM-dd');
-      const res = await api.get(`/api/Reports/e-shed-jacquard?date=${dateStr}`);
-      if (!res.ok) throw new Error('Failed to fetch E-Shed reports');
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const json: any = await res.json();
-      if (json && json.sheds) {
-        setData(json.sheds);
-      } else {
-        setData([]);
+      const res = await api.get(`/api/Reports/e-shed-jacquard?date=${format(date, 'yyyy-MM-dd')}`);
+      if (res.ok) {
+        const json = await res.json();
+        setData(json);
       }
-    } catch (err) {
-      console.error(err);
-      setError(err instanceof Error ? err.message : 'Error loading data');
+    } catch (error) {
+      console.error("Failed to fetch report data", error);
+      toast.error("Failed to load report data");
     } finally {
       setLoading(false);
     }
   };
 
   const handleExport = () => {
-    if (!data.length) return;
-    const csvHeader = 'Shed,Loom Count,Production,Efficiency,Avg RPM\n';
-    const csvRows = data.map(r =>
-      `${r.shed},${r.loomCount},${r.production},${formatEfficiency(r.efficiency)},${r.avgRPM.toFixed(1)}`
-    ).join('\n');
+    if (!data?.groups?.length) return;
 
-    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `e-shed-report-${format(date, 'yyyy-MM-dd')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    // Export using the utility
+    exportToExcel({
+      data: data.groups.map(g => ({
+        groupName: g.groupName,
+        range: g.loomRanges,
+        todayProd: g.totalMeters.today,
+        mtdProd: g.totalMeters.upToDate,
+        todayEff: g.averageEfficiency.today,
+        mtdEff: g.averageEfficiency.upToDate,
+        avgEpi: g.avgEPI.today,
+        avgPick: g.avgPick.today,
+        avgRpm: g.avgRPM.today
+      })),
+      columns: [
+        { key: 'groupName', header: 'Loom Type' },
+        { key: 'todayProd', header: 'Total Meters (Today)' },
+        { key: 'mtdProd', header: 'Total Meters (MTD)' },
+        { key: 'todayEff', header: 'Avg Efficiency (Today)' },
+        { key: 'mtdEff', header: 'Avg Efficiency (MTD)' },
+        { key: 'avgEpi', header: 'Avg EPI' },
+        { key: 'avgPick', header: 'Avg Pick' },
+        { key: 'avgRpm', header: 'Avg RPM' },
+      ],
+      filename: `eshed-jacquard-report-${format(date, 'yyyy-MM-dd')}`,
+    });
   };
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => handlePrintReport({
+    title: 'E-Shed & Jacquard Production',
+    dateLabel: format(date, 'MMM d, yyyy'),
+  });
 
-  if (loading && !data.length) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <span className="ml-3 text-muted-foreground">Loading...</span>
-      </div>
-    );
-  }
-
-  const columns = [
-    { key: 'shed' as const, header: 'Loom Type / Shed' },
-    { key: 'loomCount' as const, header: 'Loom Count', align: 'right' as const },
-    { key: 'production' as const, header: 'Total Production', align: 'right' as const, render: (v: unknown) => Number(v).toLocaleString() },
-    { key: 'efficiency' as const, header: 'Avg Efficiency', align: 'right' as const, render: (v: unknown) => formatEfficiency(Number(v)) },
-    { key: 'avgRPM' as const, header: 'Avg RPM', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(1) },
-  ];
+  if (loading) return <div className="p-8 text-center text-slate-500">Loading report data...</div>;
+  if (!data) return <div className="p-8 text-center text-slate-500">No report data available</div>;
 
   return (
     <ReportContainer
       title="E-Shed & Jacquard Report"
-      description="Performance analysis by loom type"
+      description={`Production summary by Loom Type • ${format(date, 'MMM d, yyyy')}`}
       onExport={handleExport}
       onPrint={handlePrint}
-      chartView={
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[350px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <Tooltip
-                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
-              />
-              <Legend />
-              <Bar dataKey="production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Production" />
-            </BarChart>
-          </ResponsiveContainer>
-
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={data}
-                cx="50%"
-                cy="50%"
-                innerRadius={60}
-                outerRadius={100}
-                paddingAngle={5}
-                dataKey="production"
-                nameKey="shed"
-              >
-                {data.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip
-                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
-              />
-              <Legend />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-      }
-      tableView={<DataTable data={data} columns={columns} keyField="id" />}
     >
-      <div className="mb-4 flex items-center gap-2">
-        <div className="flex items-center gap-2 bg-card p-2 rounded border">
-          <Filter className="h-4 w-4 text-muted-foreground" />
-          <input
-            type="date"
-            value={format(date, 'yyyy-MM-dd')}
-            onChange={(e) => e.target.value && setDate(new Date(e.target.value))}
-            className="bg-transparent border-none focus:outline-none text-sm"
-          />
-        </div>
-        <Button variant="outline" size="sm" onClick={fetchData}>
-          <Search className="h-4 w-4 mr-2" /> Refresh
-        </Button>
+      <div className="mb-6 flex items-center justify-between">
+        <ReportFilterBar
+          date={date}
+          onDateChange={setDate}
+          onRefresh={fetchData}
+          loading={loading}
+          showShift={false}
+          className="flex-1"
+        />
+        {/* No Add Group button needed for this report as groups are fixed Loom Types */}
       </div>
 
-      {error ? (
-        <div className="text-destructive p-4 text-center">{error}</div>
-      ) : (
-        <DataTable data={data} columns={columns} keyField="id" />
-      )}
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
+        {/* Main Content: 3 Columns of Groups */}
+        <div className="xl:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-6">
+          {data?.groups.map((group, idx) => (
+            <div key={group.groupId || idx} className="border border-slate-300 dark:border-slate-700 rounded-sm overflow-hidden bg-white dark:bg-slate-900 shadow-sm print:break-inside-avoid">
+              {/* Group Header */}
+              <div className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 px-3 py-1 flex justify-between items-center">
+                <span className="font-bold text-xs">{group.groupName}</span>
+                <div className="grid grid-cols-2 gap-4 text-[10px] font-bold text-slate-500 uppercase tracking-tighter">
+                  <span className="text-right pr-2">Today's</span>
+                  <span className="text-right">UpTo Date</span>
+                </div>
+              </div>
+
+              <div className="flex h-full">
+                {/* Left: Shift Matrix */}
+                <div className="flex-[2] border-r border-slate-300 dark:border-slate-700">
+                  <table className="w-full text-[11px] border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-300 dark:border-slate-700">
+                        <th className="w-16"></th>
+                        <th className="p-1 border-r border-slate-300 dark:border-slate-700 text-center font-bold">A</th>
+                        <th className="p-1 border-r border-slate-300 dark:border-slate-700 text-center font-bold">B</th>
+                        <th className="p-1 text-center font-bold">C</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-50/50 dark:bg-slate-800/30">Total Mtrs</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftA.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftB.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                        <td className="p-1 text-right">{group.shiftC.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                      </tr>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-50/50 dark:bg-slate-800/30">Efficiency</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftA.efficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftB.efficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right">{group.shiftC.efficiency.toFixed(2)}</td>
+                      </tr>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-50/50 dark:bg-slate-800/30">Loss Eff</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftA.lossEfficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800">{group.shiftB.lossEfficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right">{group.shiftC.lossEfficiency.toFixed(2)}</td>
+                      </tr>
+                      <tr>
+                        <td className="px-2 py-1 font-bold bg-slate-50/50 dark:bg-slate-800/30">Total</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-semibold">{group.shiftA.totalEfficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-semibold">{group.shiftB.totalEfficiency.toFixed(2)}</td>
+                        <td className="p-1 text-right font-semibold">{group.shiftC.totalEfficiency.toFixed(2)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Right: Totals/Averages Summary */}
+                <div className="flex-1 bg-slate-50/30 dark:bg-slate-800/10">
+                  <table className="w-full text-[11px]">
+                    <tbody>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Total Mtr</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold">{group.totalMeters.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                        <td className="p-1 text-right font-bold text-slate-500">{group.totalMeters.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                      </tr>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Avg Effi</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold text-blue-600 dark:text-blue-400">{group.averageEfficiency.today.toFixed(2)}</td>
+                        <td className="p-1 text-right font-bold text-slate-500">{group.averageEfficiency.upToDate.toFixed(2)}</td>
+                      </tr>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Avg EPI</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold">{group.avgEPI.today.toFixed(1)}</td>
+                        <td className="p-1 text-right font-bold text-slate-500">{group.avgEPI.upToDate.toFixed(1)}</td>
+                      </tr>
+                      <tr className="border-b border-slate-200 dark:border-slate-800">
+                        <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Avg Pick</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold">{group.avgPick.today.toFixed(1)}</td>
+                        <td className="p-1 text-right font-bold text-slate-500">{group.avgPick.upToDate.toFixed(1)}</td>
+                      </tr>
+                      <tr>
+                        <td className="px-2 py-1 font-bold bg-slate-100/50 dark:bg-slate-800/50">Avg RPM</td>
+                        <td className="p-1 text-right border-r border-slate-200 dark:border-slate-800 font-bold">{group.avgRPM.today.toFixed(0)}</td>
+                        <td className="p-1 text-right font-bold text-slate-500">{group.avgRPM.upToDate.toFixed(0)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Sidebar Summary (Reused from GroupWise - exact same Layout) */}
+        <div className="xl:col-span-1 space-y-4">
+          {/* Shift Summary Table */}
+          <div className="border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-sm overflow-hidden shadow-sm">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <th className="p-2 text-left">Shift</th>
+                  <th className="p-2 text-right">Today's Production</th>
+                  <th className="p-2 text-right">Upto Date Production</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data?.shiftSummary.map(s => (
+                  <tr key={s.shift} className="border-b border-slate-200 dark:border-slate-800">
+                    <td className="p-2 font-bold">{s.shift}</td>
+                    <td className="p-2 text-right font-mono">{s.production.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                    <td className="p-2 text-right font-mono text-slate-500">{s.production.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-50 dark:bg-slate-800/50 font-bold">
+                  <td className="p-2">Total</td>
+                  <td className="p-2 text-right font-mono">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.today, 0) || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                  <td className="p-2 text-right font-mono">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.upToDate, 0) || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Plant Efficiency Table */}
+          <div className="border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-sm overflow-hidden shadow-sm">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <th className="p-2 text-left">Shift</th>
+                  <th className="p-2 text-right">Today's Effi</th>
+                  <th className="p-2 text-right">Upto Date Effi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data?.shiftSummary.map(s => (
+                  <tr key={s.shift} className="border-b border-slate-200 dark:border-slate-800">
+                    <td className="p-2 font-bold">{s.shift}</td>
+                    <td className="p-2 text-right font-mono text-blue-600 dark:text-blue-400 font-bold">{s.efficiency.today.toFixed(2)}</td>
+                    <td className="p-2 text-right font-mono text-slate-500">{s.efficiency.upToDate.toFixed(2)}</td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-50 dark:bg-slate-800/50 font-bold">
+                  <td className="p-2">Total</td>
+                  <td className="p-2 text-right font-mono text-blue-600 dark:text-blue-400">{(data?.shiftSummary.reduce((acc, s) => acc + s.efficiency.today, 0) / (data?.shiftSummary.length || 1) || 0).toFixed(2)}</td>
+                  <td className="p-2 text-right font-mono">{(data?.shiftSummary.reduce((acc, s) => acc + s.efficiency.upToDate, 0) / (data?.shiftSummary.length || 1) || 0).toFixed(2)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Plant Averages */}
+          <div className="border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-sm overflow-hidden shadow-sm p-3 space-y-3">
+            <h3 className="text-xs font-bold uppercase text-slate-500 border-b pb-1">Plant Performance</h3>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="font-bold">Avg. Pick</div>
+              <div className="text-right font-mono font-bold">{data?.plantAvg.avgPick.today.toFixed(2)} / <span className="text-slate-500">{data?.plantAvg.avgPick.upToDate.toFixed(2)}</span></div>
+
+              <div className="font-bold">Avg. EPI</div>
+              <div className="text-right font-mono font-bold">{data?.plantAvg.avgEPI.today.toFixed(2)} / <span className="text-slate-500">{data?.plantAvg.avgEPI.upToDate.toFixed(2)}</span></div>
+
+              <div className="font-bold">Avg. RPM</div>
+              <div className="text-right font-mono font-bold">{data?.plantAvg.avgRPM.today.toFixed(0)} / <span className="text-slate-500">{data?.plantAvg.avgRPM.upToDate.toFixed(0)}</span></div>
+
+              <div className="font-bold">Total Pick</div>
+              <div className="text-right font-mono font-bold">{data?.plantAvg.totalPick.today.toLocaleString(undefined, { maximumFractionDigits: 0 })} / <span className="text-slate-500">{data?.plantAvg.totalPick.upToDate.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span></div>
+            </div>
+          </div>
+
+          {/* Major Detentions */}
+          <div className="border border-red-200 dark:border-red-900 bg-white dark:bg-slate-900 rounded-sm overflow-hidden shadow-sm">
+            <div className="bg-red-50 dark:bg-red-950 p-2 border-b border-red-200 dark:border-red-900">
+              <h3 className="text-xs font-bold text-red-600 dark:text-red-400">Major Detentions (HH:MM)</h3>
+            </div>
+            <table className="w-full text-[10px]">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
+                  <th className="p-1 text-left">Reason</th>
+                  <th className="p-1 text-right">Today</th>
+                  <th className="p-1 text-right">Upto Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data?.majorDetentions.map((m, i) => (
+                  <tr key={i} className="border-b border-slate-100 dark:border-slate-900 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                    <td className="p-1 font-medium">{m.reason}</td>
+                    <td className="p-1 text-right font-mono">{m.today}</td>
+                    <td className="p-1 text-right font-mono text-slate-500">{m.upToDate}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </ReportContainer>
   );
 }
