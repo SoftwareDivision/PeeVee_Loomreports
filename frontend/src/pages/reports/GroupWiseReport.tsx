@@ -102,7 +102,9 @@ export default function GroupWiseReport() {
         // I'll assume they want the standard bar. 
         // I will implement the standard query params construction.
         url += `date=${format(date, 'yyyy-MM-dd')}`; // Fallback/Current
-      } else if (filterMode === 'custom' && dateRange?.from && dateRange?.to) {
+      } else if (filterMode === 'month') {
+        url += `startDate=${format(startOfMonth(date), 'yyyy-MM-dd')}&endDate=${format(endOfMonth(date), 'yyyy-MM-dd')}`;
+      } else if (filterMode === 'custom' && dateRange?.from) {
         url += `startDate=${format(dateRange.from, 'yyyy-MM-dd')}&endDate=${format(dateRange.to, 'yyyy-MM-dd')}`;
       }
 
