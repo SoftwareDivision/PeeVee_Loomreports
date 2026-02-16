@@ -8,6 +8,8 @@ import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { GlassCard } from '@/components/ui/glass-card';
 import { LoomGroupForm } from '@/components/reports/forms/LoomGroupForm';
 import { DateRange } from 'react-day-picker';
 
@@ -206,6 +208,38 @@ export default function GroupWiseReport() {
           <Plus className="h-4 w-4 mr-2" /> Add Group
         </Button>
       </div>
+
+      {/* Chart Section */}
+      {data?.groups && data.groups.length > 0 && (
+        <div className="mb-6 h-[350px]">
+          <GlassCard className="p-4 h-full">
+            <h3 className="text-sm font-medium mb-4">Production by Group & Shift</h3>
+            <ResponsiveContainer width="100%" height="90%">
+              <BarChart
+                data={data.groups.map(g => ({
+                  name: g.groupName,
+                  'Shift A': g.shiftA.production,
+                  'Shift B': g.shiftB.production,
+                  'Shift C': g.shiftC.production,
+                }))}
+                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                  cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
+                />
+                <Legend />
+                <Bar dataKey="Shift A" stackId="a" fill="#3b82f6" />
+                <Bar dataKey="Shift B" stackId="a" fill="#f59e0b" />
+                <Bar dataKey="Shift C" stackId="a" fill="#10b981" />
+              </BarChart>
+            </ResponsiveContainer>
+          </GlassCard>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
         {/* Main Content: 3 Columns of Groups */}

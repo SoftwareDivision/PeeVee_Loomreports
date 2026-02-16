@@ -7,6 +7,7 @@ import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
 import { getCountLoomReport, type CountLoomData } from '@/services/countLoomService';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 
 export default function LoomDetailsReportPage() {
     const [data, setData] = useState<CountLoomData | null>(null);
@@ -98,6 +99,67 @@ export default function LoomDetailsReportPage() {
 
                 {data && (
                     <>
+                        {/* Charts Section */}
+                        {data.data.length > 0 && (() => {
+                            // Aggregate by Sort No
+                            const sortCounts = data.data.reduce((acc, item) => {
+                                const sort = item.sortNo || 'Unknown';
+                                acc[sort] = (acc[sort] || 0) + 1;
+                                return acc;
+                            }, {} as Record<string, number>);
+
+                            const chartData = Object.entries(sortCounts)
+                                .map(([name, value]) => ({ name, value }))
+                                .sort((a, b) => b.value - a.value)
+                                .slice(0, 10); // Top 10 sorts
+
+                            const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d', '#ffc658', '#8dd1e1', '#a4de6c', '#d0ed57'];
+
+                            return (
+                                <div className="mb-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                    <div className="lg:col-span-1 h-[300px]">
+                                        <h3 className="text-sm font-medium mb-4 text-center text-muted-foreground">Top Sort Distribution</h3>
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <PieChart>
+                                                <Pie
+                                                    data={chartData}
+                                                    cx="50%"
+                                                    cy="50%"
+                                                    innerRadius={60}
+                                                    outerRadius={80}
+                                                    paddingAngle={5}
+                                                    dataKey="value"
+                                                >
+                                                    {chartData.map((entry, index) => (
+                                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                    ))}
+                                                </Pie>
+                                                <Tooltip
+                                                    contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                                                />
+                                                <Legend layout="horizontal" verticalAlign="bottom" align="center" />
+                                            </PieChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                    <div className="lg:col-span-2 h-[300px]">
+                                        <h3 className="text-sm font-medium mb-4 text-muted-foreground">Sort Usage (Top 10)</h3>
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <BarChart data={chartData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                                                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+                                                <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                                                <YAxis dataKey="name" type="category" width={100} stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                                                <Tooltip
+                                                    cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
+                                                    contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                                                />
+                                                <Bar dataKey="value" name="Loom Count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={20} />
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
                         <p className="text-sm text-muted-foreground mb-4">Total Looms: {data.totalLooms}</p>
                         <DataTable data={filteredData} columns={cols} keyField="id" />
                     </>

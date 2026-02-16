@@ -8,6 +8,7 @@ import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
 import { getCountLoomReport, type CountLoomData } from '@/services/countLoomService';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 const TABS = [
     { key: 'sort-summary', label: 'Sort Summary' },
@@ -136,6 +137,43 @@ export default function TechnicalReports() {
                         <TabsContent key={tab.key} value={tab.key}>
                             {data[tab.key] ? (
                                 <>
+                                    {/* Charts for specific tabs */}
+                                    {tab.key === 'sort-summary' && data[tab.key].data.length > 0 && (
+                                        <div className="mb-6 h-[300px]">
+                                            <h3 className="text-sm font-medium mb-2 text-muted-foreground">Top Sorts by Loom Count</h3>
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <BarChart data={data[tab.key].data.slice(0, 10)}>
+                                                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                                                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                                                    <Tooltip
+                                                        cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
+                                                        contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                                                    />
+                                                    <Bar dataKey="value1" name={data[tab.key].data[0].value1Label || "Value"} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40} />
+                                                </BarChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                    )}
+
+                                    {tab.key === 'frame-wise' && data[tab.key].data.length > 0 && (
+                                        <div className="mb-6 h-[300px]">
+                                            <h3 className="text-sm font-medium mb-2 text-muted-foreground">Frame Distribution</h3>
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <BarChart data={data[tab.key].data}>
+                                                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                                                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                                                    <Tooltip
+                                                        cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
+                                                        contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                                                    />
+                                                    <Bar dataKey="value1" name={data[tab.key].data[0].value1Label || "Value"} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40} />
+                                                </BarChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                    )}
+
                                     <p className="text-sm text-muted-foreground mb-4">Total Looms: {data[tab.key].totalLooms}</p>
                                     <DataTable data={tab.key === activeTab ? filteredData : data[tab.key].data} columns={getCols(tab.key)} keyField="id" />
                                 </>

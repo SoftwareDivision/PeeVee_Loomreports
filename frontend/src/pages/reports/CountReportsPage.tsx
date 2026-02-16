@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Line, ComposedChart } from 'recharts';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
@@ -100,6 +100,7 @@ export default function CountReportsPage() {
                 </div>
             </motion.div>
 
+
             <ReportFilterBar
                 showDate={false}
                 showSearch={true}
@@ -109,6 +110,69 @@ export default function CountReportsPage() {
                 onRefresh={fetchData}
                 loading={loading}
             />
+
+            {/* Charts Section */}
+            {currentData && currentData.length > 0 && (() => {
+                // Aggregate Data by Count (GroupKey)
+                const chartData = Object.values(currentData.reduce((acc, item) => {
+                    const key = item.groupKey || 'Unknown';
+                    if (!acc[key]) {
+                        acc[key] = { name: key, loomCount: 0, totalEff: 0, count: 0 };
+                    }
+                    acc[key].loomCount += 1;
+                    acc[key].totalEff += item.value2;
+                    acc[key].count += 1;
+                    return acc;
+                }, {} as Record<string, { name: string; loomCount: number; totalEff: number; count: number }>))
+                    .map(item => ({
+                        ...item,
+                        avgEfficiency: parseFloat((item.totalEff / item.count).toFixed(1))
+                    }))
+                    .sort((a, b) => b.loomCount - a.loomCount) // Sort by most used counts
+                    .slice(0, 15); // Top 15
+
+                return (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <GlassCard className="p-6">
+                            <h3 className="text-sm font-medium text-muted-foreground mb-4">Loom Distribution by Count (Top 15)</h3>
+                            <div className="h-[300px]">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={chartData}>
+                                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                                        <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+                                        <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+                                        <Tooltip
+                                            contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                                            cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
+                                            formatter={(value: number) => [value, 'Looms']}
+                                        />
+                                        <Bar dataKey="loomCount" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Loom Count" />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </GlassCard>
+
+                        <GlassCard className="p-6">
+                            <h3 className="text-sm font-medium text-muted-foreground mb-4">Average Efficiency by Count</h3>
+                            <div className="h-[300px]">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <ComposedChart data={chartData}>
+                                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                                        <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+                                        <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} domain={[0, 100]} />
+                                        <Tooltip
+                                            contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                                            cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
+                                            formatter={(value: number) => [`${value}%`, 'Avg Efficiency']}
+                                        />
+                                        <Line type="monotone" dataKey="avgEfficiency" stroke="hsl(217, 91%, 60%)" strokeWidth={2} dot={false} name="Eff %" />
+                                    </ComposedChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </GlassCard>
+                    </div>
+                );
+            })()}
 
             <GlassCard className="p-6">
                 <div className="flex justify-end gap-2 mb-4">

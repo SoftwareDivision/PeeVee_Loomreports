@@ -8,6 +8,16 @@ import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
 import { api } from '@/lib/api';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer
+} from 'recharts';
 
 interface ReedSpaceLoom {
   id: number;
@@ -146,6 +156,45 @@ export default function ReedSpaceReportsPage() {
         onRefresh={fetchData}
         loading={loading}
       />
+
+      {/* Charts Section */}
+      {data?.ranges && data.ranges.length > 0 && (
+        <GlassCard className="p-6">
+          <h3 className="text-lg font-semibold mb-4">Loom Distribution by Reed Space</h3>
+          <div className="h-[300px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data.ranges} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis
+                  dataKey="range"
+                  stroke="hsl(var(--muted-foreground))"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  stroke="hsl(var(--muted-foreground))"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                  cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
+                />
+                <Legend />
+                <Bar
+                  dataKey="loomCount"
+                  name="Loom Count"
+                  fill="hsl(var(--primary))"
+                  radius={[4, 4, 0, 0]}
+                  barSize={40}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </GlassCard>
+      )}
 
       <GlassCard className="p-6">
         <div className="flex justify-end gap-2 mb-4">
