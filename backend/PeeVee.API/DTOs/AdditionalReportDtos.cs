@@ -154,52 +154,7 @@ namespace PeeVee.API.DTOs
         public double UptoDateEfficiency { get; set; }
     }
 
-    // ─────────────────────────────────────────────
-    //  Dashboard Stats
-    // ─────────────────────────────────────────────
-    public class DashboardStatsDto
-    {
-        public double TotalProduction { get; set; }
-        public double AverageEfficiency { get; set; }
-        public int ActiveLooms { get; set; }
-        public int TotalLooms { get; set; }
-        public double DetentionHours { get; set; }
-        public ComparisonDto ComparedToYesterday { get; set; } = new();
-        public List<ShiftPerformanceDto> ShiftPerformance { get; set; } = new();
-        public List<TrendDataDto> ProductionTrend { get; set; } = new();
-        public List<MajorDetentionDto> MajorDetentions { get; set; } = new();
-    }
 
-    public class ComparisonDto
-    {
-        public double Production { get; set; }
-        public double Efficiency { get; set; }
-    }
-
-    public class ShiftPerformanceDto
-    {
-        public string Shift { get; set; } = "";
-        public double TodayProduction { get; set; }
-        public double TodayEfficiency { get; set; }
-        public double MtdProduction { get; set; }
-        public double MtdEfficiency { get; set; }
-        public string Trend { get; set; } = "stable";
-    }
-
-    public class TrendDataDto
-    {
-        public string Date { get; set; } = "";
-        public double Production { get; set; }
-        public double Efficiency { get; set; }
-    }
-
-    public class MajorDetentionDto
-    {
-        public string Type { get; set; } = "";
-        public double Today { get; set; }
-        public double UpToDate { get; set; }
-        public int AffectedLooms { get; set; }
-    }
 
     // ─────────────────────────────────────────────
     //  Monthly Loom Report (from Production)

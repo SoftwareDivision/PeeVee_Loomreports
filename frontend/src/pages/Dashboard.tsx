@@ -174,16 +174,6 @@ export default function Dashboard() {
             Real-time production monitoring • {format(new Date(), 'EEEE, d MMMM yyyy')}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm">
-            <Filter className="w-4 h-4 mr-2" />
-            Filter
-          </Button>
-          <Button size="sm">
-            <Calendar className="w-4 h-4 mr-2" />
-            Report
-          </Button>
-        </div>
       </div>
 
       {/* KPI Grid */}

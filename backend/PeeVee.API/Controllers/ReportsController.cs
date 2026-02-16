@@ -167,6 +167,147 @@ namespace PeeVee.API.Controllers
         }
 
         // ─────────────────────────────────────────────
+        //  DASHBOARD ENDPOINT
+        // ─────────────────────────────────────────────
+        [HttpGet("dashboard")]
+        [PeeVee.API.Attributes.PagePermission("Dashboard")]
+        public async Task<ActionResult<DashboardStatsDto>> GetDashboardStats()
+        {
+            var today = DateTime.UtcNow.Date;
+            var monthStart = new DateTime(today.Year, today.Month, 1);
+            var sevenDaysAgo = today.AddDays(-6); // Include today = 7 days
+
+            // 1. Today's Stats
+            var todayData = await _context.DailyProduction
+                .Where(p => p.ProductionDate.Date == today)
+                .ToListAsync();
+
+            var mtdData = await _context.DailyProduction
+                .Where(p => p.ProductionDate.Date >= monthStart && p.ProductionDate.Date <= today)
+                .ToListAsync();
+
+            var todayProd = todayData.Sum(p => p.ProductionMeters ?? 0);
+            var todayEff = todayData.Any(p => (p.Efficiency ?? 0) > 0) 
+                           ? todayData.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) 
+                           : 0;
+            var activeLooms = todayData.Select(p => p.LoomNo).Distinct().Count();
+            var totalStopMins = todayData.Sum(p => p.StopMinutes ?? 0);
+            var totalDetentionHours = Math.Round(totalStopMins / 60.0, 1);
+
+            // 2. Shift Performance
+            var shifts = new[] { "A", "B", "C" };
+            var shiftPerformance = new List<ShiftPerformanceDto>();
+            
+            foreach (var shift in shifts)
+            {
+                var sData = todayData.Where(p => p.ShiftName == shift).ToList();
+                var sMtdData = mtdData.Where(p => p.ShiftName == shift).ToList();
+
+                var sTodayProd = Math.Round(sData.Sum(p => p.ProductionMeters ?? 0), 0);
+                var sTodayEff = Math.Round(sData.Any(p => (p.Efficiency ?? 0) > 0) ? sData.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0, 1);
+                
+                var sMtdProd = Math.Round(sMtdData.Sum(p => p.ProductionMeters ?? 0), 0);
+                var sMtdEff = Math.Round(sMtdData.Any(p => (p.Efficiency ?? 0) > 0) ? sMtdData.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0, 1);
+
+                shiftPerformance.Add(new ShiftPerformanceDto
+                {
+                    Shift = shift,
+                    TodayProduction = sTodayProd,
+                    TodayEfficiency = sTodayEff,
+                    MtdProduction = sMtdProd,
+                    MtdEfficiency = sMtdEff,
+                    Trend = sTodayEff > sMtdEff ? "up" : sTodayEff < sMtdEff ? "down" : "stable"
+                });
+            }
+
+            // 3. Trend Data (Last 7 Days)
+            var trendData = await _context.DailyProduction
+                .Where(p => p.ProductionDate.Date >= sevenDaysAgo && p.ProductionDate.Date <= today)
+                .GroupBy(p => p.ProductionDate.Date)
+                .Select(g => new
+                {
+                    Date = g.Key,
+                    Production = g.Sum(p => p.ProductionMeters ?? 0),
+                    Efficiency = g.Where(x => x.RunMinutes > 0).Average(p => p.Efficiency ?? 0)
+                })
+                .OrderBy(x => x.Date)
+                .ToListAsync();
+
+            var trendDtos = trendData.Select(t => new TrendDataDto
+            {
+                Date = t.Date.ToString("dd MMM"),
+                Production = Math.Round(t.Production, 0),
+                Efficiency = Math.Round(t.Efficiency, 1)
+            }).ToList();
+
+            // 4. Major Detentions (Grouped by Reason columns)
+            var todayDetentions = await _context.DetentionData
+                .Where(d => d.Date.Date == today)
+                .ToListAsync();
+
+            var mtdDetentions = await _context.DetentionData
+                .Where(d => d.Date.Date >= monthStart && d.Date.Date <= today)
+                .ToListAsync();
+
+            var majorDetentionList = new List<MajorDetentionDto>();
+            var reasons = new[] { "PowerFailure", "Compressor", "LabourShort", "Other" }; // Matches model property names roughly
+
+            foreach (var reason in reasons)
+            {
+                double todayVal = 0;
+                double mtdVal = 0;
+                int affectedLooms = 0;
+
+                if (reason == "PowerFailure")
+                {
+                    todayVal = (double)todayDetentions.Sum(d => d.PowerFailure);
+                    mtdVal = (double)mtdDetentions.Sum(d => d.PowerFailure);
+                    affectedLooms = todayDetentions.Where(d => d.PowerFailure > 0).Select(d => d.LoomNo).Distinct().Count();
+                }
+                else if (reason == "Compressor")
+                {
+                    todayVal = (double)todayDetentions.Sum(d => d.Compressor);
+                    mtdVal = (double)mtdDetentions.Sum(d => d.Compressor);
+                    affectedLooms = todayDetentions.Where(d => d.Compressor > 0).Select(d => d.LoomNo).Distinct().Count();
+                }
+                else if (reason == "LabourShort")
+                {
+                    todayVal = (double)todayDetentions.Sum(d => d.LabourShort);
+                    mtdVal = (double)mtdDetentions.Sum(d => d.LabourShort);
+                    affectedLooms = todayDetentions.Where(d => d.LabourShort > 0).Select(d => d.LoomNo).Distinct().Count();
+                }
+                else if (reason == "Other")
+                {
+                    todayVal = (double)todayDetentions.Sum(d => d.Other + d.General); // Combine General + Other
+                    mtdVal = (double)mtdDetentions.Sum(d => d.Other + d.General);
+                    affectedLooms = todayDetentions.Where(d => (d.Other + d.General) > 0).Select(d => d.LoomNo).Distinct().Count();
+                }
+
+                if (todayVal > 0 || mtdVal > 0)
+                {
+                    majorDetentionList.Add(new MajorDetentionDto
+                    {
+                        Type = reason,
+                        Today = Math.Round(todayVal, 0),
+                        UpToDate = Math.Round(mtdVal, 0),
+                        AffectedLooms = affectedLooms
+                    });
+                }
+            }
+
+            return Ok(new DashboardStatsDto
+            {
+                TodayProduction = Math.Round(todayProd, 0),
+                TodayEfficiency = Math.Round(todayEff, 1),
+                ActiveLooms = activeLooms,
+                TotalDetention = totalDetentionHours,
+                ShiftPerformance = shiftPerformance,
+                ProductionTrend = trendDtos,
+                MajorDetentions = majorDetentionList.OrderByDescending(d => d.Today).ToList()
+            });
+        }
+
+        // ─────────────────────────────────────────────
         //  Existing: Average Reports
         // ─────────────────────────────────────────────
         [HttpGet("averages")]
@@ -1794,125 +1935,7 @@ namespace PeeVee.API.Controllers
             return Ok(new SortRPMReportDto { Sorts = result });
         }
 
-        // ─────────────────────────────────────────────
-        //  11. Dashboard Stats
-        // ─────────────────────────────────────────────
-        [HttpGet("dashboard")]
-        public async Task<ActionResult<DashboardStatsDto>> GetDashboardStats()
-        {
-            var today = DateTime.UtcNow.Date;
-            var yesterday = today.AddDays(-1);
-            var totalLooms = await _context.LoomMaster.CountAsync();
 
-            var todayData = await _context.DailyProduction
-                .Where(p => p.ProductionDate.Date == today)
-                .ToListAsync();
-
-            var yesterdayData = await _context.DailyProduction
-                .Where(p => p.ProductionDate.Date == yesterday)
-                .ToListAsync();
-
-            var todayProd = todayData.Sum(p => p.ProductionMeters ?? 0);
-            var yesterdayProd = yesterdayData.Sum(p => p.ProductionMeters ?? 0);
-            var todayEff = todayData.Any() ? todayData.Average(p => p.Efficiency ?? 0) : 0;
-            var yesterdayEff = yesterdayData.Any() ? yesterdayData.Average(p => p.Efficiency ?? 0) : 0;
-            var activeLooms = todayData.Select(p => p.LoomNo).Distinct().Count();
-            var totalDetention = todayData.Sum(p => p.StopMinutes ?? 0) / 60.0;
-
-            var result = new DashboardStatsDto
-            {
-                TotalProduction = Math.Round(todayProd, 0),
-                AverageEfficiency = Math.Round(todayEff, 1),
-                ActiveLooms = activeLooms,
-                TotalLooms = totalLooms,
-                DetentionHours = Math.Round(totalDetention, 1),
-                ComparedToYesterday = new ComparisonDto
-                {
-                    Production = yesterdayProd > 0 ? Math.Round(((todayProd - yesterdayProd) / yesterdayProd) * 100, 1) : 0,
-                    Efficiency = yesterdayEff > 0 ? Math.Round(((todayEff - yesterdayEff) / yesterdayEff) * 100, 1) : 0
-                }
-            };
-
-            // Shift performance
-            var shifts = new[] { "A", "B", "C" };
-            var monthStart = new DateTime(today.Year, today.Month, 1);
-            var mtdData = await _context.DailyProduction
-                .Where(p => p.ProductionDate.Date >= monthStart && p.ProductionDate.Date <= today)
-                .ToListAsync();
-
-            foreach (var s in shifts)
-            {
-                var shiftToday = todayData.Where(p => p.ShiftName == s).ToList();
-                var shiftMtd = mtdData.Where(p => p.ShiftName == s).ToList();
-
-                var sTodayProd = shiftToday.Sum(p => p.ProductionMeters ?? 0);
-                var sTodayEff = shiftToday.Any() ? shiftToday.Average(p => p.Efficiency ?? 0) : 0;
-                var sMtdProd = shiftMtd.Sum(p => p.ProductionMeters ?? 0);
-                var sMtdEff = shiftMtd.Any() ? shiftMtd.Average(p => p.Efficiency ?? 0) : 0;
-
-                result.ShiftPerformance.Add(new ShiftPerformanceDto
-                {
-                    Shift = s,
-                    TodayProduction = Math.Round(sTodayProd, 0),
-                    TodayEfficiency = Math.Round(sTodayEff, 1),
-                    MtdProduction = Math.Round(sMtdProd, 0),
-                    MtdEfficiency = Math.Round(sMtdEff, 1),
-                    Trend = sTodayEff > sMtdEff ? "up" : sTodayEff < sMtdEff ? "down" : "stable"
-                });
-            }
-
-            // Production trend (last 7 days)
-            for (int i = 6; i >= 0; i--)
-            {
-                var d = today.AddDays(-i);
-                var dayData = await _context.DailyProduction
-                    .Where(p => p.ProductionDate.Date == d)
-                    .ToListAsync();
-
-                result.ProductionTrend.Add(new TrendDataDto
-                {
-                    Date = d.ToString("ddd d"),
-                    Production = Math.Round(dayData.Sum(p => p.ProductionMeters ?? 0), 0),
-                    Efficiency = dayData.Any() ? Math.Round(dayData.Average(p => p.Efficiency ?? 0), 0) : 0
-                });
-            }
-
-            // Major detentions
-            var detentionLooms = todayData.Where(p => p.StopMinutes > 0).ToList();
-            var allDetentionData = mtdData.Where(p => p.StopMinutes > 0).ToList();
-            
-            var powerFailureToday = detentionLooms.Where(p => (p.StopMinutes ?? 0) > 30).Sum(p => p.StopMinutes ?? 0);
-            result.MajorDetentions.Add(new MajorDetentionDto
-            {
-                Type = "PowerFailure",
-                Today = Math.Round(powerFailureToday / Math.Max(detentionLooms.Count(p => (p.StopMinutes ?? 0) > 30), 1), 0),
-                UpToDate = Math.Round(allDetentionData.Where(p => (p.StopMinutes ?? 0) > 30).Sum(p => p.StopMinutes ?? 0), 0),
-                AffectedLooms = detentionLooms.Where(p => (p.StopMinutes ?? 0) > 30).Select(p => p.LoomNo).Distinct().Count()
-            });
-            result.MajorDetentions.Add(new MajorDetentionDto
-            {
-                Type = "Compressor",
-                Today = Math.Round(detentionLooms.Where(p => (p.StopMinutes ?? 0) > 15 && (p.StopMinutes ?? 0) <= 30).Sum(p => p.StopMinutes ?? 0), 0),
-                UpToDate = Math.Round(allDetentionData.Where(p => (p.StopMinutes ?? 0) > 15 && (p.StopMinutes ?? 0) <= 30).Sum(p => p.StopMinutes ?? 0), 0),
-                AffectedLooms = detentionLooms.Where(p => (p.StopMinutes ?? 0) > 15 && (p.StopMinutes ?? 0) <= 30).Select(p => p.LoomNo).Distinct().Count()
-            });
-            result.MajorDetentions.Add(new MajorDetentionDto
-            {
-                Type = "LabourShort",
-                Today = Math.Round(detentionLooms.Where(p => (p.StopMinutes ?? 0) > 5 && (p.StopMinutes ?? 0) <= 15).Sum(p => p.StopMinutes ?? 0), 0),
-                UpToDate = Math.Round(allDetentionData.Where(p => (p.StopMinutes ?? 0) > 5 && (p.StopMinutes ?? 0) <= 15).Sum(p => p.StopMinutes ?? 0), 0),
-                AffectedLooms = detentionLooms.Where(p => (p.StopMinutes ?? 0) > 5 && (p.StopMinutes ?? 0) <= 15).Select(p => p.LoomNo).Distinct().Count()
-            });
-            result.MajorDetentions.Add(new MajorDetentionDto
-            {
-                Type = "Other",
-                Today = Math.Round(detentionLooms.Where(p => (p.StopMinutes ?? 0) <= 5).Sum(p => p.StopMinutes ?? 0), 0),
-                UpToDate = Math.Round(allDetentionData.Where(p => (p.StopMinutes ?? 0) <= 5).Sum(p => p.StopMinutes ?? 0), 0),
-                AffectedLooms = detentionLooms.Where(p => (p.StopMinutes ?? 0) <= 5).Select(p => p.LoomNo).Distinct().Count()
-            });
-
-            return Ok(result);
-        }
 
         // ─────────────────────────────────────────────
         //  12. Monthly Loom Report

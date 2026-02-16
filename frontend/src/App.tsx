@@ -50,6 +50,8 @@ import PlaceholderReport from "./pages/reports/PlaceholderReport";
 import LoomMasterPage from "./pages/masters/LoomMasterPage";
 import SortMasterPage from "./pages/masters/SortMasterPage";
 import ShiftMasterPage from "./pages/masters/ShiftMasterPage";
+import Profile from "./pages/Profile";
+import Settings from "./pages/Settings";
 
 const queryClient = new QueryClient();
 
@@ -71,6 +73,8 @@ const App = () => (
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/users" element={<UserManagement />} />
                 <Route path="/roles" element={<RoleManagement />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route path="/settings" element={<Settings />} />
 
                 {/* Core Reports */}
                 <Route path="/reports/monthly-loom" element={<MonthlyLoomReport />} />
