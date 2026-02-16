@@ -8,7 +8,7 @@ interface Column<T> {
   header: string;
   align?: 'left' | 'center' | 'right';
   sortable?: boolean;
-  render?: (value: unknown, row: T) => React.ReactNode;
+  render?: (value: unknown, row: T, index: number) => React.ReactNode;
   highlight?: (value: unknown, row: T) => 'highest' | 'lowest' | null;
 }
 
@@ -128,7 +128,7 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
                           highlight === 'lowest' && 'bg-destructive/10 text-destructive font-semibold'
                         )}
                       >
-                        {col.render ? col.render(value, row) : String(value ?? '')}
+                        {col.render ? col.render(value, row, idx) : String(value ?? '')}
                       </td>
                     );
                   })}
@@ -161,4 +161,3 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
     </div>
   );
 }
-

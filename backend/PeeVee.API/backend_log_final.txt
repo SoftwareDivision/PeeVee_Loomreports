@@ -1,0 +1,386 @@
+Using launch settings from D:\KiranW\Projects\Peevee_Loomreports\PeeVeeLoomReports\backend\PeeVee.API\Properties\launchSettings.json...
+Building...
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (58ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [Roles] AS [r]
+              WHERE [r].[Name] = N'Administrator') THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (4ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [Roles] AS [r]
+              WHERE [r].[Name] = N'Manager') THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [Roles] AS [r]
+              WHERE [r].[Name] = N'Operator') THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [Roles] AS [r]
+              WHERE [r].[Name] = N'Viewer') THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[Description], [r].[Name]
+      FROM [Roles] AS [r]
+      WHERE [r].[Name] = N'Administrator'
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [Users] AS [u]
+              WHERE [u].[Email] = N'admin@peevee.com') THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (25ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__route_0='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [AppPages] AS [a]
+              WHERE [a].[Route] = @__route_0) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[Description], [r].[Name]
+      FROM [Roles] AS [r]
+      WHERE [r].[Name] = N'Administrator'
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT [a].[Id], [a].[Name], [a].[Route]
+      FROM [AppPages] AS [a]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__8__locals1_adminRole_Id_0='?' (DbType = Int32), @__page_Id_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [r].[Id], [r].[AppPageId], [r].[CanDelete], [r].[CanEdit], [r].[CanView], [r].[RoleId]
+      FROM [RolePermissions] AS [r]
+      WHERE [r].[RoleId] = @__8__locals1_adminRole_Id_0 AND [r].[AppPageId] = @__page_Id_1
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:5178
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Development
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: D:\KiranW\Projects\Peevee_Loomreports\PeeVeeLoomReports\backend\PeeVee.API

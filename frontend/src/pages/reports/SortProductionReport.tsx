@@ -155,7 +155,26 @@ export default function SortProductionReport() {
           </ResponsiveContainer>
         </div>
       }
-      tableView={<DataTable data={filteredData} columns={columns} keyField="sortNo" />}
+      tableView={
+        <div>
+          <DataTable
+            data={filteredData}
+            columns={[
+              { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
+              { key: 'sortNo', header: 'Sort No', sortable: true },
+              { key: 'description', header: 'Description' },
+              { key: 'totalMeters', header: 'Production', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+            ]}
+            keyField="sortNo"
+          />
+          <div className="mt-4 p-4 bg-muted/50 rounded-lg flex justify-between items-center font-semibold border border-border">
+            <span>Total Production</span>
+            <span>
+              {filteredData.reduce((acc, curr) => acc + (curr.totalMeters || 0), 0).toLocaleString()} mtrs
+            </span>
+          </div>
+        </div>
+      }
     >
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
         <ReportFilterBar

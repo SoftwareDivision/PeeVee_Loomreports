@@ -72,8 +72,10 @@ export function ReportContainer({
         </div>
 
         {/* Content */}
+        {children}
+
         {chartView && tableView ? (
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
             <TabsList className="mb-4">
               <TabsTrigger value="chart">Chart View</TabsTrigger>
               <TabsTrigger value="table">Table View</TabsTrigger>
@@ -81,9 +83,7 @@ export function ReportContainer({
             <TabsContent value="chart">{chartView}</TabsContent>
             <TabsContent value="table">{tableView}</TabsContent>
           </Tabs>
-        ) : (
-          children
-        )}
+        ) : null}
       </GlassCard>
     </motion.div>
   );

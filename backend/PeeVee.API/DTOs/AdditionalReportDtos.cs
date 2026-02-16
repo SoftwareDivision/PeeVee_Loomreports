@@ -138,6 +138,23 @@ namespace PeeVee.API.DTOs
     }
 
     // ─────────────────────────────────────────────
+    //  Shift Wise Production Report
+    // ─────────────────────────────────────────────
+    public class ShiftWiseReportDto
+    {
+        public List<ShiftWiseItemDto> Shifts { get; set; } = new();
+    }
+
+    public class ShiftWiseItemDto
+    {
+        public string Shift { get; set; } = "";
+        public double TodayProduction { get; set; }
+        public double UptoDateProduction { get; set; }
+        public double TodayEfficiency { get; set; }
+        public double UptoDateEfficiency { get; set; }
+    }
+
+    // ─────────────────────────────────────────────
     //  Dashboard Stats
     // ─────────────────────────────────────────────
     public class DashboardStatsDto

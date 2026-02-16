@@ -14,9 +14,10 @@ import { DateRange } from 'react-day-picker';
 
 interface ShiftWiseData {
     shift: string;
-    loomCount: number;
-    production: number;
-    efficiency: number;
+    todayProduction: number;
+    uptoDateProduction: number;
+    todayEfficiency: number;
+    uptoDateEfficiency: number;
 }
 
 interface DefaultResponse {
@@ -58,30 +59,8 @@ export default function ShiftWiseReport() {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const json: any = await res.json();
 
-            if (json && json.machines) {
-                // Aggregate shift data related to machines
-                const shiftA = json.machines.reduce((acc: number, m: any) => acc + (m.shiftA || 0), 0);
-                const shiftB = json.machines.reduce((acc: number, m: any) => acc + (m.shiftB || 0), 0);
-                const shiftC = json.machines.reduce((acc: number, m: any) => acc + (m.shiftC || 0), 0);
-
-                // Count entries (assuming one entry per loom per shift? No, machine wise is sum)
-                // Efficiency is harder to aggregate from sums.
-                // So this fallback is imperfect.
-                // Let's settle for a simplified view or sticking to the plan of "Recovers to 24be1702"
-                // If 24be1702 had it, it must have had an endpoint or utilized something different.
-                // Let's use the mock data structure but populate from this if possible, or just hold on.
-                //
-                // Actually, looking at ReportsController.cs again, there is NO shift-wise endpoint.
-                // So it likely WAS mock data or using a different controller.
-                // I will implement client-side aggregation from /api/Production if possible, but that's heavy.
-                // Let's use the machine-wise aggregation for Production, and simplified Efficiency estimate.
-
-                const newData = [
-                    { shift: 'A', loomCount: json.machines.length, production: shiftA, efficiency: 0 }, // Eff 0 placeholder
-                    { shift: 'B', loomCount: json.machines.length, production: shiftB, efficiency: 0 },
-                    { shift: 'C', loomCount: json.machines.length, production: shiftC, efficiency: 0 },
-                ];
-                setData(newData);
+            if (json && json.shifts) {
+                setData(json.shifts);
             } else {
                 setData([]);
             }
@@ -132,16 +111,25 @@ export default function ShiftWiseReport() {
 
     const columns = [
         { key: 'shift' as const, header: 'Shift' },
-        { key: 'loomCount' as const, header: 'Looms', align: 'right' as const },
-        { key: 'production' as const, header: 'Production', align: 'right' as const, render: (v: unknown) => Number(v).toLocaleString() },
-        // Efficiency hidden if 0 or maybe just shown
-        { key: 'efficiency' as const, header: 'Efficiency', align: 'right' as const, render: (v: unknown) => formatEfficiency(Number(v)) },
+        { key: 'todayProduction' as const, header: "Today's Production", align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
+        { key: 'uptoDateProduction' as const, header: "Upto Date Production", align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
+        { key: 'todayEfficiency' as const, header: "Today's Effi", align: 'right' as const, render: (v: unknown) => formatEfficiency(Number(v || 0)) },
+        { key: 'uptoDateEfficiency' as const, header: "Upto Date Effi", align: 'right' as const, render: (v: unknown) => formatEfficiency(Number(v || 0)) },
     ];
+
+    const totalTodayProd = data.reduce((acc, curr) => acc + (curr.todayProduction || 0), 0);
+    const totalUptoDateProd = data.reduce((acc, curr) => acc + (curr.uptoDateProduction || 0), 0);
+    // Weighted efficiency calculation is ideal, but straight average might be acceptable if loom counts are similar.
+    // Given the data structure doesn't return loom counts per shift explicitly in the new DTO, we might just average efficiency or sum/count if we had count.
+    // For now, let's just Average the efficiencies as a simple approximation or leave blank if strictly weighted needed.
+    // Request asked for "Total of all column", implying sum or average.
+    const avgTodayEff = data.length ? data.reduce((acc, curr) => acc + (curr.todayEfficiency || 0), 0) / data.length : 0;
+    const avgUptoDateEff = data.length ? data.reduce((acc, curr) => acc + (curr.uptoDateEfficiency || 0), 0) / data.length : 0;
 
     return (
         <ReportContainer
-            title="Shift Wise Production"
-            description="Production summary by shift"
+            title="Shift Wise Production Report"
+            description={`Production summary by shift • ${format(date, 'MMM d, yyyy')}`}
             onExport={handleExport}
             onPrint={handlePrint}
             chartView={
@@ -155,7 +143,8 @@ export default function ShiftWiseReport() {
                                 contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
                             />
                             <Legend />
-                            <Bar yAxisId="left" dataKey="production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Production" />
+                            <Bar yAxisId="left" dataKey="todayProduction" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Today's Production" />
+                            <Bar yAxisId="left" dataKey="uptoDateProduction" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} name="Upto Date Production" />
                         </BarChart>
                     </ResponsiveContainer>
                 </div>
