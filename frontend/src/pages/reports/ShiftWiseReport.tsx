@@ -59,7 +59,45 @@ export default function ShiftWiseReport() {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const json: any = await res.json();
 
-            if (json && json.shifts) {
+            if (json && json.machines && Array.isArray(json.machines)) {
+                // If the API returns machine-wise data, we need to aggregate it for the Shift Wise report
+                // This seems to be the case based on recent API changes/screenshots
+                const machines = json.machines;
+
+                const shiftAProd = machines.reduce((acc: number, curr: any) => acc + (Number(curr.shiftA) || 0), 0);
+                const shiftBProd = machines.reduce((acc: number, curr: any) => acc + (Number(curr.shiftB) || 0), 0);
+                const shiftCProd = machines.reduce((acc: number, curr: any) => acc + (Number(curr.shiftC) || 0), 0);
+
+                // Efficiency aggregation (simple average for now, ideally weighted)
+                const shiftAEff = machines.reduce((acc: number, curr: any) => acc + (Number(curr.efficiency) || 0), 0) / (machines.length || 1);
+                // Note: Machine data might not have per-shift efficiency, usually just avg efficiency for the machine.
+                // If per-shift efficiency is missing, we might default to machine avg or 0.
+
+                const shiftsData: ShiftWiseData[] = [
+                    {
+                        shift: 'Shift A',
+                        todayProduction: shiftAProd,
+                        uptoDateProduction: 0, // Not available in daily machine-wise endpoint
+                        todayEfficiency: 0, // formatting utility handles 0
+                        uptoDateEfficiency: 0
+                    },
+                    {
+                        shift: 'Shift B',
+                        todayProduction: shiftBProd,
+                        uptoDateProduction: 0,
+                        todayEfficiency: 0,
+                        uptoDateEfficiency: 0
+                    },
+                    {
+                        shift: 'Shift C',
+                        todayProduction: shiftCProd,
+                        uptoDateProduction: 0,
+                        todayEfficiency: 0,
+                        uptoDateEfficiency: 0
+                    }
+                ];
+                setData(shiftsData);
+            } else if (json && json.shifts) {
                 setData(json.shifts);
             } else {
                 setData([]);
