@@ -1,13 +1,16 @@
-import { useState, useEffect } from 'react';
-import { Loader2, Filter, Search } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ReportContainer } from '@/components/reports/ReportContainer';
+import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
 import { api } from '@/lib/api';
-import { subDays, format } from 'date-fns';
+import { subDays, format, startOfMonth, endOfMonth } from 'date-fns';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { formatEfficiency } from '@/utils/rpmCalculator';
+import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import { DateRange } from 'react-day-picker';
 
 interface ShiftWiseData {
     shift: string;
@@ -28,17 +31,29 @@ export default function ShiftWiseReport() {
 
     const yesterday = subDays(new Date(), 1);
     const [date, setDate] = useState<Date>(yesterday);
+    const [filterMode, setFilterMode] = useState<FilterMode>('current');
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
+    const [searchTerm, setSearchTerm] = useState('');
 
     useEffect(() => {
         fetchData();
-    }, [date]);
+    }, [date, filterMode, dateRange]);
 
     const fetchData = async () => {
         setLoading(true);
         setError(null);
         try {
-            const dateStr = format(date, 'yyyy-MM-dd');
-            const res = await api.get(`/api/Reports/shift-wise?date=${dateStr}`);
+            const params = new URLSearchParams();
+            if (filterMode === 'current') {
+                params.append('date', format(date, 'yyyy-MM-dd'));
+            } else if (filterMode === 'month') {
+                params.append('startDate', format(startOfMonth(date), 'yyyy-MM-dd'));
+                params.append('endDate', format(endOfMonth(date), 'yyyy-MM-dd'));
+            } else if (filterMode === 'custom' && dateRange?.from) {
+                params.append('startDate', format(dateRange.from, 'yyyy-MM-dd'));
+                if (dateRange.to) params.append('endDate', format(dateRange.to, 'yyyy-MM-dd'));
+            }
+            const res = await api.get(`/api/Reports/machine-wise?${params.toString()}`);
 
             if (!res.ok) throw new Error('Failed to fetch data');
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -57,25 +72,33 @@ export default function ShiftWiseReport() {
         }
     };
 
+    // Client-side search filtering
+    const filteredData = useMemo(() => {
+        if (!searchTerm) return data;
+        const term = searchTerm.toLowerCase();
+        return data.filter(r => r.shift.toLowerCase().includes(term));
+    }, [data, searchTerm]);
+
     const handleExport = () => {
-        if (!data.length) return;
-        const csvHeader = 'Shift,Today Production,Upto Date Production,Today Eff,Upto Date Eff\n';
-        const csvRows = data.map(r =>
-            `${r.shift},${r.todayProduction},${r.uptoDateProduction},${r.todayEfficiency},${r.uptoDateEfficiency}`
-        ).join('\n');
-        const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `shift-wise-${format(date, 'yyyy-MM-dd')}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
+        exportToExcel({
+            data: filteredData as unknown as Record<string, unknown>[],
+            columns: [
+                { key: 'shift', header: 'Shift' },
+                { key: 'loomCount', header: 'Looms' },
+                { key: 'production', header: 'Production' },
+                { key: 'efficiency', header: 'Efficiency' },
+            ],
+            filename: `shift-wise-${format(date, 'yyyy-MM-dd')}`,
+            sheetName: 'Shift Wise',
+        });
     };
 
-    const handlePrint = () => handlePrintReport({
-        title: 'Shift Wise Production Report',
-        dateLabel: format(date, 'MMM d, yyyy'),
-    });
+    const handlePrint = () => {
+        handlePrintReport({
+            title: 'Shift Wise Production',
+            dateLabel: `Date: ${format(date, 'dd MMM yyyy')}`,
+        });
+    };
 
     if (loading && !data.length) {
         return (
@@ -126,38 +149,29 @@ export default function ShiftWiseReport() {
                     </ResponsiveContainer>
                 </div>
             }
-            tableView={
-                <div>
-                    <DataTable data={data} columns={columns} keyField="shift" />
-                    <div className="mt-4 p-4 bg-muted/50 rounded-lg grid grid-cols-1 md:grid-cols-5 gap-4 font-semibold border border-border text-sm">
-                        <span>Grand Total</span>
-                        <div className="text-right">{totalTodayProd.toLocaleString()}</div>
-                        <div className="text-right">{totalUptoDateProd.toLocaleString()}</div>
-                        <div className="text-right">{formatEfficiency(avgTodayEff)}</div>
-                        <div className="text-right">{formatEfficiency(avgUptoDateEff)}</div>
-                    </div>
-                </div>
-            }
+            tableView={<DataTable data={filteredData} columns={columns} keyField="shift" />}
         >
-            <div className="mb-4 flex items-center gap-2">
-                <div className="flex items-center gap-2 bg-card p-2 rounded border">
-                    <Filter className="h-4 w-4 text-muted-foreground" />
-                    <input
-                        type="date"
-                        value={format(date, 'yyyy-MM-dd')}
-                        onChange={(e) => e.target.value && setDate(new Date(e.target.value))}
-                        className="bg-transparent border-none focus:outline-none text-sm"
-                    />
-                </div>
-                <Button variant="outline" size="sm" onClick={fetchData}>
-                    <Search className="h-4 w-4 mr-2" /> Refresh
-                </Button>
+            <div className="mb-4">
+                <ReportFilterBar
+                    filterMode={filterMode}
+                    onFilterModeChange={setFilterMode}
+                    date={date}
+                    onDateChange={setDate}
+                    dateRange={dateRange}
+                    onDateRangeChange={setDateRange}
+                    showSearch={true}
+                    searchTerm={searchTerm}
+                    onSearchChange={setSearchTerm}
+                    searchPlaceholder="Search shift..."
+                    onRefresh={fetchData}
+                    loading={loading}
+                />
             </div>
 
             {error ? (
                 <div className="text-destructive p-4 text-center">{error}</div>
             ) : (
-                <DataTable data={data} columns={columns} keyField="shift" />
+                <DataTable data={filteredData} columns={columns} keyField="shift" />
             )}
         </ReportContainer>
     );

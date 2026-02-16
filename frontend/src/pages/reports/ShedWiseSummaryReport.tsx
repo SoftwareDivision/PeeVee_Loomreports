@@ -23,6 +23,8 @@ export default function ShedWiseSummaryReport() {
         from: startOfMonth(new Date()),
         to: endOfMonth(new Date())
     });
+    const [shift, setShift] = useState<string>("All");
+    const [searchTerm, setSearchTerm] = useState('');
 
     const fetchData = async () => {
         setLoading(true);
@@ -30,6 +32,7 @@ export default function ShedWiseSummaryReport() {
             let dateParam = undefined;
             let startDateParam = undefined;
             let endDateParam = undefined;
+            const shiftParam = shift === "All" ? undefined : shift;
 
             if (filterMode === 'current') {
                 dateParam = format(date, 'yyyy-MM-dd');
@@ -44,7 +47,7 @@ export default function ShedWiseSummaryReport() {
                 dateParam = format(new Date(), 'yyyy-MM-dd');
             }
 
-            const result = await getShedWiseSummaryReport(dateParam, undefined, startDateParam, endDateParam);
+            const result = await getShedWiseSummaryReport(dateParam, shiftParam, startDateParam, endDateParam);
             setData(result);
         } catch (error) {
             console.error(error);
@@ -56,7 +59,7 @@ export default function ShedWiseSummaryReport() {
 
     useEffect(() => {
         fetchData();
-    }, [date, filterMode, dateRange]);
+    }, [date, filterMode, dateRange, shift]);
 
     const handleExport = () => {
         if (!data?.sheds.length) return;
@@ -77,6 +80,7 @@ export default function ShedWiseSummaryReport() {
     const handlePrint = () => handlePrintReport({
         title: 'Shed-Wise Summary Report',
         dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
+        filters: shift !== "All" ? { Shift: shift } : undefined,
     });
 
     // Chart Data Preparation
@@ -197,16 +201,21 @@ export default function ShedWiseSummaryReport() {
                 )}
 
                 <ReportFilterBar
-                    filterMode={filterMode} // Typo fix passed here
+                    filterMode={filterMode}
                     onFilterModeChange={setFilterMode}
                     date={date}
                     onDateChange={setDate}
                     dateRange={dateRange}
                     onDateRangeChange={setDateRange}
-                    showSearch={false}
+                    showSearch={true}
+                    searchTerm={searchTerm}
+                    onSearchChange={setSearchTerm}
+                    searchPlaceholder="Search shed..."
                     onRefresh={fetchData}
                     loading={loading}
-                    showShift={true} // Add Shift support if backend supports it (Yes it does)
+                    showShift={true}
+                    shift={shift}
+                    onShiftChange={setShift}
                     className=""
                 />
             </div>
