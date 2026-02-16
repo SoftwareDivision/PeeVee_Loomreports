@@ -33,15 +33,9 @@ export const CORE_REPORTS: ReportDefinition[] = [
 
 // Average Reports (8-16) - Combined into one page with tabs
 export const AVERAGE_REPORTS: ReportDefinition[] = [
-  { id: 'avg-warp-count', title: 'Average Warp Count', shortTitle: 'Warp Count', href: '/reports/averages?tab=warp-count', icon: 'Calculator', category: 'averages', requiredPermission: 'view:averages' },
-  { id: 'avg-weft-count', title: 'Average Weft Count', shortTitle: 'Weft Count', href: '/reports/averages?tab=weft-count', icon: 'Calculator', category: 'averages', requiredPermission: 'view:averages' },
-  { id: 'avg-count', title: 'Average Count', shortTitle: 'Avg Count', href: '/reports/averages?tab=count', icon: 'Calculator', category: 'averages', requiredPermission: 'view:averages' },
-  { id: 'avg-warp-glm', title: 'Average Warp GLM', shortTitle: 'Warp GLM', href: '/reports/averages?tab=warp-glm', icon: 'Ruler', category: 'averages', requiredPermission: 'view:averages' },
-  { id: 'avg-weft-glm', title: 'Average Weft GLM', shortTitle: 'Weft GLM', href: '/reports/averages?tab=weft-glm', icon: 'Ruler', category: 'averages', requiredPermission: 'view:averages' },
-  { id: 'avg-glm', title: 'Average GLM', shortTitle: 'Avg GLM', href: '/reports/averages?tab=glm', icon: 'Ruler', category: 'averages', requiredPermission: 'view:averages' },
-  { id: 'avg-warp-gsm', title: 'Average Warp GSM', shortTitle: 'Warp GSM', href: '/reports/averages?tab=warp-gsm', icon: 'Scale', category: 'averages', requiredPermission: 'view:averages' },
-  { id: 'avg-weft-gsm', title: 'Average Weft GSM', shortTitle: 'Weft GSM', href: '/reports/averages?tab=weft-gsm', icon: 'Scale', category: 'averages', requiredPermission: 'view:averages' },
-  { id: 'avg-gsm', title: 'Average GSM', shortTitle: 'Avg GSM', href: '/reports/averages?tab=gsm', icon: 'Scale', category: 'averages', requiredPermission: 'view:averages' },
+  { id: 'avg-glm', title: 'Average GLM', shortTitle: 'Avg GLM', href: '/reports/averages', icon: 'Ruler', category: 'averages', requiredPermission: 'view:averages' },
+  { id: 'avg-gsm', title: 'Average GSM', shortTitle: 'Avg GSM', href: '/reports/averages', icon: 'Scale', category: 'averages', requiredPermission: 'view:averages' },
+  { id: 'avg-count', title: 'Average Count', shortTitle: 'Avg Count', href: '/reports/averages', icon: 'Calculator', category: 'averages', requiredPermission: 'view:averages' },
 ];
 
 // Reed Space Reports (17-21) - Combined into one page
