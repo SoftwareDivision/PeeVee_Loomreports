@@ -282,7 +282,8 @@ export function Sidebar({ className }: SidebarProps) {
                   <div className="space-y-0.5 px-2">
                     {[{ to: '/masters/loom', label: 'Loom Master', icon: Cpu },
                     { to: '/masters/sort', label: 'Sort Master', icon: Layers },
-                    { to: '/masters/shift', label: 'Shift Master', icon: Timer }].map(item => {
+                    { to: '/masters/shift', label: 'Shift Master', icon: Timer },
+                    { to: '/masters/formula', label: 'Formula Master', icon: Calculator }].map(item => {
                       const allowed = canViewPage(item.to);
                       const ItemIcon = item.icon;
                       return (
@@ -318,7 +319,8 @@ export function Sidebar({ className }: SidebarProps) {
           <div className="flex flex-col gap-1 px-2">
             {[{ to: '/masters/loom', label: 'Loom Master', icon: Cpu },
             { to: '/masters/sort', label: 'Sort Master', icon: Layers },
-            { to: '/masters/shift', label: 'Shift Master', icon: Timer }].map(item => {
+            { to: '/masters/shift', label: 'Shift Master', icon: Timer },
+            { to: '/masters/formula', label: 'Formula Master', icon: Calculator }].map(item => {
               const allowed = canViewPage(item.to);
               const ItemIcon = item.icon;
               return (

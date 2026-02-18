@@ -21,6 +21,7 @@ namespace PeeVee.API.Data
         public DbSet<DetentionData> DetentionData { get; set; }
         public DbSet<KnottingGaittingData> KnottingGaittingData { get; set; }
         public DbSet<MachineProductionData> MachineProductionData { get; set; }
+        public DbSet<FormulaMaster> FormulaMaster { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

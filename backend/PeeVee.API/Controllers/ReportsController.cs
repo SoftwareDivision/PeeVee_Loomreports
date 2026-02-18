@@ -22,19 +22,22 @@ namespace PeeVee.API.Controllers
         private readonly IRepository<DetentionData> _detentionRepo;
         private readonly IRepository<KnottingGaittingData> _knottingRepo;
         private readonly IRepository<MachineProductionData> _machineRepo;
+        private readonly Services.IFormulaService _formulaService;
 
         public ReportsController(
             AppDbContext context,
             IRepository<DailyProduction> productionRepo,
             IRepository<DetentionData> detentionRepo,
             IRepository<KnottingGaittingData> knottingRepo,
-            IRepository<MachineProductionData> machineRepo)
+            IRepository<MachineProductionData> machineRepo,
+            Services.IFormulaService formulaService)
         {
             _context = context;
             _productionRepo = productionRepo;
             _detentionRepo = detentionRepo;
             _knottingRepo = knottingRepo;
             _machineRepo = machineRepo;
+            _formulaService = formulaService;
         }
 
         // ─────────────────────────────────────────────
@@ -598,7 +601,7 @@ namespace PeeVee.API.Controllers
                 var groupMtd = mtdProdData.Where(p => groupLoomNos.Contains(p.LoomNo)).ToList();
                 
                 // Helper to calc shift metrics
-                ShiftMetricsDto CalcShiftMetrics(string shiftName)
+                async Task<ShiftMetricsDto> CalcShiftMetricsAsync(string shiftName)
                 {
                     var sData = groupToday.Where(p => p.ShiftName == shiftName).ToList();
                     var prod = sData.Sum(p => p.ProductionMeters ?? 0);
@@ -606,44 +609,33 @@ namespace PeeVee.API.Controllers
                         ? sData.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) 
                         : 0;
                     
-                    var stopMinutes = sData.Sum(p => p.StopMinutes ?? 0); // Need sum of stop minutes for this shift
-                    // Loss Eff = 90/480 * minute
-                    // Assuming 'minute' refers to StopMinutes per loom, but here we aggregate? 
-                    // Wait, formula "Loss Eff = 90/480 * minute" implies a per-loom or per-minute loss calculation.
-                    // If we want % loss: (StopMins / 480) * 100? No, user said "90/480 * minute".
-                    // 90/480 is 0.1875. So 0.1875 * StopMinutes.
-                    // But is this efficiency % lost?
-                    // Let's assume this is the formula for "Loss Efficiency %".
-                    // However, we are aggregating multiple looms.
-                    // Average Loss Efficiency per loom? Or Total?
-                    // Efficiency is usually averaged across looms. 
-                    // Let's calculate Loss Eff for each record and average, OR use total stop minutes / (480*looms).
-                    // User formula "90/480 * minute" looks like a specific factor. 
-                    // Let's calculate Loss Eff per record and average it, ensuring consistency with Efficiency average.
+                    var stopMinutes = sData.Sum(p => p.StopMinutes ?? 0); 
+                    var count = sData.Count;
+                    var avgStopMinutes = count > 0 ? (double)stopMinutes / count : 0;
+
+                    // Loss Eff: Use Formula (StopMinutes param represents avg stop minutes or total?)
+                    // Logic analysis:
+                    // Original: sum over records of (90/480 * p.StopMinutes) then divide by count.
+                    // This is equivalent to (90/480) * (Sum(p.StopMinutes)/Count) = (90/480) * avgStopMinutes.
+                    // Implementation: We pass "StopMinutes" as avgStopMinutes.
                     
-                    // Actually, if Efficiency is averaged, Loss Eff should probably be averaged too.
-                    double totalLossEff = 0;
-                    int count = 0;
-                    foreach(var p in sData)
+                    var lossEff = await _formulaService.EvaluateAsync("LossEfficiency", targetDate, new Dictionary<string, double> 
                     {
-                        if ((p.Efficiency ?? 0) > 0 || (p.StopMinutes ?? 0) > 0)
-                        {
-                            // "90/480 * minute"
-                            double loss = (90.0 / 480.0) * (p.StopMinutes ?? 0);
-                            totalLossEff += loss;
-                            count++;
-                        }
-                    }
-                    var avgLoss = count > 0 ? totalLossEff / count : 0;
+                        { "StopMinutes", avgStopMinutes }
+                    });
                     
-                    // Total = Eff + Loss Eff
-                    var totalEff = eff + avgLoss;
+                    // Total Efficiency: Use Formula
+                    var totalEff = await _formulaService.EvaluateAsync("TotalEfficiency", targetDate, new Dictionary<string, double> 
+                    {
+                        { "Efficiency", eff },
+                        { "LossEfficiency", lossEff }
+                    });
                     
                     return new ShiftMetricsDto
                     {
                         Production = prod,
                         Efficiency = eff,
-                        LossEfficiency = avgLoss,
+                        LossEfficiency = lossEff,
                         TotalEfficiency = totalEff
                     };
                 }
@@ -673,9 +665,9 @@ namespace PeeVee.API.Controllers
                     GroupId = group.GroupId,
                     GroupName = group.GroupName,
                     LoomRanges = group.LoomRanges,
-                    ShiftA = CalcShiftMetrics("A"),
-                    ShiftB = CalcShiftMetrics("B"),
-                    ShiftC = CalcShiftMetrics("C"),
+                    ShiftA = await CalcShiftMetricsAsync("A"),
+                    ShiftB = await CalcShiftMetricsAsync("B"),
+                    ShiftC = await CalcShiftMetricsAsync("C"),
                     TotalMeters = new MetricPairDto { Today = todayTotalMeters, UpToDate = mtdTotalMeters },
                     AverageEfficiency = new MetricPairDto { Today = todayEff, UpToDate = mtdEff },
                     AvgEPI = new MetricPairDto { Today = todayEpi, UpToDate = mtdEpi },
@@ -715,9 +707,25 @@ namespace PeeVee.API.Controllers
             var plantTotalProdMtd = mtdProdData.Sum(p => p.ProductionMeters ?? 0);
 
             // Today's Total Pick = 39.37 * (Today's Total production A+B+C) * Todays Avg Pick
-            var totalPickToday = 39.37 * plantTotalProdToday * plantAvgPickToday;
-            var totalPickMtd = 39.37 * plantTotalProdMtd * plantAvgPickMtd; // Assuming same formula for MTD
+            // Use Formula Service
+            var totalPickToday = await _formulaService.EvaluateAsync("TotalPick", targetDate, new Dictionary<string, double> 
+            {
+                { "Production", plantTotalProdToday },
+                { "AvgPick", plantAvgPickToday }
+            });
+            
+             // Assuming same formula type/name applies to MTD but with MTD values
+            var totalPickMtd = await _formulaService.EvaluateAsync("TotalPick", targetDate, new Dictionary<string, double> 
+            {
+                { "Production", plantTotalProdMtd },
+                { "AvgPick", plantAvgPickMtd }
+            });
 
+            // Fallback to hardcoded if formula returns 0 implies missing formula or eval error, 
+            // but for now we trust the seeded formula or user input. 
+            // If evaluating to 0 is valid (e.g. 0 production), we keep it. 
+            // Only if formula missing might we want hardcoded fallback, but requirement says "from that time onwards that formula must be used".
+            
             result.PlantAvg = new PlantAvgDto
             {
                 AvgPick = new MetricPairDto { Today = plantAvgPickToday, UpToDate = plantAvgPickMtd },

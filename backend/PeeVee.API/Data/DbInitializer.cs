@@ -79,7 +79,8 @@ namespace PeeVee.API.Data
                     ("Import Data", "/import"),
                     ("Loom Master", "/masters/loom"),
                     ("Sort Master", "/masters/sort"),
-                    ("Shift Master", "/masters/shift")
+                    ("Shift Master", "/masters/shift"),
+                    ("Formula Master", "/masters/formula")
                 };
     
                 foreach (var (name, route) in pages)
@@ -115,6 +116,47 @@ namespace PeeVee.API.Data
                     await context.SaveChangesAsync();
                 }
             } catch (Exception ex) { Console.WriteLine($"Permission seeding error: {ex.Message}"); }
+
+            // 5. Seed Formula Master
+            try {
+                var formulas = new List<FormulaMaster>
+                {
+                    new FormulaMaster
+                    {
+                        Name = "TotalPick",
+                        Expression = "39.37 * Production * AvgPick",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Calculate Total Pick based on meters and average pick",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "LossEfficiency",
+                        Expression = "(90.0 / 480.0) * StopMinutes",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Calculate Loss Efficiency based on Stop Minutes (Standard: 90/480 factor)",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "TotalEfficiency",
+                        Expression = "Efficiency + LossEfficiency",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Calculate Total Efficiency (Production Eff + Loss Eff)",
+                        CreatedAt = DateTime.UtcNow
+                    }
+                };
+
+                foreach (var f in formulas)
+                {
+                    if (!await context.FormulaMaster.AnyAsync(existing => existing.Name == f.Name))
+                    {
+                        context.FormulaMaster.Add(f);
+                    }
+                }
+                await context.SaveChangesAsync();
+
+            } catch (Exception ex) { Console.WriteLine($"Formula seeding error: {ex.Message}"); }
         }
 
         // Duplicate the hash logic from AuthController for consistency

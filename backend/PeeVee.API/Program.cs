@@ -11,6 +11,7 @@ builder.Services.AddControllers();
 
 // Register Repositories
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+builder.Services.AddScoped<PeeVee.API.Services.IFormulaService, PeeVee.API.Services.FormulaService>();
 
 // Add Authentication
 builder.Services.AddAuthentication(options =>

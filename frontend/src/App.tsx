@@ -50,6 +50,7 @@ import PlaceholderReport from "./pages/reports/PlaceholderReport";
 import LoomMasterPage from "./pages/masters/LoomMasterPage";
 import SortMasterPage from "./pages/masters/SortMasterPage";
 import ShiftMasterPage from "./pages/masters/ShiftMasterPage";
+import FormulaMasterPage from "./pages/FormulaMaster";
 import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 
@@ -124,6 +125,7 @@ const App = () => (
                 <Route path="/masters/loom" element={<LoomMasterPage />} />
                 <Route path="/masters/sort" element={<SortMasterPage />} />
                 <Route path="/masters/shift" element={<ShiftMasterPage />} />
+                <Route path="/masters/formula" element={<FormulaMasterPage />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Route>

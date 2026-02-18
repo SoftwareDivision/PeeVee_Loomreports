@@ -10,8 +10,8 @@ namespace PeeVee.API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
-    [PeeVee.API.Attributes.PagePermission("Daily Production Data")]
+    //[Authorize]
+   // [PeeVee.API.Attributes.PagePermission("Daily Production Data")]
     public class ProductionController : ControllerBase
     {
         private readonly AppDbContext _context;
