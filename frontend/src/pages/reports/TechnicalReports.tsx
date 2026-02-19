@@ -8,7 +8,7 @@ import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
 import { getCountLoomReport, type CountLoomData } from '@/services/countLoomService';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts';
 
 const TABS = [
     { key: 'sort-summary', label: 'Sort Summary' },
@@ -144,13 +144,15 @@ export default function TechnicalReports() {
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <BarChart data={data[tab.key].data.slice(0, 10)}>
                                                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                                                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Sort No', position: 'insideBottom', offset: -10 }} />
+                                                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Loom Count', angle: -90, position: 'insideLeft' }} />
                                                     <Tooltip
                                                         cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
                                                         contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
                                                     />
-                                                    <Bar dataKey="value1" name={data[tab.key].data[0].value1Label || "Value"} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40} />
+                                                    <Bar dataKey="value1" name={data[tab.key].data[0].value1Label || "Value"} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40}>
+                                                        <LabelList dataKey="value1" position="top" />
+                                                    </Bar>
                                                 </BarChart>
                                             </ResponsiveContainer>
                                         </div>
@@ -162,13 +164,15 @@ export default function TechnicalReports() {
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <BarChart data={data[tab.key].data}>
                                                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                                                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Frame', position: 'insideBottom', offset: -10 }} />
+                                                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Count', angle: -90, position: 'insideLeft' }} />
                                                     <Tooltip
                                                         cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
                                                         contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
                                                     />
-                                                    <Bar dataKey="value1" name={data[tab.key].data[0].value1Label || "Value"} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40} />
+                                                    <Bar dataKey="value1" name={data[tab.key].data[0].value1Label || "Value"} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40}>
+                                                        <LabelList dataKey="value1" position="top" />
+                                                    </Bar>
                                                 </BarChart>
                                             </ResponsiveContainer>
                                         </div>

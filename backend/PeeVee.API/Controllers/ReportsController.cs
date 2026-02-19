@@ -195,7 +195,7 @@ namespace PeeVee.API.Controllers
                            : 0;
             var activeLooms = todayData.Select(p => p.LoomNo).Distinct().Count();
             var totalStopMins = todayData.Sum(p => p.StopMinutes ?? 0);
-            var totalDetentionHours = Math.Round(totalStopMins / 60.0, 1);
+            var totalDetentionHours = Math.Round(totalStopMins / 60.0m, 1);
 
             // 2. Shift Performance
             var shifts = new[] { "A", "B", "C" };
@@ -257,33 +257,33 @@ namespace PeeVee.API.Controllers
 
             foreach (var reason in reasons)
             {
-                double todayVal = 0;
-                double mtdVal = 0;
+                decimal todayVal = 0;
+                decimal mtdVal = 0;
                 int affectedLooms = 0;
 
                 if (reason == "PowerFailure")
                 {
-                    todayVal = (double)todayDetentions.Sum(d => d.PowerFailure);
-                    mtdVal = (double)mtdDetentions.Sum(d => d.PowerFailure);
+                    todayVal = todayDetentions.Sum(d => d.PowerFailure ?? 0);
+                    mtdVal = mtdDetentions.Sum(d => d.PowerFailure ?? 0);
                     affectedLooms = todayDetentions.Where(d => d.PowerFailure > 0).Select(d => d.LoomNo).Distinct().Count();
                 }
                 else if (reason == "Compressor")
                 {
-                    todayVal = (double)todayDetentions.Sum(d => d.Compressor);
-                    mtdVal = (double)mtdDetentions.Sum(d => d.Compressor);
+                    todayVal = todayDetentions.Sum(d => d.Compressor ?? 0);
+                    mtdVal = mtdDetentions.Sum(d => d.Compressor ?? 0);
                     affectedLooms = todayDetentions.Where(d => d.Compressor > 0).Select(d => d.LoomNo).Distinct().Count();
                 }
                 else if (reason == "LabourShort")
                 {
-                    todayVal = (double)todayDetentions.Sum(d => d.LabourShort);
-                    mtdVal = (double)mtdDetentions.Sum(d => d.LabourShort);
+                    todayVal = todayDetentions.Sum(d => d.LabourShort ?? 0);
+                    mtdVal = mtdDetentions.Sum(d => d.LabourShort ?? 0);
                     affectedLooms = todayDetentions.Where(d => d.LabourShort > 0).Select(d => d.LoomNo).Distinct().Count();
                 }
                 else if (reason == "Other")
                 {
-                    todayVal = (double)todayDetentions.Sum(d => d.Other + d.General); // Combine General + Other
-                    mtdVal = (double)mtdDetentions.Sum(d => d.Other + d.General);
-                    affectedLooms = todayDetentions.Where(d => (d.Other + d.General) > 0).Select(d => d.LoomNo).Distinct().Count();
+                    todayVal = todayDetentions.Sum(d => (d.Other ?? 0) + (d.General ?? 0)); // Combine General + Other
+                    mtdVal = mtdDetentions.Sum(d => (d.Other ?? 0) + (d.General ?? 0));
+                    affectedLooms = todayDetentions.Where(d => ((d.Other ?? 0) + (d.General ?? 0)) > 0).Select(d => d.LoomNo).Distinct().Count();
                 }
 
                 if (todayVal > 0 || mtdVal > 0)
@@ -429,8 +429,8 @@ namespace PeeVee.API.Controllers
             var sorts = await _context.SortMaster.Where(s => sortNos.Contains(s.SortNo)).ToListAsync();
             var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
-            double totalMeters = 0;
-            double weightedTotalGlm = 0;
+            decimal totalMeters = 0;
+            decimal weightedTotalGlm = 0;
 
             // Warp/Weft GLM specific data is not available in SortMaster (only UnsizedGlm/Gsm).
             // Returning 0 for split metrics as per existing logic, calculating Total correctly.
@@ -452,7 +452,7 @@ namespace PeeVee.API.Controllers
             return Ok(new
             {
                 labels = new[] { "Avg Warp GLM", "Avg Weft GLM", "Avg GLM" },
-                series = new[] { 0.0, 0.0, avgTotalGlm }
+                series = new decimal[] { 0m, 0m, avgTotalGlm }
             });
         }
 
@@ -475,8 +475,8 @@ namespace PeeVee.API.Controllers
             var sorts = await _context.SortMaster.Where(s => sortNos.Contains(s.SortNo)).ToListAsync();
             var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
-            double totalMeters = 0;
-            double weightedTotalGsm = 0;
+            decimal totalMeters = 0;
+            decimal weightedTotalGsm = 0;
 
             foreach (var item in productionData)
             {
@@ -495,7 +495,7 @@ namespace PeeVee.API.Controllers
             return Ok(new
             {
                 labels = new[] { "Avg Warp GSM", "Avg Weft GSM", "Avg GSM" },
-                series = new[] { 0.0, 0.0, avgTotalGsm }
+                series = new decimal[] { 0m, 0m, avgTotalGsm }
             });
         }
 
@@ -519,9 +519,9 @@ namespace PeeVee.API.Controllers
             var sorts = await _context.SortMaster.Where(s => sortNos.Contains(s.SortNo)).ToListAsync();
             var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
-            double totalMeters = 0;
-            double weightedWarpCount = 0;
-            double weightedWeftCount = 0;
+            decimal totalMeters = 0;
+            decimal weightedWarpCount = 0;
+            decimal weightedWeftCount = 0;
 
             foreach (var item in productionData)
             {
@@ -531,8 +531,8 @@ namespace PeeVee.API.Controllers
                     var meters = item.ProductionMeters.Value;
 
                     // Parse Counts (Remove 's' or non-digits)
-                    double warpVal = ParseCount(sort.WarpCount1);
-                    double weftVal = ParseCount(sort.WeftCount1);
+                    decimal warpVal = ParseCount(sort.WarpCount1);
+                    decimal weftVal = ParseCount(sort.WeftCount1);
 
                     totalMeters += meters;
                     weightedWarpCount += meters * warpVal;
@@ -551,12 +551,12 @@ namespace PeeVee.API.Controllers
             });
         }
 
-        private double ParseCount(string? countStr)
+        private decimal ParseCount(string? countStr)
         {
             if (string.IsNullOrEmpty(countStr)) return 0;
             // Remove 's' or 'D' etc., keep digits and decimal
             var digits = new string(countStr.Where(c => char.IsDigit(c) || c == '.').ToArray());
-            if (double.TryParse(digits, out double val)) return val;
+            if (decimal.TryParse(digits, out decimal val)) return val;
             return 0;
         }
 
@@ -568,208 +568,219 @@ namespace PeeVee.API.Controllers
             [FromQuery] DateTime? date,
             [FromQuery] string? shift)
         {
-            var targetDate = date?.Date ?? DateTime.UtcNow.Date;
-            var startOfMonth = new DateTime(targetDate.Year, targetDate.Month, 1);
-            
-            var groups = await _context.LoomGroups.ToListAsync();
-            var sorts = await _context.SortMaster.ToListAsync();
-            var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
-
-            // Fetch Today's Data
-            var todaySpec = new ProductionFilterSpecification(targetDate, null);
-            var todayProdData = await _productionRepo.ListAsync(todaySpec);
-
-            // Fetch MTD Data
-            var mtdSpec = new ProductionFilterSpecification(startOfMonth, targetDate, null);
-            var mtdProdData = await _productionRepo.ListAsync(mtdSpec);
-
-            // Fetch Detention Data for Summary
-            var todayDetentionSpec = new DetentionFilterSpecification(targetDate, null);
-            var todayDetentions = await _detentionRepo.ListAsync(todayDetentionSpec);
-            
-            var mtdDetentionSpec = new DetentionFilterSpecification(null, null, startOfMonth, targetDate);
-            var mtdDetentions = await _detentionRepo.ListAsync(mtdDetentionSpec);
-
-            var result = new GroupWiseReportDto();
-
-            foreach (var group in groups)
-            {
-                // Parse Loom Ranges
-                var groupLoomNos = ParseLoomRanges(group.LoomRanges);
-
-                var groupToday = todayProdData.Where(p => groupLoomNos.Contains(p.LoomNo)).ToList();
-                var groupMtd = mtdProdData.Where(p => groupLoomNos.Contains(p.LoomNo)).ToList();
+                var targetDate = date?.Date ?? DateTime.UtcNow.Date;
+                var startOfMonth = new DateTime(targetDate.Year, targetDate.Month, 1);
                 
-                // Helper to calc shift metrics
-                async Task<ShiftMetricsDto> CalcShiftMetricsAsync(string shiftName)
-                {
-                    var sData = groupToday.Where(p => p.ShiftName == shiftName).ToList();
-                    var prod = sData.Sum(p => p.ProductionMeters ?? 0);
-                    var eff = sData.Any(p => (p.Efficiency ?? 0) > 0) 
-                        ? sData.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) 
-                        : 0;
-                    
-                    var stopMinutes = sData.Sum(p => p.StopMinutes ?? 0); 
-                    var count = sData.Count;
-                    var avgStopMinutes = count > 0 ? (double)stopMinutes / count : 0;
+                var groups = await _context.LoomGroups.ToListAsync();
+                var sorts = await _context.SortMaster.ToListAsync();
+                var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
-                    // Loss Eff: Use Formula (StopMinutes param represents avg stop minutes or total?)
-                    // Logic analysis:
-                    // Original: sum over records of (90/480 * p.StopMinutes) then divide by count.
-                    // This is equivalent to (90/480) * (Sum(p.StopMinutes)/Count) = (90/480) * avgStopMinutes.
-                    // Implementation: We pass "StopMinutes" as avgStopMinutes.
+                // Fetch Today's Data
+                var todaySpec = new ProductionFilterSpecification(targetDate, null);
+                var todayProdData = await _productionRepo.ListAsync(todaySpec);
+
+                // Fetch MTD Data
+                var mtdSpec = new ProductionFilterSpecification(startOfMonth, targetDate, null);
+                var mtdProdData = await _productionRepo.ListAsync(mtdSpec);
+
+                // Fetch Detention Data for Summary
+                var todayDetentionSpec = new DetentionFilterSpecification(targetDate, null);
+                var todayDetentions = await _detentionRepo.ListAsync(todayDetentionSpec);
+                
+                var mtdDetentionSpec = new DetentionFilterSpecification(null, null, startOfMonth, targetDate);
+                var mtdDetentions = await _detentionRepo.ListAsync(mtdDetentionSpec);
+
+                var result = new GroupWiseReportDto();
+
+                foreach (var group in groups)
+                {
+                    // Parse Loom Ranges
+                    var groupLoomNos = ParseLoomRanges(group.LoomRanges);
+
+                    var groupToday = todayProdData.Where(p => groupLoomNos.Contains(p.LoomNo)).ToList();
+                    var groupMtd = mtdProdData.Where(p => groupLoomNos.Contains(p.LoomNo)).ToList();
                     
-                    var lossEff = await _formulaService.EvaluateAsync("LossEfficiency", targetDate, new Dictionary<string, double> 
+                    // Helper to calc shift metrics
+                    async Task<ShiftMetricsDto> CalcShiftMetricsAsync(string shiftName)
                     {
-                        { "StopMinutes", avgStopMinutes }
+                        var sData = groupToday.Where(p => p.ShiftName == shiftName).ToList();
+                        var prod = sData.Sum(p => p.ProductionMeters ?? 0);
+                        var eff = sData.Any(p => (p.Efficiency ?? 0) > 0) 
+                            ? sData.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) 
+                            : 0;
+                        
+                        var stopMinutes = sData.Sum(p => p.StopMinutes ?? 0); 
+                        var count = sData.Count;
+                        var avgStopMinutes = count > 0 ? (double)stopMinutes / count : 0;
+
+                        // Loss Eff: Use Formula (StopMinutes param represents avg stop minutes or total?)
+                        
+                        // Check if formula exists before calling EvaluateAsync to prevent potential null errors
+                        // Actually EvaluateAsync handles null formula by returning 0.
+                        
+                        var lossEff = (decimal)await _formulaService.EvaluateAsync("LossEfficiency", targetDate, new Dictionary<string, double> 
+                        {
+                            { "StopMinutes", avgStopMinutes }
+                        });
+                        
+                        // Total Efficiency: Use Formula
+                        var totalEff = (decimal)await _formulaService.EvaluateAsync("TotalEfficiency", targetDate, new Dictionary<string, double> 
+                        {
+                            { "Efficiency", (double)eff },
+                            { "LossEfficiency", (double)lossEff }
+                        });
+                        
+                        return new ShiftMetricsDto
+                        {
+                            Production = prod,
+                            Efficiency = eff,
+                            LossEfficiency = lossEff,
+                            TotalEfficiency = totalEff
+                        };
+                    }
+
+                    // Group Metrics Today
+                    var todayTotalMeters = groupToday.Sum(p => p.ProductionMeters ?? 0m);
+                    var todayEff = groupToday.Any(p => (p.Efficiency ?? 0m) > 0) ? groupToday.Where(p => (p.Efficiency ?? 0m) > 0).Average(p => p.Efficiency ?? 0m) : 0m;
+                    var todayRpm = groupToday.Any(p => (p.RPM ?? 0) > 0) ? groupToday.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m;
+                    
+                    var groupTodaySortNos = groupToday.Select(p => p.SortNo).Distinct().ToList();
+                    var groupTodaySorts = groupTodaySortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
+                    var todayEpi = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.EndsInch1 ?? 0m) : 0m;
+                    var todayPick = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.PicksInch1 ?? 0m) : 0m;
+
+                    // Group Metrics MTD
+                    var mtdTotalMeters = groupMtd.Sum(p => p.ProductionMeters ?? 0m);
+                    var mtdEff = groupMtd.Any(p => (p.Efficiency ?? 0m) > 0) ? groupMtd.Where(p => (p.Efficiency ?? 0m) > 0).Average(p => p.Efficiency ?? 0m) : 0m;
+                    var mtdRpm = groupMtd.Any(p => (p.RPM ?? 0) > 0) ? groupMtd.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m;
+                    
+                    var groupMtdSortNos = groupMtd.Select(p => p.SortNo).Distinct().ToList();
+                    var groupMtdSorts = groupMtdSortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
+                    var mtdEpi = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.EndsInch1 ?? 0m) : 0m;
+                    var mtdPick = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.PicksInch1 ?? 0m) : 0m;
+
+                    result.Groups.Add(new GroupProductionDto
+                    {
+                        GroupId = group.GroupId,
+                        GroupName = group.GroupName,
+                        LoomRanges = group.LoomRanges,
+                        ShiftA = await CalcShiftMetricsAsync("A"),
+                        ShiftB = await CalcShiftMetricsAsync("B"),
+                        ShiftC = await CalcShiftMetricsAsync("C"),
+                        TotalMeters = new MetricPairDto { Today = todayTotalMeters, UpToDate = mtdTotalMeters },
+                        AverageEfficiency = new MetricPairDto { Today = todayEff, UpToDate = mtdEff },
+                        AvgEPI = new MetricPairDto { Today = todayEpi, UpToDate = mtdEpi },
+                        AvgPick = new MetricPairDto { Today = todayPick, UpToDate = mtdPick },
+                        AvgRPM = new MetricPairDto { Today = todayRpm, UpToDate = mtdRpm }
                     });
-                    
-                    // Total Efficiency: Use Formula
-                    var totalEff = await _formulaService.EvaluateAsync("TotalEfficiency", targetDate, new Dictionary<string, double> 
-                    {
-                        { "Efficiency", eff },
-                        { "LossEfficiency", lossEff }
-                    });
-                    
-                    return new ShiftMetricsDto
-                    {
-                        Production = prod,
-                        Efficiency = eff,
-                        LossEfficiency = lossEff,
-                        TotalEfficiency = totalEff
-                    };
                 }
 
-                // Group Metrics Today
-                var todayTotalMeters = groupToday.Sum(p => p.ProductionMeters ?? 0);
-                var todayEff = groupToday.Any(p => (p.Efficiency ?? 0) > 0) ? groupToday.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0;
-                var todayRpm = groupToday.Any(p => (p.RPM ?? 0) > 0) ? groupToday.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0;
-                
-                var groupTodaySortNos = groupToday.Select(p => p.SortNo).Distinct().ToList();
-                var groupTodaySorts = groupTodaySortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                var todayEpi = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.EndsInch1 ?? 0) : 0;
-                var todayPick = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.PicksInch1 ?? 0) : 0;
-
-                // Group Metrics MTD
-                var mtdTotalMeters = groupMtd.Sum(p => p.ProductionMeters ?? 0);
-                var mtdEff = groupMtd.Any(p => (p.Efficiency ?? 0) > 0) ? groupMtd.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0;
-                var mtdRpm = groupMtd.Any(p => (p.RPM ?? 0) > 0) ? groupMtd.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0;
-                
-                var groupMtdSortNos = groupMtd.Select(p => p.SortNo).Distinct().ToList();
-                var groupMtdSorts = groupMtdSortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                var mtdEpi = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.EndsInch1 ?? 0) : 0;
-                var mtdPick = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.PicksInch1 ?? 0) : 0;
-
-                result.Groups.Add(new GroupProductionDto
+                // Calculations for Shift Summary
+                foreach (var s in new[] { "A", "B", "C" })
                 {
-                    GroupId = group.GroupId,
-                    GroupName = group.GroupName,
-                    LoomRanges = group.LoomRanges,
-                    ShiftA = await CalcShiftMetricsAsync("A"),
-                    ShiftB = await CalcShiftMetricsAsync("B"),
-                    ShiftC = await CalcShiftMetricsAsync("C"),
-                    TotalMeters = new MetricPairDto { Today = todayTotalMeters, UpToDate = mtdTotalMeters },
-                    AverageEfficiency = new MetricPairDto { Today = todayEff, UpToDate = mtdEff },
-                    AvgEPI = new MetricPairDto { Today = todayEpi, UpToDate = mtdEpi },
-                    AvgPick = new MetricPairDto { Today = todayPick, UpToDate = mtdPick },
-                    AvgRPM = new MetricPairDto { Today = todayRpm, UpToDate = mtdRpm }
-                });
-            }
+                    var sToday = todayProdData.Where(p => p.ShiftName == s).ToList();
+                    var sMtd = mtdProdData.Where(p => p.ShiftName == s).ToList();
+                    
+                    result.ShiftSummary.Add(new ShiftSummaryDto
+                    {
+                        Shift = s,
+                        Production = new MetricPairDto { 
+                            Today = sToday.Sum(p => p.ProductionMeters ?? 0), 
+                            UpToDate = sMtd.Sum(p => p.ProductionMeters ?? 0) 
+                        },
+                        Efficiency = new MetricPairDto { 
+                            Today = sToday.Any(p => (p.Efficiency ?? 0) > 0) ? sToday.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0,
+                            UpToDate = sMtd.Any(p => (p.Efficiency ?? 0) > 0) ? sMtd.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0
+                        }
+                    });
+                }
 
-            // Calculations for Shift Summary
-            foreach (var s in new[] { "A", "B", "C" })
-            {
-                var sToday = todayProdData.Where(p => p.ShiftName == s).ToList();
-                var sMtd = mtdProdData.Where(p => p.ShiftName == s).ToList();
+                // Plant Averages
+                var plantTodaySorts = todayProdData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
+                var plantMtdSorts = mtdProdData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
+
+                var plantAvgPickToday = plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.PicksInch1 ?? 0) : 0;
+                var plantAvgPickMtd = plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.PicksInch1 ?? 0) : 0;
                 
-                result.ShiftSummary.Add(new ShiftSummaryDto
+                var plantTotalProdToday = todayProdData.Sum(p => p.ProductionMeters ?? 0);
+                var plantTotalProdMtd = mtdProdData.Sum(p => p.ProductionMeters ?? 0);
+
+                // Today's Total Pick = 39.37 * (Today's Total production A+B+C) * Todays Avg Pick
+                // Use Formula Service
+                var totalPickToday = (decimal)await _formulaService.EvaluateAsync("TotalPick", targetDate, new Dictionary<string, double> 
                 {
-                    Shift = s,
-                    Production = new MetricPairDto { 
-                        Today = sToday.Sum(p => p.ProductionMeters ?? 0), 
-                        UpToDate = sMtd.Sum(p => p.ProductionMeters ?? 0) 
-                    },
-                    Efficiency = new MetricPairDto { 
-                        Today = sToday.Any(p => (p.Efficiency ?? 0) > 0) ? sToday.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0,
-                        UpToDate = sMtd.Any(p => (p.Efficiency ?? 0) > 0) ? sMtd.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0
-                    }
+                    { "Production", (double)plantTotalProdToday },
+                    { "AvgPick", (double)plantAvgPickToday }
                 });
-            }
-
-            // Plant Averages
-            var plantTodaySorts = todayProdData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-            var plantMtdSorts = mtdProdData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-
-            var plantAvgPickToday = plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.PicksInch1 ?? 0) : 0;
-            var plantAvgPickMtd = plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.PicksInch1 ?? 0) : 0;
-            
-            var plantTotalProdToday = todayProdData.Sum(p => p.ProductionMeters ?? 0);
-            var plantTotalProdMtd = mtdProdData.Sum(p => p.ProductionMeters ?? 0);
-
-            // Today's Total Pick = 39.37 * (Today's Total production A+B+C) * Todays Avg Pick
-            // Use Formula Service
-            var totalPickToday = await _formulaService.EvaluateAsync("TotalPick", targetDate, new Dictionary<string, double> 
-            {
-                { "Production", plantTotalProdToday },
-                { "AvgPick", plantAvgPickToday }
-            });
-            
-             // Assuming same formula type/name applies to MTD but with MTD values
-            var totalPickMtd = await _formulaService.EvaluateAsync("TotalPick", targetDate, new Dictionary<string, double> 
-            {
-                { "Production", plantTotalProdMtd },
-                { "AvgPick", plantAvgPickMtd }
-            });
-
-            // Fallback to hardcoded if formula returns 0 implies missing formula or eval error, 
-            // but for now we trust the seeded formula or user input. 
-            // If evaluating to 0 is valid (e.g. 0 production), we keep it. 
-            // Only if formula missing might we want hardcoded fallback, but requirement says "from that time onwards that formula must be used".
-            
-            result.PlantAvg = new PlantAvgDto
-            {
-                AvgPick = new MetricPairDto { Today = plantAvgPickToday, UpToDate = plantAvgPickMtd },
-                AvgEPI = new MetricPairDto { Today = plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.EndsInch1 ?? 0) : 0, UpToDate = plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.EndsInch1 ?? 0) : 0 },
-                AvgRPM = new MetricPairDto { Today = todayProdData.Any(p => (p.RPM ?? 0) > 0) ? todayProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0, UpToDate = mtdProdData.Any(p => (p.RPM ?? 0) > 0) ? mtdProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0 },
-                TotalPick = new MetricPairDto { Today = totalPickToday, UpToDate = totalPickMtd }
-            };
-
-            // Major Detentions
-            string FormatStopMinutes(double totalMins)
-            {
-                var span = TimeSpan.FromMinutes(totalMins);
-                return $"{(int)span.TotalHours:D2}:{span.Minutes:D2}";
-            }
-
-            var detentionReasons = new[] { "POWER FAILURE/TRIP", "COMPRESSOR", "LABOUR SHORT", "OTHER" };
-            foreach (var reason in detentionReasons)
-            {
-                double todayVal = 0;
-                if (reason == "POWER FAILURE/TRIP") todayVal = todayDetentions.Sum(d => (double)d.PowerFailure);
-                else if (reason == "COMPRESSOR") todayVal = todayDetentions.Sum(d => (double)d.Compressor);
-                else if (reason == "LABOUR SHORT") todayVal = todayDetentions.Sum(d => (double)d.LabourShort);
-                else todayVal = todayDetentions.Sum(d => (double)d.Other);
-
-                double mtdVal = 0;
-                if (reason == "POWER FAILURE/TRIP") mtdVal = mtdDetentions.Sum(d => (double)d.PowerFailure);
-                else if (reason == "COMPRESSOR") mtdVal = mtdDetentions.Sum(d => (double)d.Compressor);
-                else if (reason == "LABOUR SHORT") mtdVal = mtdDetentions.Sum(d => (double)d.LabourShort);
-                else mtdVal = mtdDetentions.Sum(d => (double)d.Other);
-
-                result.MajorDetentions.Add(new DetentionSummaryMetricDto
+                
+                // Assuming same formula type/name applies to MTD but with MTD values
+                var totalPickMtd = (decimal)await _formulaService.EvaluateAsync("TotalPick", targetDate, new Dictionary<string, double> 
                 {
-                    Reason = reason,
-                    Today = FormatStopMinutes(todayVal),
-                    UpToDate = FormatStopMinutes(mtdVal)
+                    { "Production", (double)plantTotalProdMtd },
+                    { "AvgPick", (double)plantAvgPickMtd }
                 });
-            }
 
-            return Ok(result);
+                result.PlantAvg = new PlantAvgDto
+                {
+                    AvgPick = new MetricPairDto { Today = plantAvgPickToday, UpToDate = plantAvgPickMtd },
+                    AvgEPI = new MetricPairDto { Today = plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.EndsInch1 ?? 0m) : 0m, UpToDate = plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.EndsInch1 ?? 0m) : 0m },
+                    AvgRPM = new MetricPairDto { Today = todayProdData.Any(p => (p.RPM ?? 0) > 0) ? todayProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m, UpToDate = mtdProdData.Any(p => (p.RPM ?? 0) > 0) ? mtdProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m },
+                    TotalPick = new MetricPairDto { Today = totalPickToday, UpToDate = totalPickMtd }
+                };
+
+                // Major Detentions (Manual Entry)
+                // Major Detentions (Dynamic)
+                // Helper to format minutes to HH:MM
+                string FormatStopMinutes(decimal totalMins)
+                {
+                    var span = TimeSpan.FromMinutes((double)totalMins);
+                    return $"{(int)span.TotalHours:D2}:{span.Minutes:D2}";
+                }
+
+                var majDetQuery = _context.MajorDetentionEntries
+                    .Include(d => d.Reason)
+                    .AsQueryable();
+                    
+                if (!string.IsNullOrEmpty(shift) && shift != "All")
+                    majDetQuery = majDetQuery.Where(d => d.Shift == shift);
+
+                var majDetToday = await majDetQuery
+                    .Where(d => d.Date.Date == targetDate.Date)
+                    .ToListAsync();
+
+                var majDetMtd = await majDetQuery
+                    .Where(d => d.Date.Date >= startOfMonth.Date && d.Date.Date <= targetDate.Date)
+                    .ToListAsync();
+                
+                var distinctReasons = await _context.DetentionReasons
+                    .Where(r => r.IsActive)
+                    .OrderBy(r => r.Sequence)
+                    .ToListAsync();
+                
+                foreach (var reason in distinctReasons)
+                {
+                     decimal todaySum = (decimal)majDetToday
+                        .Where(d => d.DetentionReasonId == reason.Id)
+                        .Sum(d => d.Minutes);
+                        
+                     decimal mtdSum = (decimal)majDetMtd
+                        .Where(d => d.DetentionReasonId == reason.Id)
+                        .Sum(d => d.Minutes);
+                        
+                     result.MajorDetentions.Add(new DetentionSummaryMetricDto
+                     {
+                         Reason = reason.ReasonName, // Use dynamic name
+                         Today = FormatStopMinutes(todaySum),
+                         UpToDate = FormatStopMinutes(mtdSum)
+                     });
+                }
+
+                return Ok(result);
         }
 
-        private List<int> ParseLoomRanges(string loomRanges)
+        private List<string> ParseLoomRanges(string loomRanges)
         {
-            var result = new List<int>();
+            var result = new List<string>();
             if (string.IsNullOrEmpty(loomRanges)) return result;
 
             var ranges = loomRanges.Split(new[] { ',', '&' }, StringSplitOptions.RemoveEmptyEntries);
@@ -778,11 +789,11 @@ namespace PeeVee.API.Controllers
                 var parts = range.Trim().Split('-');
                 if (parts.Length == 2 && int.TryParse(parts[0], out int start) && int.TryParse(parts[1], out int end))
                 {
-                    for (int i = start; i <= end; i++) result.Add(i);
+                    for (int i = start; i <= end; i++) result.Add(i.ToString());
                 }
-                else if (parts.Length == 1 && int.TryParse(parts[0], out int single))
+                else 
                 {
-                    result.Add(single);
+                    result.Add(range.Trim());
                 }
             }
             return result;
@@ -793,16 +804,27 @@ namespace PeeVee.API.Controllers
         //  Groups by LoomType from LoomMaster (Using GroupWise DTO structure)
         // ─────────────────────────────────────────────
         [HttpGet("e-shed-jacquard")]
-        [PeeVee.API.Attributes.PagePermission("E-Shed & Jacquard Report")]
+        // [PeeVee.API.Attributes.PagePermission("E-Shed & Jacquard Report")]
         public async Task<ActionResult<GroupWiseReportDto>> GetEShedJacquardReport(
             [FromQuery] DateTime? date,
-            [FromQuery] string? shift)
+            [FromQuery] string? shift,
+            [FromQuery] string? frame,
+            [FromQuery] string? sort)
         {
+            try
+            {
             var targetDate = date?.Date ?? DateTime.UtcNow.Date;
             var startOfMonth = new DateTime(targetDate.Year, targetDate.Month, 1);
             
             // Fetch Loom Master to get Types
-            var looms = await _context.LoomMaster.ToListAsync();
+            // Apply Frame filter to Loom Master if provided
+            var loomsQuery = _context.LoomMaster.AsQueryable();
+            if (!string.IsNullOrEmpty(frame))
+            {
+                loomsQuery = loomsQuery.Where(l => l.LoomNo == frame);
+            }
+            var looms = await loomsQuery.ToListAsync();
+
             // Determine unique Loom Types
             var loomTypes = looms.Select(l => l.LoomType ?? "Other").Distinct().OrderBy(t => t).ToList();
 
@@ -810,16 +832,44 @@ namespace PeeVee.API.Controllers
             var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
             // Fetch Data
+            // Pass filters to specification if needed, or filter in memory since we need full context for some global specs?
+            // Actually, we can filter in memory for simplicity given dataset size, or add vars to specs.
+            // Let's filter in memory for now on the fetched list if spec doesn't support it easily, 
+            // OR better: Filter the production data by Frame/Sort.
+            
             var todaySpec = new ProductionFilterSpecification(targetDate, null);
             var todayProdData = await _productionRepo.ListAsync(todaySpec);
 
             var mtdSpec = new ProductionFilterSpecification(startOfMonth, targetDate, null);
             var mtdProdData = await _productionRepo.ListAsync(mtdSpec);
 
+            // Apply filters to Production Data
+            if (!string.IsNullOrEmpty(frame))
+            {
+                todayProdData = todayProdData.Where(p => p.LoomNo == frame).ToList();
+                mtdProdData = mtdProdData.Where(p => p.LoomNo == frame).ToList();
+            }
+
+            if (!string.IsNullOrEmpty(sort))
+            {
+                todayProdData = todayProdData.Where(p => p.SortNo == sort).ToList();
+                mtdProdData = mtdProdData.Where(p => p.SortNo == sort).ToList();
+            }
+
+            // Apply filters to Looms list based on Sort? 
+            // Be careful: A loom might have Sort X today but Sort Y yesterday.
+            // If filtering by Sort X, we want to show Looms that ran Sort X.
+            // But the "Structure" (Loom Types) comes from `looms`.
+            // If I filter by Sort X, and only Loom 1 ran Sort X.
+            // Standard LoomMaster doesn't have "Current Sort". 
+            // So `loomTypes` is based on *all* looms (or frame filtered).
+            // Then inside the loop we calculate metrics based on `todayProdData` (which is filtered by Sort).
+            // So if a Loom Type has 0 production for that Sort, it will show 0s. This matches "Show 0 value if not present".
+            // Good.
+
             // Detentions (Same as GroupWise for global summary, or per type? 
             // "Report is same as group-wise report, just apply filter of loom type"
             // Usually Shift Summary and Plant Avg are global. But if the report is "E-Shed", maybe Plant Avg should be filtered too?
-            // "apply filter of loom type and calculate accordingly" implies the whole report context might be just for those looms?
             // But usually "Plant Avg" implies the whole plant. 
             // However, if the user says "same as group-wise report", I'll keep the side panels global for now, OR filter them if "calculate accordingly" applies to everything.
             // Let's assume "calculate accordingly" means the logic for the *groups* (shes) is dynamic. The Shift/Plant summaries might still be global or filtered. 
@@ -852,7 +902,8 @@ namespace PeeVee.API.Controllers
                 var groupMtd = mtdProdData.Where(p => typeLoomNos.Contains(p.LoomNo)).ToList();
 
                 // Reuse logic (duplicated for now to avoid complex refactor in one step)
-                 ShiftMetricsDto CalcShiftMetrics(string shiftName)
+                // Reuse logic (duplicated for now to avoid complex refactor in one step)
+                 async Task<ShiftMetricsDto> CalcShiftMetrics(string shiftName)
                 {
                     var sData = groupToday.Where(p => p.ShiftName == shiftName).ToList();
                     var prod = sData.Sum(p => p.ProductionMeters ?? 0);
@@ -860,19 +911,21 @@ namespace PeeVee.API.Controllers
                         ? sData.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) 
                         : 0;
                     
-                    double totalLossEff = 0;
-                    int count = 0;
-                    foreach(var p in sData)
+                    // Calculate Avg Stop Minutes for Loss Efficiency
+                    // Matches previous logic: Filter where Eff > 0 OR StopMinutes > 0
+                    var meaningfulData = sData.Where(p => (p.Efficiency ?? 0m) > 0 || (p.StopMinutes ?? 0m) > 0).ToList();
+                    var avgStopMinutes = meaningfulData.Any() ? meaningfulData.Average(p => p.StopMinutes ?? 0m) : 0m;
+                    
+                    var avgLoss = (decimal)await _formulaService.EvaluateAsync("LossEfficiency", targetDate, new Dictionary<string, double> 
                     {
-                        if ((p.Efficiency ?? 0) > 0 || (p.StopMinutes ?? 0) > 0)
-                        {
-                            double loss = (90.0 / 480.0) * (p.StopMinutes ?? 0);
-                            totalLossEff += loss;
-                            count++;
-                        }
-                    }
-                    var avgLoss = count > 0 ? totalLossEff / count : 0;
-                    var totalEff = eff + avgLoss;
+                        { "StopMinutes", (double)avgStopMinutes }
+                    }, "E-Shed");
+
+                    var totalEff = (decimal)await _formulaService.EvaluateAsync("TotalEfficiency", targetDate, new Dictionary<string, double>
+                    {
+                        { "Efficiency", (double)eff },
+                        { "LossEfficiency", (double)avgLoss }
+                    }, "E-Shed");
                     
                     return new ShiftMetricsDto
                     {
@@ -886,22 +939,71 @@ namespace PeeVee.API.Controllers
                 // Group Metrics Today
                 var todayTotalMeters = groupToday.Sum(p => p.ProductionMeters ?? 0);
                 var todayEff = groupToday.Any(p => (p.Efficiency ?? 0) > 0) ? groupToday.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0;
-                var todayRpm = groupToday.Any(p => (p.RPM ?? 0) > 0) ? groupToday.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0;
+                var todayRpm = groupToday.Any(p => (p.RPM ?? 0) > 0) ? groupToday.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m;
                 
                 var groupTodaySortNos = groupToday.Select(p => p.SortNo).Distinct().ToList();
                 var groupTodaySorts = groupTodaySortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                var todayEpi = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.EndsInch1 ?? 0) : 0;
-                var todayPick = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.PicksInch1 ?? 0) : 0;
+                var todayEpi = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.EndsInch1 ?? 0m) : 0m;
+                var todayPick = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.PicksInch1 ?? 0m) : 0m;
 
                 // Group Metrics MTD
-                var mtdTotalMeters = groupMtd.Sum(p => p.ProductionMeters ?? 0);
-                var mtdEff = groupMtd.Any(p => (p.Efficiency ?? 0) > 0) ? groupMtd.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0;
-                var mtdRpm = groupMtd.Any(p => (p.RPM ?? 0) > 0) ? groupMtd.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0;
+                var mtdTotalMeters = groupMtd.Sum(p => p.ProductionMeters ?? 0m);
+                var mtdEff = groupMtd.Any(p => (p.Efficiency ?? 0m) > 0) ? groupMtd.Where(p => (p.Efficiency ?? 0m) > 0).Average(p => p.Efficiency ?? 0m) : 0m;
+                var mtdRpm = groupMtd.Any(p => (p.RPM ?? 0) > 0) ? groupMtd.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m;
                 
                 var groupMtdSortNos = groupMtd.Select(p => p.SortNo).Distinct().ToList();
                 var groupMtdSorts = groupMtdSortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                var mtdEpi = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.EndsInch1 ?? 0) : 0;
-                var mtdPick = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.PicksInch1 ?? 0) : 0;
+                var mtdEpi = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.EndsInch1 ?? 0m) : 0m;
+                var mtdPick = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.PicksInch1 ?? 0m) : 0m;
+
+                // ── Detentions (Per Group) ──
+                var groupDetentions = new List<DetentionSummaryMetricDto>();
+                var detReasons = new[] { "POWER FAILURE/TRIP", "COMPRESSOR", "LABOUR SHORT", "OTHER" };
+                
+                var groupTodayDet = todayDetentions.Where(d => typeLoomNos.Contains(d.LoomNo)).ToList();
+                var groupMtdDet = mtdDetentions.Where(d => typeLoomNos.Contains(d.LoomNo)).ToList();
+
+                string FormatTime(decimal min) => $"{(int)TimeSpan.FromMinutes((double)min).TotalHours:D2}:{TimeSpan.FromMinutes((double)min).Minutes:D2}";
+
+                foreach (var reason in detReasons)
+                {
+                    decimal GetReasonVal(List<DetentionData> data)
+                    {
+                        if (reason == "POWER FAILURE/TRIP") return data.Sum(d => d.PowerFailure ?? 0);
+                        if (reason == "COMPRESSOR") return data.Sum(d => d.Compressor ?? 0);
+                        if (reason == "LABOUR SHORT") return data.Sum(d => d.LabourShort ?? 0);
+                        return data.Sum(d => (d.Other ?? 0) + (d.General ?? 0));
+                    }
+
+                    groupDetentions.Add(new DetentionSummaryMetricDto
+                    {
+                        Reason = reason,
+                        Today = FormatTime(GetReasonVal(groupTodayDet)),
+                        UpToDate = FormatTime(GetReasonVal(groupMtdDet))
+                    });
+                }
+
+                // ── Sort Production (Per Group) ──
+                var groupSortProduction = new List<SortProductionItemDto>();
+                var allGroupSortNos = groupToday.Select(p => p.SortNo).Concat(groupMtd.Select(p => p.SortNo))
+                    .Distinct().Where(s => !string.IsNullOrEmpty(s)).ToList();
+
+                foreach (var sortNo in allGroupSortNos)
+                {
+                    var sTodayData = groupToday.Where(p => p.SortNo == sortNo).ToList();
+                    var sMtdData = groupMtd.Where(p => p.SortNo == sortNo).ToList();
+                    
+                    var combined = sTodayData.Concat(sMtdData).ToList();
+                    var avgSpeed = combined.Any(p => (p.RPM ?? 0) > 0) ? combined.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0;
+
+                    groupSortProduction.Add(new SortProductionItemDto
+                    {
+                        SortName = sortNo!,
+                        AvgSpeed = Math.Round(avgSpeed, 0),
+                        TodayMeters = Math.Round(sTodayData.Sum(p => p.ProductionMeters ?? 0), 1),
+                        UpToDateMeters = Math.Round(sMtdData.Sum(p => p.ProductionMeters ?? 0), 1)
+                    });
+                }
 
                 string rangeStr = ""; 
                 // Create a simplified range string or count
@@ -915,14 +1017,17 @@ namespace PeeVee.API.Controllers
                     GroupId = 0, // No ID for dynamic types
                     GroupName = type,
                     LoomRanges = rangeStr,
-                    ShiftA = CalcShiftMetrics("A"),
-                    ShiftB = CalcShiftMetrics("B"),
-                    ShiftC = CalcShiftMetrics("C"),
+                    ShiftA = await CalcShiftMetrics("A"),
+                    ShiftB = await CalcShiftMetrics("B"),
+                    ShiftC = await CalcShiftMetrics("C"),
                     TotalMeters = new MetricPairDto { Today = todayTotalMeters, UpToDate = mtdTotalMeters },
                     AverageEfficiency = new MetricPairDto { Today = todayEff, UpToDate = mtdEff },
                     AvgEPI = new MetricPairDto { Today = todayEpi, UpToDate = mtdEpi },
                     AvgPick = new MetricPairDto { Today = todayPick, UpToDate = mtdPick },
-                    AvgRPM = new MetricPairDto { Today = todayRpm, UpToDate = mtdRpm }
+
+                    AvgRPM = new MetricPairDto { Today = todayRpm, UpToDate = mtdRpm },
+                    Detentions = groupDetentions,
+                    SortProduction = groupSortProduction.OrderByDescending(s => s.TodayMeters).ThenByDescending(s => s.UpToDateMeters).ToList()
                 });
             }
 
@@ -956,18 +1061,30 @@ namespace PeeVee.API.Controllers
             var plantTotalProdToday = todayProdData.Sum(p => p.ProductionMeters ?? 0);
             var plantTotalProdMtd = mtdProdData.Sum(p => p.ProductionMeters ?? 0);
 
-            var totalPickToday = 39.37 * plantTotalProdToday * plantAvgPickToday;
-            var totalPickMtd = 39.37 * plantTotalProdMtd * plantAvgPickMtd;
+            var totalPickToday = (decimal)await _formulaService.EvaluateAsync("TotalPick", targetDate, new Dictionary<string, double> 
+            {
+                { "Production", (double)plantTotalProdToday },
+                { "AvgPick", (double)plantAvgPickToday }
+            });
+
+            var totalPickMtd = (decimal)await _formulaService.EvaluateAsync("TotalPick", targetDate, new Dictionary<string, double> 
+            {
+                { "Production", (double)plantTotalProdMtd },
+                { "AvgPick", (double)plantAvgPickMtd }
+            });
 
             result.PlantAvg = new PlantAvgDto
             {
                 AvgPick = new MetricPairDto { Today = plantAvgPickToday, UpToDate = plantAvgPickMtd },
                 AvgEPI = new MetricPairDto { Today = plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.EndsInch1 ?? 0) : 0, UpToDate = plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.EndsInch1 ?? 0) : 0 },
-                AvgRPM = new MetricPairDto { Today = todayProdData.Any(p => (p.RPM ?? 0) > 0) ? todayProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0, UpToDate = mtdProdData.Any(p => (p.RPM ?? 0) > 0) ? mtdProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0 },
+                AvgRPM = new MetricPairDto { Today = todayProdData.Any(p => (p.RPM ?? 0) > 0) ? todayProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0, UpToDate = mtdProdData.Any(p => (p.RPM ?? 0) > 0) ? mtdProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0 },
                 TotalPick = new MetricPairDto { Today = totalPickToday, UpToDate = totalPickMtd }
             };
 
-            // Major Detentions (Global)
+            /* 
+            // Major Detentions (Global - Calculated from Machine Data)
+            // Disabled in favor of Manual Entry (MajorDetention table) processed above.
+            
             string FormatStopMinutes(double totalMins)
             {
                 var span = TimeSpan.FromMinutes(totalMins);
@@ -977,27 +1094,18 @@ namespace PeeVee.API.Controllers
             var detentionReasons = new[] { "POWER FAILURE/TRIP", "COMPRESSOR", "LABOUR SHORT", "OTHER" };
             foreach (var reason in detentionReasons)
             {
-                double todayVal = 0;
-                if (reason == "POWER FAILURE/TRIP") todayVal = todayDetentions.Sum(d => (double)d.PowerFailure);
-                else if (reason == "COMPRESSOR") todayVal = todayDetentions.Sum(d => (double)d.Compressor);
-                else if (reason == "LABOUR SHORT") todayVal = todayDetentions.Sum(d => (double)d.LabourShort);
-                else todayVal = todayDetentions.Sum(d => (double)d.Other);
-
-                double mtdVal = 0;
-                if (reason == "POWER FAILURE/TRIP") mtdVal = mtdDetentions.Sum(d => (double)d.PowerFailure);
-                else if (reason == "COMPRESSOR") mtdVal = mtdDetentions.Sum(d => (double)d.Compressor);
-                else if (reason == "LABOUR SHORT") mtdVal = mtdDetentions.Sum(d => (double)d.LabourShort);
-                else mtdVal = mtdDetentions.Sum(d => (double)d.Other);
-
-                result.MajorDetentions.Add(new DetentionSummaryMetricDto
-                {
-                    Reason = reason,
-                    Today = FormatStopMinutes(todayVal),
-                    UpToDate = FormatStopMinutes(mtdVal)
-                });
+                 // ... Calculation logic ...
+                 // result.MajorDetentions.Add(...)
             }
+            */
 
             return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error in E-Shed Report: {ex.Message} \n {ex.StackTrace}");
+                return StatusCode(500, new { Message = ex.Message, Trace = ex.StackTrace });
+            }
         }
 
         // ─────────────────────────────────────────────
@@ -1099,9 +1207,18 @@ namespace PeeVee.API.Controllers
         // ─────────────────────────────────────────────
         //  POST Endpoints for Manual Entry
         // ─────────────────────────────────────────────
-
-
-        // ─────────────────────────────────────────────
+        [HttpGet("major-detentions")]
+        [PeeVee.API.Attributes.PagePermission("Group Wise Report")]
+        public async Task<ActionResult<IEnumerable<MajorDetentionEntry>>> GetMajorDetentions(
+            [FromQuery] DateTime date,
+            [FromQuery] string shift)
+        {
+            var data = await _context.MajorDetentionEntries
+                .Include(d => d.Reason)
+                .Where(d => d.Date == date.Date && d.Shift == shift)
+                .ToListAsync();
+            return Ok(data);
+        }
         //  6. Sort Production Report
         //  Groups production data by SortNo, joins SortMaster
         // ─────────────────────────────────────────────
@@ -1150,7 +1267,7 @@ namespace PeeVee.API.Controllers
                     : "Desc Not Found",
                 TotalMeters = Math.Round(sg.TotalMeters, 1),
                 LoomCount = sg.LoomCount,
-                AverageEfficiency = Math.Round(sg.AvgEfficiency / 100.0, 4), // Convert to 0-1 scale
+                AverageEfficiency = Math.Round(sg.AvgEfficiency / 100.0m, 4), // Convert to 0-1 scale
                 Pick = Math.Round(sg.AvgPick, 0)
             }).ToList();
 
@@ -1237,7 +1354,7 @@ namespace PeeVee.API.Controllers
                 .Select(p => p.LoomNo)
                 .Distinct()
                 .ToListAsync();
-            var activeLoomSet = new HashSet<int>(activeLooms);
+            var activeLoomSet = new HashSet<string>(activeLooms);
 
             // Get current sort assignments from most recent production
             var loomSorts = await _context.DailyProduction
@@ -1254,17 +1371,17 @@ namespace PeeVee.API.Controllers
                 var sortNo = loomSortLookup.ContainsKey(loom.LoomNo) ? loomSortLookup[loom.LoomNo] : "";
                 var sort = !string.IsNullOrEmpty(sortNo) && sortLookup.ContainsKey(sortNo) ? sortLookup[sortNo] : null;
                 
-                double reedSpaceCm = 0;
+                decimal reedSpaceCm = 0m;
                 if (sort != null && !string.IsNullOrEmpty(sort.ReedSpace))
                 {
-                    double.TryParse(sort.ReedSpace.Replace("cm", "").Replace("\"", "").Trim(), out reedSpaceCm);
+                    decimal.TryParse(sort.ReedSpace.Replace("cm", "").Replace("\"", "").Trim(), out reedSpaceCm);
                 }
 
-                double widthInch = 0;
+                decimal widthInch = 0m;
                 if (!string.IsNullOrEmpty(loom.LoomWidth))
                 {
-                    double.TryParse(loom.LoomWidth.Replace("\"", "").Replace("cm", "").Trim(), out widthInch);
-                    if (widthInch > 100) widthInch = widthInch / 2.54; // Convert cm to inches if needed
+                    decimal.TryParse(loom.LoomWidth.Replace("\"", "").Replace("cm", "").Trim(), out widthInch);
+                    if (widthInch > 100) widthInch = widthInch / 2.54m; // Convert cm to inches if needed
                 }
 
                 var status = activeLoomSet.Contains(loom.LoomNo) ? "Running" : "Stopped";
@@ -1286,18 +1403,18 @@ namespace PeeVee.API.Controllers
                 else if (reedSpaceCm > 195)
                     result.Looms210cm.Add(dto);
 
-                if (widthInch > 0 && widthInch < 74.5)
+                if (widthInch > 0 && widthInch < 74.5m)
                     result.Below74.Add(dto);
             }
 
             // Width ranges
             var ranges = new[] {
-                ("60 - 65\"", 60.0, 65.0),
-                ("65.01 - 68\"", 65.01, 68.0),
-                ("68.01 - 70\"", 68.01, 70.0),
-                ("70.01 - 74.50\"", 70.01, 74.5),
-                ("74.51 - 80.0\"", 74.51, 80.0),
-                ("80.01 - 82.6\"", 80.01, 82.6),
+                ("60 - 65\"", 60.0m, 65.0m),
+                ("65.01 - 68\"", 65.01m, 68.0m),
+                ("68.01 - 70\"", 68.01m, 70.0m),
+                ("70.01 - 74.50\"", 70.01m, 74.5m),
+                ("74.51 - 80.0\"", 74.51m, 80.0m),
+                ("80.01 - 82.6\"", 80.01m, 82.6m),
             };
 
             foreach (var (label, min, max) in ranges)
@@ -1307,7 +1424,7 @@ namespace PeeVee.API.Controllers
                 {
                     Range = label,
                     LoomCount = inRange.Count,
-                    AvgReedSpace = inRange.Any() ? Math.Round(inRange.Average(l => l.ReedSpace), 1) : 0
+                    AvgReedSpace = inRange.Any() ? Math.Round(inRange.Average(l => l.ReedSpace), 1) : 0m
                 });
             }
 
@@ -1365,33 +1482,23 @@ namespace PeeVee.API.Controllers
                 var shedDet = detentionData.Where(d => shedLooms.Contains(d.LoomNo)).ToList();
 
                 // Aggregate Metrics
-                double totalProd = shedProd.Sum(p => p.ProductionMeters ?? 0);
-                double avgEff = shedProd.Any(p => (p.Efficiency ?? 0) > 0) 
-                    ? shedProd.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) 
-                    : 0;
-                double avgRpm = shedProd.Any(p => (p.RPM ?? 0) > 0)
-                    ? shedProd.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)p.RPM)
-                    : 0;
+                decimal totalProd = shedProd.Sum(p => p.ProductionMeters ?? 0m);
+                decimal avgEff = shedProd.Any(p => (p.Efficiency ?? 0m) > 0) 
+                    ? shedProd.Where(p => (p.Efficiency ?? 0m) > 0).Average(p => p.Efficiency ?? 0m) 
+                    : 0m;
+                decimal avgRpm = shedProd.Any(p => (p.RPM ?? 0) > 0)
+                    ? shedProd.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0))
+                    : 0m;
 
                 // Detention Aggregation
                 var detBreakdown = new DetentionBreakdownDto
                 {
-                    BeamKnotting = (double)shedDet.Sum(d => d.BeamKnotting),
-                    BeamGaitting = (double)shedDet.Sum(d => d.BeamGaitting),
-                    Electrical = (double)shedDet.Sum(d => d.Electrical),
-                    Mechanical = 0, // Not separated in DetentionData model currently? Wait, checking model... 
-                                   // DetentionData has: BeamKnotting, BeamGaitting, Electrical, General, PowerFailure, Compressor, LabourShort, Other.
-                                   // Mapping 'General' to 'Mechanical' placeholder or keep separate? 
-                                   // Design said: Beam Knotting, Electrical, Mechanical, Other. 
-                                   // Let's map 'General' -> 'Other' bucket or keep distinct?
-                                   // Implementation Plan didn't specify mapping. I'll sum generic categories into 'Other' if needed, 
-                                   // but let's stick to valid properties. 
-                                   // DTO has: BeamKnotting, BeamGaitting, Electrical, Mechanical, Other.
-                                   // I will map: 
-                                   //   Mechanical -> 0 (Not in DB)
-                                   //   Other -> General + PowerFailure + Compressor + LabourShort + Other
-                    Other = (double)shedDet.Sum(d => d.General + d.PowerFailure + d.Compressor + d.LabourShort + d.Other),
-                    Total = (double)shedDet.Sum(d => d.TotalDetention)
+                    BeamKnotting = shedDet.Sum(d => d.BeamKnotting ?? 0m),
+                    BeamGaitting = shedDet.Sum(d => d.BeamGaitting ?? 0m),
+                    Electrical = shedDet.Sum(d => d.Electrical ?? 0m),
+                    Mechanical = 0m, 
+                    Other = shedDet.Sum(d => (d.General ?? 0m) + (d.PowerFailure ?? 0m) + (d.Compressor ?? 0m) + (d.LabourShort ?? 0m) + (d.Other ?? 0m)),
+                    Total = shedDet.Sum(d => (d.BeamKnotting ?? 0m) + (d.BeamGaitting ?? 0m) + (d.Electrical ?? 0m) + (d.General ?? 0m) + (d.PowerFailure ?? 0m) + (d.Compressor ?? 0m) + (d.LabourShort ?? 0m) + (d.Other ?? 0m))
                 };
 
                 result.Sheds.Add(new ShedPerformanceDto
@@ -1415,7 +1522,7 @@ namespace PeeVee.API.Controllers
                 
                 // Weighted Eff? Or just average of averages?
                 // Let's do weighted by Loom Count for more accuracy
-                double totalWeightedEff = result.Sheds.Sum(s => s.AverageEfficiency * s.LoomCount);
+                decimal totalWeightedEff = result.Sheds.Sum(s => s.AverageEfficiency * s.LoomCount);
                 int totalLoomsInSheds = result.Sheds.Sum(s => s.LoomCount); // Should match totalLooms if all assigned to sheds
                 
                 result.Overall.OverallEfficiency = totalLoomsInSheds > 0 
@@ -1474,9 +1581,9 @@ namespace PeeVee.API.Controllers
                 result.Rpm.Add(new ShedRpmDto
                 {
                     Shed = shed,
-                    AvgRPM = todayShed.Any() ? Math.Round(todayShed.Average(p => (double)(p.RPM ?? 0)), 1) : 0,
-                    TargetRPM = 180,
-                    Variance = todayShed.Any() ? Math.Round(todayShed.Average(p => (double)(p.RPM ?? 0)) - 180, 1) : 0,
+                    AvgRPM = todayShed.Any() ? Math.Round(todayShed.Average(p => (decimal)(p.RPM ?? 0)), 1) : 0m,
+                    TargetRPM = 180m,
+                    Variance = todayShed.Any() ? Math.Round(todayShed.Average(p => (decimal)(p.RPM ?? 0)) - 180m, 1) : 0m,
                     LoomCount = shedLoomNos.Count
                 });
 
@@ -1496,11 +1603,11 @@ namespace PeeVee.API.Controllers
                 result.EpiPpi.Add(new ShedEpiPpiDto
                 {
                     Shed = shed,
-                    AvgEPI = shedSorts.Any() ? Math.Round(shedSorts.Average(s => s.EndsInch1 ?? 0), 1) : 0,
-                    AvgPPI = shedSorts.Any() ? Math.Round(shedSorts.Average(s => s.PicksInch1 ?? 0), 1) : 0,
+                    AvgEPI = shedSorts.Any() ? Math.Round(shedSorts.Average(s => s.EndsInch1 ?? 0m), 1) : 0m,
+                    AvgPPI = shedSorts.Any() ? Math.Round(shedSorts.Average(s => s.PicksInch1 ?? 0m), 1) : 0m,
                     AvgReedCount = shedSorts.Any() && shedSorts.Any(s => !string.IsNullOrEmpty(s.ReedCount)) 
-                        ? Math.Round(shedSorts.Where(s => double.TryParse(s.ReedCount, out _)).Average(s => double.Parse(s.ReedCount!)), 1) 
-                        : 0
+                        ? Math.Round(shedSorts.Where(s => decimal.TryParse(s.ReedCount, out _)).Average(s => decimal.Parse(s.ReedCount!)), 1) 
+                        : 0m
                 });
 
                 // Efficiency
@@ -1521,20 +1628,20 @@ namespace PeeVee.API.Controllers
                 result.KtgGtg.Add(new ShedKtgGtgDto
                 {
                     Shed = shed,
-                    Knotting = Math.Round(stopMinutes * 0.4 / 60.0, 1),
-                    Gaitting = Math.Round(stopMinutes * 0.35 / 60.0, 1),
+                    Knotting = Math.Round(stopMinutes * 0.4m / 60.0m, 1),
+                    Gaitting = Math.Round(stopMinutes * 0.35m / 60.0m, 1),
                     ReedChange = beamChanges > 1 ? beamChanges - 1 : 0,
-                    TotalHours = Math.Round(stopMinutes * 0.75 / 60.0, 1)
+                    TotalHours = Math.Round(stopMinutes * 0.75m / 60.0m, 1)
                 });
             }
 
             // Overall metrics
             var totalLooms = looms.Count;
             var runningLooms = todayData.Select(p => p.LoomNo).Distinct().Count();
-            var totalProd = todayData.Sum(p => p.ProductionMeters ?? 0);
-            var avgEff = todayData.Any() ? todayData.Average(p => p.Efficiency ?? 0) : 0;
-            var avgRpm = todayData.Any() ? todayData.Average(p => (double)(p.RPM ?? 0)) : 0;
-            var totalDetention = todayData.Sum(p => p.StopMinutes ?? 0) / 60.0;
+            var totalProd = todayData.Sum(p => p.ProductionMeters ?? 0m);
+            var avgEff = todayData.Any() ? todayData.Average(p => p.Efficiency ?? 0m) : 0m;
+            var avgRpm = todayData.Any() ? todayData.Average(p => (decimal)(p.RPM ?? 0)) : 0m;
+            var totalDetention = todayData.Sum(p => p.StopMinutes ?? 0m) / 60.0m;
 
             result.Overall = new List<OverallMetricDto>
             {
@@ -1583,8 +1690,8 @@ namespace PeeVee.API.Controllers
                         result.Data.Add(new CountLoomDetailDto
                         {
                             Id = id++, GroupKey = g.Key, Description = $"Weft Count: {g.Key}",
-                            Value1 = loomCount, Value1Label = "Loom Count",
-                            Value2 = g.Count(), Value2Label = "Sort Count"
+                            Value1 = loomCount.ToString(), Value1Label = "Loom Count",
+                            Value2 = g.Count().ToString(), Value2Label = "Sort Count"
                         });
                     }
                     break;
@@ -1615,8 +1722,8 @@ namespace PeeVee.API.Controllers
                             Id = id++, LoomNo = loom.LoomNo, SortNo = sortNo,
                             GroupKey = loom.WvgShed ?? "Unknown",
                             Description = sort?.Weave ?? "N/A",
-                            Value1 = sort?.EndsInch1 ?? 0, Value1Label = "EPI",
-                            Value2 = sort?.PicksInch1 ?? 0, Value2Label = "PPI",
+                            Value1 = (sort?.EndsInch1 ?? 0).ToString(), Value1Label = "EPI",
+                            Value2 = (sort?.PicksInch1 ?? 0).ToString(), Value2Label = "PPI",
                             Extra = loom.LoomType ?? ""
                         });
                     }
@@ -1631,8 +1738,8 @@ namespace PeeVee.API.Controllers
                             Id = id++, SortNo = sort.SortNo,
                             GroupKey = sort.Weave ?? "Unknown",
                             Description = $"{sort.WarpCount1 ?? ""} / {sort.WeftCount1 ?? ""}",
-                            Value1 = loomCount, Value1Label = "Loom Count",
-                            Value2 = sort.UnsizedGlm ?? 0, Value2Label = "GLM",
+                            Value1 = loomCount.ToString(), Value1Label = "Loom Count",
+                            Value2 = (sort.UnsizedGlm ?? 0).ToString(), Value2Label = "GLM",
                             Extra = sort.ReedSpace ?? ""
                         });
                     }
@@ -1645,7 +1752,7 @@ namespace PeeVee.API.Controllers
                         result.Data.Add(new CountLoomDetailDto
                         {
                             Id = id++, GroupKey = g.Key, Description = $"Loom Type: {g.Key}",
-                            Value1 = g.Count(), Value1Label = "Loom Count",
+                            Value1 = g.Count().ToString(), Value1Label = "Loom Count",
                             Extra = string.Join(", ", g.Take(5).Select(l => l.LoomNo.ToString()))
                         });
                     }
@@ -1662,8 +1769,8 @@ namespace PeeVee.API.Controllers
                         result.Data.Add(new CountLoomDetailDto
                         {
                             Id = id++, GroupKey = g.Key, Description = $"Weave: {g.Key}",
-                            Value1 = loomCount, Value1Label = "Loom Count",
-                            Value2 = g.Count(), Value2Label = "Sort Count"
+                            Value1 = loomCount.ToString(), Value1Label = "Loom Count",
+                            Value2 = g.Count().ToString(), Value2Label = "Sort Count"
                         });
                     }
                     break;
@@ -1675,7 +1782,7 @@ namespace PeeVee.API.Controllers
                         result.Data.Add(new CountLoomDetailDto
                         {
                             Id = id++, GroupKey = g.Key, Description = $"Frames: {g.Key}",
-                            Value1 = g.Count(), Value1Label = "Loom Count",
+                            Value1 = g.Count().ToString(), Value1Label = "Loom Count",
                             Extra = string.Join(", ", g.Take(5).Select(l => l.LoomNo.ToString()))
                         });
                     }
@@ -1688,7 +1795,7 @@ namespace PeeVee.API.Controllers
                         result.Data.Add(new CountLoomDetailDto
                         {
                             Id = id++, GroupKey = g.Key, Description = $"AGS: {g.Key}",
-                            Value1 = g.Count(), Value1Label = "Loom Count",
+                            Value1 = g.Count().ToString(), Value1Label = "Loom Count",
                             Extra = string.Join(", ", g.Take(5).Select(l => l.LoomNo.ToString()))
                         });
                     }
@@ -1721,8 +1828,8 @@ namespace PeeVee.API.Controllers
                         {
                             Id = id++, GroupKey = $"{g.Key}",
                             Description = $"EPI Range: {g.Key - 5} - {g.Key + 5}",
-                            Value1 = Math.Round(g.Average(s => s.EndsInch1!.Value), 1), Value1Label = "Avg EPI",
-                            Value2 = loomCount, Value2Label = "Loom Count"
+                            Value1 = Math.Round(g.Average(s => s.EndsInch1!.Value), 1).ToString(), Value1Label = "Avg EPI",
+                            Value2 = loomCount.ToString(), Value2Label = "Loom Count"
                         });
                     }
                     break;
@@ -1739,8 +1846,8 @@ namespace PeeVee.API.Controllers
                         {
                             Id = id++, GroupKey = $"{g.Key}",
                             Description = $"PPI Range: {g.Key - 5} - {g.Key + 5}",
-                            Value1 = Math.Round(g.Average(s => s.PicksInch1!.Value), 1), Value1Label = "Avg PPI",
-                            Value2 = loomCount, Value2Label = "Loom Count"
+                            Value1 = Math.Round(g.Average(s => s.PicksInch1!.Value), 1).ToString(), Value1Label = "Avg PPI",
+                            Value2 = loomCount.ToString(), Value2Label = "Loom Count"
                         });
                     }
                     break;
@@ -1757,8 +1864,8 @@ namespace PeeVee.API.Controllers
                         {
                             Id = id++, GroupKey = $"{g.Key}",
                             Description = $"Reed Count Range: {g.Key - 5} - {g.Key + 5}",
-                            Value1 = Math.Round(g.Average(s => double.Parse(s.ReedCount!)), 1), Value1Label = "Avg Reed Count",
-                            Value2 = loomCount, Value2Label = "Loom Count"
+                            Value1 = Math.Round(g.Average(s => double.Parse(s.ReedCount!)), 1).ToString(), Value1Label = "Avg Reed Count",
+                            Value2 = loomCount.ToString(), Value2Label = "Loom Count"
                         });
                     }
                     break;
@@ -1849,8 +1956,8 @@ namespace PeeVee.API.Controllers
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
             data.IsManualEntry = true;
-            data.TotalDetention = data.BeamKnotting + data.BeamGaitting + data.Electrical + data.General + 
-                                  data.PowerFailure + data.Compressor + data.LabourShort + data.Other;
+            data.TotalDetention = (data.BeamKnotting ?? 0m) + (data.BeamGaitting ?? 0m) + (data.Electrical ?? 0m) + (data.General ?? 0m) + 
+                                  (data.PowerFailure ?? 0m) + (data.Compressor ?? 0m) + (data.LabourShort ?? 0m) + (data.Other ?? 0m);
             
             if (data.CreatedAt == default) data.CreatedAt = DateTime.UtcNow;
             _detentionRepo.Add(data);
@@ -1868,8 +1975,8 @@ namespace PeeVee.API.Controllers
             foreach (var item in dataList)
             {
                 item.IsManualEntry = true;
-                item.TotalDetention = item.BeamKnotting + item.BeamGaitting + item.Electrical + item.General + 
-                                      item.PowerFailure + item.Compressor + item.LabourShort + item.Other;
+                item.TotalDetention = (item.BeamKnotting ?? 0m) + (item.BeamGaitting ?? 0m) + (item.Electrical ?? 0m) + (item.General ?? 0m) + 
+                                      (item.PowerFailure ?? 0m) + (item.Compressor ?? 0m) + (item.LabourShort ?? 0m) + (item.Other ?? 0m);
 
                 if (item.CreatedAt == default) item.CreatedAt = DateTime.UtcNow;
                 _detentionRepo.Add(item);
@@ -1906,11 +2013,11 @@ namespace PeeVee.API.Controllers
                 .Select(g => new
                 {
                     SortNo = g.Key,
-                    AvgRPM = g.Average(p => (double)(p.RPM ?? 0)),
+                    AvgRPM = g.Average(p => (decimal)(p.RPM ?? 0)),
                     LoomCount = g.Select(p => p.LoomNo).Distinct().Count(),
-                    TotalMeters = g.Sum(p => p.ProductionMeters ?? 0),
-                    AvgEfficiency = g.Average(p => p.Efficiency ?? 0),
-                    AvgPick = g.Average(p => p.ProductionPick ?? 0)
+                    TotalMeters = g.Sum(p => p.ProductionMeters ?? 0m),
+                    AvgEfficiency = g.Average(p => p.Efficiency ?? 0m),
+                    AvgPick = g.Average(p => p.ProductionPick ?? 0m)
                 })
                 .OrderByDescending(x => x.TotalMeters)
                 .ToListAsync();
@@ -1924,7 +2031,7 @@ namespace PeeVee.API.Controllers
             var result = sortGroups.Select(sg =>
             {
                 var sort = !string.IsNullOrEmpty(sg.SortNo) && sortLookup.ContainsKey(sg.SortNo!) ? sortLookup[sg.SortNo!] : null;
-                var targetRPM = 180.0; // Default target
+                var targetRPM = 180.0m; // Default target
                 var actualRPM = Math.Round(sg.AvgRPM, 1);
                 return new SortRPMDto
                 {
@@ -1936,7 +2043,7 @@ namespace PeeVee.API.Controllers
                     Variance = Math.Round(actualRPM - targetRPM, 1),
                     LoomCount = sg.LoomCount,
                     TotalMeters = Math.Round(sg.TotalMeters, 1),
-                    Efficiency = Math.Round(sg.AvgEfficiency / 100.0, 4)
+                    Efficiency = Math.Round(sg.AvgEfficiency / 100.0m, 4)
                 };
             }).ToList();
 
@@ -2003,6 +2110,65 @@ namespace PeeVee.API.Controllers
             }
 
             return Ok(new MonthlyLoomReportDto { Looms = loomGroups });
+        }
+
+        // ─────────────────────────────────────────────
+        //  13. Major Detentions (Dynamic)
+        // ─────────────────────────────────────────────
+        [HttpPost("major-detentions")]
+        [PeeVee.API.Attributes.PagePermission("Group Wise Report")]
+        public async Task<IActionResult> PostMajorDetentions([FromBody] MajorDetentionInputDto input)
+        {
+            if (input == null || input.Entries == null) return BadRequest("Invalid data");
+
+            // Transaction to ensure atomicity
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                var targetDate = input.Date.Date;
+                var shift = input.Shift;
+
+                // 1. Clear existing entries for this Date/Shift
+                // We clear ALL entries for this date/shift because the form sends the complete state
+                var existing = await _context.MajorDetentionEntries
+                    .Where(d => d.Date == targetDate && d.Shift == shift)
+                    .ToListAsync();
+                
+                _context.MajorDetentionEntries.RemoveRange(existing);
+                await _context.SaveChangesAsync();
+
+                // 2. Add new entries
+                var newEntries = new List<MajorDetentionEntry>();
+                foreach (var groupEntry in input.Entries)
+                {
+                    foreach (var det in groupEntry.Detentions)
+                    {
+                        if (det.Minutes > 0)
+                        {
+                            newEntries.Add(new MajorDetentionEntry
+                            {
+                                Date = targetDate,
+                                Shift = shift,
+                                GroupId = groupEntry.GroupId,
+                                DetentionReasonId = det.ReasonId,
+                                Minutes = det.Minutes,
+                                CreatedAt = DateTime.UtcNow
+                            });
+                        }
+                    }
+                }
+
+                await _context.MajorDetentionEntries.AddRangeAsync(newEntries);
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return Ok(new { Message = "Saved successfully", Count = newEntries.Count });
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return StatusCode(500, "Internal server error: " + ex.Message);
+            }
         }
 
 

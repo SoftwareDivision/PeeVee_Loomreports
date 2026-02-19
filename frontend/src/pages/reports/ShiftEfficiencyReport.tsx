@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts';
 import { GlassCard } from '@/components/ui/glass-card';
 import { ShiftCard } from '@/components/dashboard/ShiftCard';
 import { formatEfficiency } from '@/utils/rpmCalculator';
@@ -105,12 +105,16 @@ export default function ShiftEfficiencyReport() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                    <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Shift', position: 'insideBottom', offset: -10 }} />
+                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Production', angle: -90, position: 'insideLeft' }} />
                     <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px' }} />
                     <Legend />
-                    <Bar dataKey="Today Production" fill="hsl(201, 68%, 51%)" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="MTD Production" fill="hsl(36, 100%, 50%)" radius={[4, 4, 0, 0]} name="MTD Prod (Avg)" />
+                    <Bar dataKey="Today Production" fill="hsl(201, 68%, 51%)" radius={[4, 4, 0, 0]}>
+                      <LabelList dataKey="Today Production" position="top" />
+                    </Bar>
+                    <Bar dataKey="MTD Production" fill="hsl(36, 100%, 50%)" radius={[4, 4, 0, 0]} name="MTD Prod (Avg)">
+                      <LabelList dataKey="MTD Production" position="top" />
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>

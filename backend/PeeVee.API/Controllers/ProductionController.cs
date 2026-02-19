@@ -121,5 +121,73 @@ namespace PeeVee.API.Controllers
                 return StatusCode(500, $"Internal server error: {ex.Message}");
             }
         }
+
+        // PUT: api/Production/{id}
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateProduction(int id, DailyProduction production)
+        {
+            if (id != production.ProductionId)
+            {
+                return BadRequest("Production ID mismatch");
+            }
+
+            var existingProduction = await _context.DailyProduction.FindAsync(id);
+            if (existingProduction == null)
+            {
+                return NotFound($"Production record with ID {id} not found.");
+            }
+
+            // Update fields
+            existingProduction.LoomNo = production.LoomNo;
+            existingProduction.SortNo = production.SortNo;
+            existingProduction.BeamNo = production.BeamNo;
+            existingProduction.RPM = production.RPM;
+            existingProduction.Efficiency = production.Efficiency;
+            existingProduction.RunMinutes = production.RunMinutes;
+            existingProduction.StopMinutes = production.StopMinutes;
+            existingProduction.ProductionPick = production.ProductionPick;
+            existingProduction.ProductionMeters = production.ProductionMeters;
+            // Note: We typically don't allow updating Date/Shift/Id here unless specifically requested, 
+            // as those define the record's identity in this context.
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!ProductionExists(id))
+                {
+                    return NotFound();
+                }
+                else
+                {
+                    throw;
+                }
+            }
+
+            return NoContent();
+        }
+
+        // DELETE: api/Production/{id}
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteProduction(int id)
+        {
+            var production = await _context.DailyProduction.FindAsync(id);
+            if (production == null)
+            {
+                return NotFound();
+            }
+
+            _context.DailyProduction.Remove(production);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
+        private bool ProductionExists(int id)
+        {
+            return _context.DailyProduction.Any(e => e.ProductionId == id);
+        }
     }
 }

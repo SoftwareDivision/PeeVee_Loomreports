@@ -12,7 +12,7 @@ export interface User {
 // Loom & Production Types
 export interface Loom {
   id: string;
-  loomNo: number;
+  loomNo: string;
   groupId: string;
   variety: string;
   targetRPM: number;
@@ -42,7 +42,7 @@ export interface ProductionLog {
   date: string;
   shift: Shift;
   loomId: string;
-  loomNo: number;
+  loomNo: string | number;
   sortId: string;
   sortNo: string;
   meter: number;
@@ -60,7 +60,7 @@ export interface DailyProduction {
   productionId?: number;
   productionDate: string; // ISO Date
   shiftName: string;
-  loomNo: number;
+  loomNo: string;
   sortNo?: string;
   beamNo?: string;
   rpm?: number;
@@ -97,7 +97,7 @@ export interface Detention {
   id: string;
   date: string;
   loomId: string;
-  loomNo: number;
+  loomNo: string;
   shift: Shift;
   type: DetentionType;
   durationMinutes: number;
@@ -107,7 +107,7 @@ export interface Detention {
 export interface KnottingGaittingLog {
   id: string;
   loomId: string;
-  loomNo: number;
+  loomNo: string;
   date: string;
   shift: Shift;
   timeHours: number;
@@ -148,7 +148,7 @@ export type ReportType =
   | 'sort-rpm';
 
 export interface MonthlyLoomReport {
-  loomNo: number;
+  loomNo: string;
   dailyProduction: { date: string; production: number; efficiency: number }[];
   totalProduction: number;
   averageEfficiency: number;
@@ -166,7 +166,7 @@ export interface ShiftEfficiencyReport {
 }
 
 export interface DetentionSummary {
-  loomNo: number;
+  loomNo: string;
   beamKnotting: number;
   beamGaitting: number;
   electrical: number;

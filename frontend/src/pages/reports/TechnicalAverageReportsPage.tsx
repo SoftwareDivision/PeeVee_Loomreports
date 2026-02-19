@@ -8,6 +8,7 @@ import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
 import { getCountLoomReport, type CountLoomData } from '@/services/countLoomService';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts';
 
 const TABS = [
     { key: 'avg-epi', label: 'Average EPI' },
@@ -129,18 +130,67 @@ export default function TechnicalAverageReportsPage() {
                         ))}
                     </TabsList>
 
-                    {TABS.map(tab => (
-                        <TabsContent key={tab.key} value={tab.key}>
-                            {data[tab.key] ? (
-                                <>
-                                    <p className="text-sm text-muted-foreground mb-4">Total Looms: {data[tab.key].totalLooms}</p>
-                                    <DataTable data={tab.key === activeTab ? filteredData : data[tab.key].data} columns={getCols(tab.key)} keyField="id" />
-                                </>
-                            ) : (
-                                <p className="text-muted-foreground">No data available</p>
-                            )}
-                        </TabsContent>
-                    ))}
+                    {TABS.map(tab => {
+                        const tabData = data[tab.key];
+                        const chartData = tabData?.data ? tabData.data.slice(0, 15) : []; // Show chart for top 15 records
+                        const valueLabel = tabData?.data[0]?.value1Label || "Value";
+
+                        return (
+                            <TabsContent key={tab.key} value={tab.key}>
+                                {tabData ? (
+                                    <>
+                                        {/* Chart Section */}
+                                        {chartData.length > 0 && (
+                                            <div className="mb-6 h-[300px]">
+                                                <h3 className="text-sm font-medium mb-4 text-center text-muted-foreground">
+                                                    Top 15 Records by {valueLabel}
+                                                </h3>
+                                                <ResponsiveContainer width="100%" height="100%">
+                                                    <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                                                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                                                        <XAxis
+                                                            dataKey="sortNo"
+                                                            stroke="hsl(var(--muted-foreground))"
+                                                            fontSize={12}
+                                                            tickLine={false}
+                                                            axisLine={false}
+                                                            label={{ value: 'Sort No', position: 'insideBottom', offset: -10, fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
+                                                        />
+                                                        <YAxis
+                                                            stroke="hsl(var(--muted-foreground))"
+                                                            fontSize={12}
+                                                            tickLine={false}
+                                                            axisLine={false}
+                                                            label={{ value: valueLabel, angle: -90, position: 'insideLeft' }}
+                                                        />
+                                                        <Tooltip
+                                                            cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
+                                                            contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                                                        />
+                                                        <Legend verticalAlign="top" />
+                                                        <Bar
+                                                            dataKey="value1"
+                                                            name={valueLabel}
+                                                            fill="hsl(var(--primary))"
+                                                            radius={[4, 4, 0, 0]}
+                                                            barSize={40}
+                                                        >
+                                                            <LabelList dataKey="value1" position="top" />
+                                                        </Bar>
+                                                    </BarChart>
+                                                </ResponsiveContainer>
+                                            </div>
+                                        )}
+
+                                        <p className="text-sm text-muted-foreground mb-4">Total Looms: {tabData.totalLooms}</p>
+                                        <DataTable data={tab.key === activeTab ? filteredData : tabData.data} columns={getCols(tab.key)} keyField="id" />
+                                    </>
+                                ) : (
+                                    <p className="text-muted-foreground">No data available</p>
+                                )}
+                            </TabsContent>
+                        );
+                    })}
                 </Tabs>
             </GlassCard>
         </div>

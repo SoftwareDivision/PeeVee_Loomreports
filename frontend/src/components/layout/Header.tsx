@@ -52,20 +52,7 @@ export function Header() {
       <div className="flex-1 lg:pl-0 pl-12">
         <h2 className="text-lg font-semibold text-foreground">
           Welcome back, <span className="gradient-text">{userName}</span>
-        </h2>
-        <p className="text-xs text-muted-foreground flex items-center gap-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary ring-1 ring-inset ring-primary/20">
-            {userRole}
-          </span>
-          <span>
-            {new Date().toLocaleDateString('en-US', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-            })}
-          </span>
-        </p>
+        </h2>        
       </div>
 
       <div className="flex items-center gap-2">

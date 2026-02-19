@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell, ComposedChart, Area } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell, ComposedChart, Area, LabelList } from 'recharts';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { getShedWiseSummaryReport, ShedWiseSummaryDto, ShedPerformanceDto } from '@/services/reportService';
@@ -115,45 +115,62 @@ export default function ShedWiseSummaryReport() {
             chartView={
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 h-[400px]">
                     {/* Efficiency Chart */}
-                    <div className="bg-card/50 rounded-lg p-2 border">
+                    <div className="bg-card/50 rounded-lg p-2 border flex flex-col">
                         <h3 className="text-sm font-medium mb-4 text-center">Efficiency by Shed</h3>
-                        <ResponsiveContainer width="100%" height="85%">
-                            <BarChart data={effChartData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
-                                <XAxis type="number" domain={[0, 100]} stroke="hsl(var(--muted-foreground))" />
-                                <YAxis dataKey="name" type="category" width={80} stroke="hsl(var(--muted-foreground))" />
-                                <Tooltip
-                                    cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
-                                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
-                                />
-                                <Bar dataKey="Efficiency" barSize={20} radius={[0, 4, 4, 0]}>
-                                    {effChartData.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={entry.Efficiency < 80 ? '#ef4444' : entry.Efficiency < 90 ? '#f59e0b' : '#22c55e'} />
-                                    ))}
-                                </Bar>
-                            </BarChart>
-                        </ResponsiveContainer>
+                        <div className="flex-1 w-full overflow-x-auto">
+                            <div style={{ minWidth: Math.max(400, effChartData.length * 60) }} className="h-full">
+                                <ResponsiveContainer width="100%" height="85%">
+                                    <BarChart data={effChartData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                                        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
+                                        <XAxis type="number" domain={[0, 100]} stroke="hsl(var(--muted-foreground))" label={{ value: 'Efficiency %', position: 'insideBottom', offset: -10 }} />
+                                        <YAxis dataKey="name" type="category" width={80} stroke="hsl(var(--muted-foreground))" label={{ value: 'Shed', angle: -90, position: 'insideLeft' }} />
+                                        <Tooltip
+                                            cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
+                                            contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
+                                        />
+                                        <Bar dataKey="Efficiency" barSize={20} radius={[0, 4, 4, 0]}>
+                                            {effChartData.map((entry, index) => (
+                                                <Cell key={`cell-${index}`} fill={entry.Efficiency < 80 ? '#ef4444' : entry.Efficiency < 90 ? '#f59e0b' : '#22c55e'} />
+                                            ))}
+                                            <LabelList dataKey="Efficiency" position="right" formatter={(val: number) => `${val.toFixed(1)}%`} />
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
                     </div>
 
                     {/* Detention Chart */}
-                    <div className="bg-card/50 rounded-lg p-2 border">
+                    <div className="bg-card/50 rounded-lg p-2 border flex flex-col">
                         <h3 className="text-sm font-medium mb-4 text-center">Detention Breakdown (Mins)</h3>
-                        <ResponsiveContainer width="100%" height="85%">
-                            <BarChart data={detentionChartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                                <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" />
-                                <YAxis stroke="hsl(var(--muted-foreground))" />
-                                <Tooltip
-                                    cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
-                                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
-                                />
-                                <Legend />
-                                <Bar dataKey="Knotting" stackId="a" fill="#3b82f6" />
-                                <Bar dataKey="Electrical" stackId="a" fill="#f59e0b" />
-                                <Bar dataKey="Mechanical" stackId="a" fill="#ef4444" />
-                                <Bar dataKey="Other" stackId="a" fill="#64748b" />
-                            </BarChart>
-                        </ResponsiveContainer>
+                        <div className="flex-1 w-full overflow-x-auto">
+                            <div style={{ minWidth: Math.max(400, detentionChartData.length * 80) }} className="h-full">
+                                <ResponsiveContainer width="100%" height="85%">
+                                    <BarChart data={detentionChartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                                        <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" label={{ value: 'Shed', position: 'insideBottom', offset: -10 }} />
+                                        <YAxis stroke="hsl(var(--muted-foreground))" label={{ value: 'Minutes', angle: -90, position: 'insideLeft' }} />
+                                        <Tooltip
+                                            cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
+                                            contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
+                                        />
+                                        <Legend />
+                                        <Bar dataKey="Knotting" stackId="a" fill="#3b82f6">
+                                            <LabelList dataKey="Knotting" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} />
+                                        </Bar>
+                                        <Bar dataKey="Electrical" stackId="a" fill="#f59e0b">
+                                            <LabelList dataKey="Electrical" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} />
+                                        </Bar>
+                                        <Bar dataKey="Mechanical" stackId="a" fill="#ef4444">
+                                            <LabelList dataKey="Mechanical" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} />
+                                        </Bar>
+                                        <Bar dataKey="Other" stackId="a" fill="#64748b">
+                                            <LabelList dataKey="Other" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} />
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
                     </div>
                 </div>
             }

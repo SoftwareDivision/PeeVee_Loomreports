@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Download, FileSpreadsheet, Printer, Pin, PinOff } from 'lucide-react';
+import { Download, FileSpreadsheet, Printer, Pin, PinOff, ArrowLeft } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -46,6 +46,10 @@ export function ReportContainer({
             )}
           </div>
           <div className="flex items-center gap-2">
+            {/* Back Button */}
+            <Button variant="ghost" size="icon" onClick={() => window.history.back()}>
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
             {onTogglePin && (
               <Button
                 variant="ghost"

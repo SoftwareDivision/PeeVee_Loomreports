@@ -28,20 +28,30 @@ namespace PeeVee.API.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<FormulaMaster>>> GetFormulas()
         {
-            // Return all formulas, ordered by Name and EffectiveDate
+            // Return all formulas
             return await _context.FormulaMaster
                 .OrderBy(f => f.Name)
+                .ThenBy(f => f.Scope) // Group by Scope
                 .ThenByDescending(f => f.EffectiveFrom)
                 .ToListAsync();
         }
 
         // GET: api/Formulas/{name}
         [HttpGet("{name}")]
-        public async Task<ActionResult<IEnumerable<FormulaMaster>>> GetFormulaHistory(string name)
+        public async Task<ActionResult<IEnumerable<FormulaMaster>>> GetFormulaHistory(string name, [FromQuery] string? scope = null)
         {
-            return await _context.FormulaMaster
-                .Where(f => f.Name == name)
-                .OrderByDescending(f => f.EffectiveFrom)
+            var query = _context.FormulaMaster.Where(f => f.Name == name);
+            
+            if (!string.IsNullOrEmpty(scope))
+            {
+                query = query.Where(f => f.Scope == scope);
+            }
+            // If scope is empty string or "Global", we might want to filter for null/empty scope?
+            // For now let frontend handle strict filtering or just show all variations.
+            
+            return await query
+                .OrderBy(f => f.Scope)
+                .ThenByDescending(f => f.EffectiveFrom)
                 .ToListAsync();
         }
         
@@ -53,6 +63,18 @@ namespace PeeVee.API.Controllers
                 .Select(f => f.Name)
                 .Distinct()
                 .OrderBy(n => n)
+                .ToListAsync();
+        }
+
+        // GET: api/Formulas/Scopes
+        [HttpGet("scopes")]
+        public async Task<ActionResult<IEnumerable<string>>> GetDistinctScopes()
+        {
+            return await _context.FormulaMaster
+                .Where(f => !string.IsNullOrEmpty(f.Scope))
+                .Select(f => f.Scope!)
+                .Distinct()
+                .OrderBy(s => s)
                 .ToListAsync();
         }
 

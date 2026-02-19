@@ -27,6 +27,7 @@ import { Label } from '@/components/ui/label';
 import { MasterExcelUpload } from '@/components/masters/MasterExcelUpload';
 import { parseShiftMaster } from '@/utils/masterParsers';
 import { ShiftMaster } from '@/types/masters';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { toast } from 'sonner';
 import PermissionDeniedDialog from '@/components/common/PermissionDeniedDialog';
 import {
@@ -184,7 +185,9 @@ export default function ShiftMasterPage() {
             columns: [
                 { key: 'shiftName', header: 'Shift Name' },
                 { key: 'startTime', header: 'Start Time' },
+                { key: 'startUnit', header: 'Start Unit' },
                 { key: 'endTime', header: 'End Time' },
+                { key: 'endUnit', header: 'End Unit' },
             ],
             filename: `shift-master-${format(new Date(), 'yyyy-MM-dd')}`,
         });
@@ -230,27 +233,7 @@ export default function ShiftMasterPage() {
                 </div>
             </div>
 
-            {/* Overall Summary Statistics */}
-            <GlassCard className="p-4 mb-6">
-                <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Overall Summary</h3>
-                <StatsGrid columns={3}>
-                    <StatCard
-                        title="Total Shifts"
-                        value={stats.total}
-                        icon={Clock}
-                    />
-                    <StatCard
-                        title="Active Shifts"
-                        value={stats.total}
-                        subtitle="All shifts configured"
-                    />
-                    <StatCard
-                        title="Coverage"
-                        value="24h"
-                        subtitle="Full day coverage"
-                    />
-                </StatsGrid>
-            </GlassCard>
+
 
             {/* Main Table */}
             <GlassCard className="p-4">
@@ -281,8 +264,8 @@ export default function ShiftMasterPage() {
                                 paginatedShifts.map((shift) => (
                                     <TableRow key={shift.shiftId}>
                                         <TableCell className="font-medium">{shift.shiftName}</TableCell>
-                                        <TableCell>{shift.startTime}</TableCell>
-                                        <TableCell>{shift.endTime}</TableCell>
+                                        <TableCell>{shift.startTime} {shift.startUnit}</TableCell>
+                                        <TableCell>{shift.endTime} {shift.endUnit}</TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex justify-end gap-2">
                                                 <Button variant="ghost" size="icon" onClick={() => checkPermission('edit', () => handleEdit(shift))}>
@@ -329,25 +312,53 @@ export default function ShiftMasterPage() {
                         </div>
                         <div className="grid grid-cols-4 items-center gap-4">
                             <Label htmlFor="startTime" className="text-right">Start Time</Label>
-                            <Input
-                                id="startTime"
-                                type="time"
-                                step="1"
-                                value={formData.startTime}
-                                onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
-                                className="col-span-3"
-                            />
+                            <div className="col-span-3 flex gap-2">
+                                <Input
+                                    id="startTime"
+                                    type="time"
+                                    step="1"
+                                    value={formData.startTime}
+                                    onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
+                                    className="flex-1"
+                                />
+                                <Select
+                                    value={formData.startUnit}
+                                    onValueChange={(val) => setFormData({ ...formData, startUnit: val })}
+                                >
+                                    <SelectTrigger className="w-[80px]">
+                                        <SelectValue placeholder="Unit" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="AM">AM</SelectItem>
+                                        <SelectItem value="PM">PM</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
                         <div className="grid grid-cols-4 items-center gap-4">
                             <Label htmlFor="endTime" className="text-right">End Time</Label>
-                            <Input
-                                id="endTime"
-                                type="time"
-                                step="1"
-                                value={formData.endTime}
-                                onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
-                                className="col-span-3"
-                            />
+                            <div className="col-span-3 flex gap-2">
+                                <Input
+                                    id="endTime"
+                                    type="time"
+                                    step="1"
+                                    value={formData.endTime}
+                                    onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
+                                    className="flex-1"
+                                />
+                                <Select
+                                    value={formData.endUnit}
+                                    onValueChange={(val) => setFormData({ ...formData, endUnit: val })}
+                                >
+                                    <SelectTrigger className="w-[80px]">
+                                        <SelectValue placeholder="Unit" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="AM">AM</SelectItem>
+                                        <SelectItem value="PM">PM</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
                     </div>
                     <DialogFooter>

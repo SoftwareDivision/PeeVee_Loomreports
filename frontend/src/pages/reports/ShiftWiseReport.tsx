@@ -6,7 +6,7 @@ import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBa
 import { DataTable } from '@/components/reports/DataTable';
 import { api } from '@/lib/api';
 import { subDays, format, startOfMonth, endOfMonth } from 'date-fns';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts';
 import { formatEfficiency } from '@/utils/rpmCalculator';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
@@ -175,14 +175,18 @@ export default function ShiftWiseReport() {
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                            <XAxis dataKey="shift" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                            <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                            <XAxis dataKey="shift" stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Shift', position: 'insideBottom', offset: -10 }} />
+                            <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Production', angle: -90, position: 'insideLeft' }} />
                             <Tooltip
                                 contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
                             />
                             <Legend />
-                            <Bar yAxisId="left" dataKey="todayProduction" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Today's Production" />
-                            <Bar yAxisId="left" dataKey="uptoDateProduction" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} name="Upto Date Production" />
+                            <Bar yAxisId="left" dataKey="todayProduction" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Today's Production">
+                                <LabelList dataKey="todayProduction" position="top" />
+                            </Bar>
+                            <Bar yAxisId="left" dataKey="uptoDateProduction" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} name="Upto Date Production">
+                                <LabelList dataKey="uptoDateProduction" position="top" />
+                            </Bar>
                         </BarChart>
                     </ResponsiveContainer>
                 </div>

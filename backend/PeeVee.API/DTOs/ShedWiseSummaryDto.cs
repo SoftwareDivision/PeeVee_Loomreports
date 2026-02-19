@@ -14,31 +14,31 @@ namespace PeeVee.API.DTOs
         public int LoomCount { get; set; }
         
         // Key Metrics
-        public double AverageEfficiency { get; set; }
-        public double TotalProductionMeters { get; set; }
-        public double AverageRPM { get; set; }
+        public decimal AverageEfficiency { get; set; }
+        public decimal TotalProductionMeters { get; set; }
+        public decimal AverageRPM { get; set; }
         
         // Detention Metrics
-        public double TotalDetentionMinutes { get; set; }
+        public decimal TotalDetentionMinutes { get; set; }
         public DetentionBreakdownDto DetentionBreakdown { get; set; } = new DetentionBreakdownDto();
     }
 
     public class PlantPerformanceDto
     {
         public int TotalLooms { get; set; }
-        public double OverallEfficiency { get; set; }
-        public double TotalProductionAndDetention { get; set; } // Just a placeholder, maybe TotalProductionMeters?
-        public double TotalProductionMeters { get; set; }
-        public double TotalDetentionMinutes { get; set; }
+        public decimal OverallEfficiency { get; set; }
+        public decimal TotalProductionAndDetention { get; set; } // Just a placeholder, maybe TotalProductionMeters?
+        public decimal TotalProductionMeters { get; set; }
+        public decimal TotalDetentionMinutes { get; set; }
     }
 
     public class DetentionBreakdownDto
     {
-        public double BeamKnotting { get; set; }
-        public double BeamGaitting { get; set; }
-        public double Electrical { get; set; }
-        public double Mechanical { get; set; }
-        public double Other { get; set; }
-        public double Total { get; set; }
+        public decimal BeamKnotting { get; set; }
+        public decimal BeamGaitting { get; set; }
+        public decimal Electrical { get; set; }
+        public decimal Mechanical { get; set; }
+        public decimal Other { get; set; }
+        public decimal Total { get; set; }
     }
 }

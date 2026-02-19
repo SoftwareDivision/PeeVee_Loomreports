@@ -16,11 +16,11 @@ namespace PeeVee.API.Models
 
         public string? BeamNo { get; set; }
         public int? RPM { get; set; }
-        public double? Efficiency { get; set; }
-        public double? RunMinutes { get; set; }
-        public double? StopMinutes { get; set; }
-        public double? ProductionPick { get; set; }
-        public double? ProductionMeters { get; set; }
+        public decimal? Efficiency { get; set; }
+        public decimal? RunMinutes { get; set; }
+        public decimal? StopMinutes { get; set; }
+        public decimal? ProductionPick { get; set; }
+        public decimal? ProductionMeters { get; set; }
         
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }

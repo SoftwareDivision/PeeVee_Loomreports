@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts';
 import { useAuth } from '@/hooks/useAuth';
 import { ExcelImportModal } from '@/components/reports/ExcelImportModal';
 import { MachineWiseForm } from '@/components/reports/forms/MachineWiseForm';
@@ -199,14 +199,20 @@ export default function MachineWiseReport() {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <XAxis
+                dataKey="name"
+                stroke="hsl(var(--muted-foreground))"
+                fontSize={12}
+                label={{ value: 'Shift', position: 'insideBottom', offset: -10 }}
+              /><YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
               <Tooltip
                 contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
                 cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
               />
               <Legend />
-              <Bar dataKey="Production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={80} />
+              <Bar dataKey="Production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={80} >
+                <LabelList dataKey="Production" position="top" />
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>

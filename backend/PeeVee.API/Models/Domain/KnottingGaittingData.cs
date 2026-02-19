@@ -13,7 +13,7 @@ namespace PeeVee.API.Models.Domain
         public string? Shift { get; set; }
 
         [Required]
-        public int LoomNo { get; set; }
+        public string LoomNo { get; set; }
 
         [Required]
         public string Category { get; set; } // Previously ActivityType

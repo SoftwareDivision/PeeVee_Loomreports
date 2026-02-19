@@ -8,9 +8,10 @@ import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts';
 import { GlassCard } from '@/components/ui/glass-card';
 import { LoomGroupForm } from '@/components/reports/forms/LoomGroupForm';
+import { MajorDetentionForm } from '@/components/reports/forms/MajorDetentionForm';
 import { DateRange } from 'react-day-picker';
 
 // --- Types ---
@@ -77,6 +78,7 @@ export default function GroupWiseReport() {
   });
   const [shift, setShift] = useState<string>('All');
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isDetentionOpen, setIsDetentionOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
@@ -90,18 +92,6 @@ export default function GroupWiseReport() {
 
       if (filterMode === 'current') {
         url += `date=${format(date, 'yyyy-MM-dd')}`;
-      } else if (filterMode === 'month') {
-        // Month mode usually sends a date in that month, backend handles it? 
-        // Or start/end of month. Let's stick to how other reports do it if possible, 
-        // but GroupWise might be specific. 
-        // For now, let's assume it supports the standard date param or range.
-        // Actually, looking at the code I replaced, it was `?date=...`.
-        // If I restore range, I need to know if API supports it.
-        // If not, I'll just enable the UI for "Current" and maybe distinct "Shift" if applicable.
-        // The user said "filters for table's add filters".
-        // I'll assume they want the standard bar. 
-        // I will implement the standard query params construction.
-        url += `date=${format(date, 'yyyy-MM-dd')}`; // Fallback/Current
       } else if (filterMode === 'month') {
         url += `startDate=${format(startOfMonth(date), 'yyyy-MM-dd')}&endDate=${format(endOfMonth(date), 'yyyy-MM-dd')}`;
       } else if (filterMode === 'custom' && dateRange?.from) {
@@ -213,32 +203,60 @@ export default function GroupWiseReport() {
 
       {/* Chart Section */}
       {data?.groups && data.groups.length > 0 && (
-        <div className="mb-6 h-[350px]">
-          <GlassCard className="p-4 h-full">
+        <div className="mb-6 h-[350px] w-full max-w-full">
+          <GlassCard className="p-4 h-full flex flex-col overflow-hidden">
             <h3 className="text-sm font-medium mb-4">Production by Group & Shift</h3>
-            <ResponsiveContainer width="100%" height="90%">
-              <BarChart
-                data={data.groups.map(g => ({
-                  name: g.groupName,
-                  'Shift A': g.shiftA.production,
-                  'Shift B': g.shiftB.production,
-                  'Shift C': g.shiftC.production,
-                }))}
-                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                <Tooltip
-                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
-                  cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
-                />
-                <Legend />
-                <Bar dataKey="Shift A" stackId="a" fill="#3b82f6" />
-                <Bar dataKey="Shift B" stackId="a" fill="#f59e0b" />
-                <Bar dataKey="Shift C" stackId="a" fill="#10b981" />
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="flex-1 w-full min-w-0 overflow-x-auto pb-2">
+              <div style={{ minWidth: Math.max(1000, data.groups.length * 100) }} className="h-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={data.groups.map(g => ({
+                      name: g.groupName,
+                      'Shift A': g.shiftA.production,
+                      'Shift B': g.shiftB.production,
+                      'Shift C': g.shiftC.production,
+                    }))}
+                    margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Group Name', position: 'insideBottom', offset: -10 }} />
+                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Production', angle: -90, position: 'insideLeft' }} />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                      cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
+                    />
+                    <Legend />
+                    <Bar dataKey="Shift A" stackId="a" fill="#3b82f6" >
+                      <LabelList
+                        dataKey="Shift A"
+                        position="center"
+                        fill="white"
+                        fontSize={11}
+                        formatter={(val: number) => val > 0 ? val.toFixed(0) : ''}
+                      />
+                    </Bar>
+                    <Bar dataKey="Shift B" stackId="a" fill="#f59e0b" >
+                      <LabelList
+                        dataKey="Shift B"
+                        position="center"
+                        fill="white"
+                        fontSize={11}
+                        formatter={(val: number) => val > 0 ? val.toFixed(0) : ''}
+                      />
+                    </Bar>
+                    <Bar dataKey="Shift C" stackId="a" fill="#10b981" >
+                      <LabelList
+                        dataKey="Shift C"
+                        position="center"
+                        fill="white"
+                        fontSize={11}
+                        formatter={(val: number) => val > 0 ? val.toFixed(0) : ''}
+                      />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
           </GlassCard>
         </div>
       )}
@@ -411,8 +429,14 @@ export default function GroupWiseReport() {
 
           {/* Major Detentions */}
           <div className="border border-red-200 dark:border-red-900 bg-white dark:bg-slate-900 rounded-sm overflow-hidden shadow-sm">
-            <div className="bg-red-50 dark:bg-red-950 p-2 border-b border-red-200 dark:border-red-900">
-              <h3 className="text-xs font-bold text-red-600 dark:text-red-400">Major Detentions (HH:MM)</h3>
+            <div
+              className="bg-red-50 dark:bg-red-950 p-2 border-b border-red-200 dark:border-red-900 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors"
+              onClick={() => setIsDetentionOpen(true)}
+            >
+              <h3 className="text-xs font-bold text-red-600 dark:text-red-400 flex items-center justify-between">
+                Major Detentions (HH:MM)
+                <Plus className="h-3 w-3" />
+              </h3>
             </div>
             <table className="w-full text-[10px]">
               <thead>
@@ -430,6 +454,27 @@ export default function GroupWiseReport() {
                     <td className="p-1 text-right font-mono text-slate-500">{m.upToDate}</td>
                   </tr>
                 ))}
+
+                {/* Total Row */}
+                {data?.majorDetentions && data.majorDetentions.length > 0 && (() => {
+                  const calculateTotal = (key: 'today' | 'upToDate') => {
+                    const totalMinutes = data!.majorDetentions.reduce((acc, curr) => {
+                      const [h, m] = (curr[key] || "0:0").split(':').map(Number);
+                      return acc + (h || 0) * 60 + (m || 0);
+                    }, 0);
+                    const h = Math.floor(totalMinutes / 60);
+                    const m = totalMinutes % 60;
+                    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+                  };
+
+                  return (
+                    <tr className="bg-red-50 dark:bg-red-950/30 font-bold border-t border-red-200 dark:border-red-900">
+                      <td className="p-1 pl-2">Total</td>
+                      <td className="p-1 text-right font-mono text-red-600 dark:text-red-400">{calculateTotal('today')}</td>
+                      <td className="p-1 text-right font-mono text-slate-500">{calculateTotal('upToDate')}</td>
+                    </tr>
+                  );
+                })()}
               </tbody>
             </table>
           </div>
@@ -440,6 +485,13 @@ export default function GroupWiseReport() {
         isOpen={isAddOpen}
         onClose={() => setIsAddOpen(false)}
         onSubmit={handleAddGroup}
+      />
+
+      <MajorDetentionForm
+        isOpen={isDetentionOpen}
+        onClose={() => setIsDetentionOpen(false)}
+        defaultDate={date}
+        onSuccess={fetchData}
       />
     </ReportContainer>
   );

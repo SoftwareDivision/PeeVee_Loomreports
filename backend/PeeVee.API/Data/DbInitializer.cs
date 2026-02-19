@@ -157,6 +157,38 @@ namespace PeeVee.API.Data
                 await context.SaveChangesAsync();
 
             } catch (Exception ex) { Console.WriteLine($"Formula seeding error: {ex.Message}"); }
+
+            // 6. Seed/Update Shift Master (from Excel Analysis)
+            try
+            {
+                var shifts = new List<ShiftMaster>
+                {
+                    new ShiftMaster { ShiftName = "A", StartTime = new TimeSpan(7, 30, 0), StartUnit = "AM", EndTime = new TimeSpan(15, 30, 0), EndUnit = "PM" },
+                    new ShiftMaster { ShiftName = "B", StartTime = new TimeSpan(15, 30, 0), StartUnit = "PM", EndTime = new TimeSpan(23, 30, 0), EndUnit = "PM" },
+                    new ShiftMaster { ShiftName = "C", StartTime = new TimeSpan(23, 30, 0), StartUnit = "PM", EndTime = new TimeSpan(7, 30, 0), EndUnit = "AM" }
+                };
+
+                foreach (var s in shifts)
+                {
+                    var existing = await context.ShiftMaster.FirstOrDefaultAsync(x => x.ShiftName == s.ShiftName);
+                    if (existing == null)
+                    {
+                        context.ShiftMaster.Add(s);
+                    }
+                    else
+                    {
+                        // Update existing to match Excel
+                        existing.StartTime = s.StartTime;
+                        existing.StartUnit = s.StartUnit;
+                        existing.EndTime = s.EndTime;
+                        existing.EndUnit = s.EndUnit;
+                        // existing.BreakDurationMinutes = null; // Property removed
+                        // existing.TotalHours = null; // Property removed
+                    }
+                }
+                await context.SaveChangesAsync();
+            }
+            catch (Exception ex) { Console.WriteLine($"Shift seeding error: {ex.Message}"); }
         }
 
         // Duplicate the hash logic from AuthController for consistency

@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell, LabelList } from 'recharts';
 import { getGLMData, getGSMData, getAVGCountData, ExternalReportResponse } from '@/services/reportService';
 import { DateRange } from 'react-day-picker';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -130,17 +130,28 @@ export default function AverageReportsPage() {
                 <div className="bg-card/50 rounded-lg p-6 border h-[400px]">
                     <h3 className="text-sm font-medium mb-6 text-center">Warp vs Weft Comparison</h3>
                     <ResponsiveContainer width="100%" height="90%">
-                        <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                        <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                            <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" />
-                            <YAxis stroke="hsl(var(--muted-foreground))" />
+                            <XAxis
+                                dataKey="name"
+                                stroke="hsl(var(--muted-foreground))"
+                                label={{ value: 'Metrics', position: 'insideBottom', offset: -10 }}
+                            />
+                            <YAxis
+                                stroke="hsl(var(--muted-foreground))"
+                                label={{ value: 'Value', angle: -90, position: 'insideLeft' }}
+                            />
                             <Tooltip
                                 cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
                                 contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
                             />
                             <Legend verticalAlign="top" height={36} />
-                            <Bar dataKey="Warp" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={40} />
-                            <Bar dataKey="Weft" fill="#f59e0b" radius={[4, 4, 0, 0]} barSize={40} />
+                            <Bar dataKey="Warp" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={40}>
+                                <LabelList dataKey="Warp" position="top" />
+                            </Bar>
+                            <Bar dataKey="Weft" fill="#f59e0b" radius={[4, 4, 0, 0]} barSize={40}>
+                                <LabelList dataKey="Weft" position="top" />
+                            </Bar>
                         </BarChart>
                     </ResponsiveContainer>
                 </div>

@@ -11,7 +11,7 @@ export const uploadProductionData = async (data: ProductionLog[]): Promise<Produ
     const payload: DailyProduction[] = data.map(log => ({
         productionDate: log.date,
         shiftName: log.shift,
-        loomNo: log.loomNo,
+        loomNo: log.loomNo.toString(),
         sortNo: log.sortNo,
         beamNo: log.beamNo || '',
         rpm: Math.round(log.rpmCalculated || 0),
@@ -27,4 +27,23 @@ export const uploadProductionData = async (data: ProductionLog[]): Promise<Produ
         throw new Error('Failed to upload production data');
     }
     return await response.json();
+};
+
+export const getProductions = async (date?: string, shift?: string): Promise<DailyProduction[]> => {
+    const params = new URLSearchParams();
+    if (date) params.append('date', date);
+    if (shift) params.append('shift', shift);
+
+    const response = await api.get(`/api/Production?${params.toString()}`);
+    if (!response.ok) {
+        throw new Error('Failed to fetch production data');
+    }
+    return await response.json();
+};
+
+export const updateProduction = async (id: number, data: DailyProduction): Promise<void> => {
+    const response = await api.put(`/api/Production/${id}`, data);
+    if (!response.ok) {
+        throw new Error('Failed to update production record');
+    }
 };

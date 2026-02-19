@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell, LabelList } from 'recharts';
 
 interface MajorDetention {
     type: string;
@@ -88,23 +88,28 @@ export default function MajorDetentionsReport() {
             onPrint={handlePrint}
             chartView={
                 <div className="h-[350px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={detentions} layout="vertical" margin={{ top: 20, right: 30, left: 40, bottom: 5 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-                            <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                            <YAxis dataKey="type" type="category" stroke="hsl(var(--muted-foreground))" fontSize={12} width={100} />
-                            <Tooltip
-                                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
-                                cursor={{ fill: 'hsl(var(--primary)/0.1)' }}
-                            />
-                            <Legend />
-                            <Bar dataKey="today" name="Today (min)" radius={[0, 4, 4, 0]}>
-                                {detentions.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={barColors[entry.type] || barColors.Other} />
-                                ))}
-                            </Bar>
-                        </BarChart>
-                    </ResponsiveContainer>
+                    <div className="h-[350px] w-full overflow-x-auto">
+                        <div style={{ minWidth: Math.max(800, detentions.length * 100) }} className="h-full">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={detentions} layout="vertical" margin={{ top: 20, right: 30, left: 40, bottom: 5 }}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+                                    <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Duration (min)', position: 'insideBottom', offset: -10 }} />
+                                    <YAxis dataKey="type" type="category" stroke="hsl(var(--muted-foreground))" fontSize={12} width={100} label={{ value: 'Detention Type', angle: -90, position: 'insideLeft' }} />
+                                    <Tooltip
+                                        contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+                                        cursor={{ fill: 'hsl(var(--primary)/0.1)' }}
+                                    />
+                                    <Legend />
+                                    <Bar dataKey="today" name="Today (min)" radius={[0, 4, 4, 0]}>
+                                        {detentions.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={barColors[entry.type] || barColors.Other} />
+                                        ))}
+                                        <LabelList dataKey="today" position="right" />
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
                 </div>
             }
             tableView={

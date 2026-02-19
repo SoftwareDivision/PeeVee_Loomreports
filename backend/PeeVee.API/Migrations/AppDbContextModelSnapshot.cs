@@ -57,26 +57,27 @@ namespace PeeVee.API.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<double?>("Efficiency")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("Efficiency")
+                        .HasColumnType("decimal(18,2)");
 
-                    b.Property<int>("LoomNo")
-                        .HasColumnType("int");
+                    b.Property<string>("LoomNo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("ProductionDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<double?>("ProductionMeters")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("ProductionMeters")
+                        .HasColumnType("decimal(18,2)");
 
-                    b.Property<double?>("ProductionPick")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("ProductionPick")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int?>("RPM")
                         .HasColumnType("int");
 
-                    b.Property<double?>("RunMinutes")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("RunMinutes")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("ShiftName")
                         .IsRequired()
@@ -85,8 +86,8 @@ namespace PeeVee.API.Migrations
                     b.Property<string>("SortNo")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<double?>("StopMinutes")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("StopMinutes")
+                        .HasColumnType("decimal(18,2)");
 
                     b.HasKey("ProductionId");
 
@@ -101,13 +102,13 @@ namespace PeeVee.API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("BeamGaitting")
+                    b.Property<decimal?>("BeamGaitting")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<decimal>("BeamKnotting")
+                    b.Property<decimal?>("BeamKnotting")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<decimal>("Compressor")
+                    b.Property<decimal?>("Compressor")
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<DateTime>("CreatedAt")
@@ -116,25 +117,26 @@ namespace PeeVee.API.Migrations
                     b.Property<DateTime>("Date")
                         .HasColumnType("datetime2");
 
-                    b.Property<decimal>("Electrical")
+                    b.Property<decimal?>("Electrical")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<decimal>("General")
+                    b.Property<decimal?>("General")
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<bool>("IsManualEntry")
                         .HasColumnType("bit");
 
-                    b.Property<decimal>("LabourShort")
+                    b.Property<decimal?>("LabourShort")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<int>("LoomNo")
-                        .HasColumnType("int");
+                    b.Property<string>("LoomNo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
-                    b.Property<decimal>("Other")
+                    b.Property<decimal?>("Other")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<decimal>("PowerFailure")
+                    b.Property<decimal?>("PowerFailure")
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<string>("Remarks")
@@ -150,6 +152,30 @@ namespace PeeVee.API.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("DetentionData");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.Domain.DetentionReason", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ReasonName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DetentionReasons");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.FormulaMaster", b =>
@@ -178,6 +204,10 @@ namespace PeeVee.API.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Scope")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.HasKey("Id");
 
@@ -208,8 +238,9 @@ namespace PeeVee.API.Migrations
                     b.Property<bool>("IsManualEntry")
                         .HasColumnType("bit");
 
-                    b.Property<int>("LoomNo")
-                        .HasColumnType("int");
+                    b.Property<string>("LoomNo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Remarks")
                         .HasColumnType("nvarchar(max)");
@@ -263,8 +294,9 @@ namespace PeeVee.API.Migrations
                     b.Property<string>("Ags")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("LoomNo")
-                        .HasColumnType("int");
+                    b.Property<string>("LoomNo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("LoomType")
                         .HasColumnType("nvarchar(max)");
@@ -322,6 +354,43 @@ namespace PeeVee.API.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("MachineProductionData");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.Domain.MajorDetentionEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DetentionReasonId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("int");
+
+                    b.Property<double>("Minutes")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Shift")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DetentionReasonId");
+
+                    b.HasIndex("GroupId");
+
+                    b.ToTable("MajorDetentionEntries");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.RolePermissions", b =>
@@ -385,11 +454,11 @@ namespace PeeVee.API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ShiftId"));
 
-                    b.Property<double?>("BreakDurationMinutes")
-                        .HasColumnType("float");
-
                     b.Property<TimeSpan?>("EndTime")
                         .HasColumnType("time");
+
+                    b.Property<string>("EndUnit")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ShiftName")
                         .IsRequired()
@@ -398,8 +467,8 @@ namespace PeeVee.API.Migrations
                     b.Property<TimeSpan?>("StartTime")
                         .HasColumnType("time");
 
-                    b.Property<double?>("TotalHours")
-                        .HasColumnType("float");
+                    b.Property<string>("StartUnit")
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("ShiftId");
 
@@ -420,11 +489,11 @@ namespace PeeVee.API.Migrations
                     b.Property<string>("Direction")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<double?>("EndsInch1")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("EndsInch1")
+                        .HasColumnType("decimal(18,2)");
 
-                    b.Property<double?>("EndsInch2")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("EndsInch2")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("HsnCode")
                         .HasColumnType("nvarchar(max)");
@@ -432,14 +501,14 @@ namespace PeeVee.API.Migrations
                     b.Property<string>("NoOfEndsDent")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<double?>("PicksInch1")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("PicksInch1")
+                        .HasColumnType("decimal(18,2)");
 
-                    b.Property<double?>("PicksInch2")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("PicksInch2")
+                        .HasColumnType("decimal(18,2)");
 
-                    b.Property<double?>("PicksInch3")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("PicksInch3")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("ReedCount")
                         .HasColumnType("nvarchar(max)");
@@ -454,11 +523,11 @@ namespace PeeVee.API.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
-                    b.Property<double?>("UnsizedGlm")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("UnsizedGlm")
+                        .HasColumnType("decimal(18,2)");
 
-                    b.Property<double?>("UnsizedGsm")
-                        .HasColumnType("float");
+                    b.Property<decimal?>("UnsizedGsm")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("WarpBlendPer1")
                         .HasColumnType("nvarchar(max)");
@@ -569,6 +638,25 @@ namespace PeeVee.API.Migrations
                     b.HasIndex("RoleId");
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.Domain.MajorDetentionEntry", b =>
+                {
+                    b.HasOne("PeeVee.API.Models.Domain.DetentionReason", "Reason")
+                        .WithMany()
+                        .HasForeignKey("DetentionReasonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PeeVee.API.Models.Domain.LoomGroups", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Reason");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.RolePermissions", b =>

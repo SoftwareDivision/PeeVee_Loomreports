@@ -15,10 +15,10 @@ namespace PeeVee.API.DTOs
     public class ReedSpaceLoomDto
     {
         public int Id { get; set; }
-        public int LoomNo { get; set; }
+        public string LoomNo { get; set; }
         public string SortNo { get; set; } = "";
-        public double ReedSpace { get; set; }
-        public double WidthInch { get; set; }
+        public decimal ReedSpace { get; set; }
+        public decimal WidthInch { get; set; }
         public string Status { get; set; } = "Running";
     }
 
@@ -26,7 +26,7 @@ namespace PeeVee.API.DTOs
     {
         public string Range { get; set; } = "";
         public int LoomCount { get; set; }
-        public double AvgReedSpace { get; set; }
+        public decimal AvgReedSpace { get; set; }
     }
 
     // ─────────────────────────────────────────────
@@ -45,51 +45,51 @@ namespace PeeVee.API.DTOs
     public class ShedRpmDto
     {
         public string Shed { get; set; } = "";
-        public double AvgRPM { get; set; }
-        public double TargetRPM { get; set; }
-        public double Variance { get; set; }
+        public decimal AvgRPM { get; set; }
+        public decimal TargetRPM { get; set; }
+        public decimal Variance { get; set; }
         public int LoomCount { get; set; }
     }
 
     public class ShedProductionSummaryDto
     {
         public string Shed { get; set; } = "";
-        public double Today { get; set; }
-        public double Mtd { get; set; }
-        public double Ytd { get; set; }
-        public double AvgDaily { get; set; }
+        public decimal Today { get; set; }
+        public decimal Mtd { get; set; }
+        public decimal Ytd { get; set; }
+        public decimal AvgDaily { get; set; }
     }
 
     public class ShedEpiPpiDto
     {
         public string Shed { get; set; } = "";
-        public double AvgEPI { get; set; }
-        public double AvgPPI { get; set; }
-        public double AvgReedCount { get; set; }
+        public decimal AvgEPI { get; set; }
+        public decimal AvgPPI { get; set; }
+        public decimal AvgReedCount { get; set; }
     }
 
     public class ShedEfficiencyDto
     {
         public string Shed { get; set; } = "";
-        public double Today { get; set; }
-        public double Mtd { get; set; }
-        public double Target { get; set; }
+        public decimal Today { get; set; }
+        public decimal Mtd { get; set; }
+        public decimal Target { get; set; }
         public string Trend { get; set; } = "stable";
     }
 
     public class ShedKtgGtgDto
     {
         public string Shed { get; set; } = "";
-        public double Knotting { get; set; }
-        public double Gaitting { get; set; }
+        public decimal Knotting { get; set; }
+        public decimal Gaitting { get; set; }
         public int ReedChange { get; set; }
-        public double TotalHours { get; set; }
+        public decimal TotalHours { get; set; }
     }
 
     public class OverallMetricDto
     {
         public string Metric { get; set; } = "";
-        public double Value { get; set; }
+        public decimal Value { get; set; }
         public string Unit { get; set; } = "";
     }
 
@@ -105,13 +105,13 @@ namespace PeeVee.API.DTOs
     public class CountLoomDetailDto
     {
         public int Id { get; set; }
-        public int LoomNo { get; set; }
+        public string LoomNo { get; set; }
         public string SortNo { get; set; } = "";
         public string GroupKey { get; set; } = "";
         public string Description { get; set; } = "";
-        public double Value1 { get; set; }
+        public string Value1 { get; set; } = "";
         public string Value1Label { get; set; } = "";
-        public double Value2 { get; set; }
+        public string Value2 { get; set; } = "";
         public string Value2Label { get; set; } = "";
         public string Extra { get; set; } = "";
     }
@@ -128,13 +128,13 @@ namespace PeeVee.API.DTOs
     {
         public string SortNo { get; set; } = "";
         public string Description { get; set; } = "";
-        public double Pick { get; set; }
-        public double TargetRPM { get; set; }
-        public double ActualRPM { get; set; }
-        public double Variance { get; set; }
+        public decimal Pick { get; set; }
+        public decimal TargetRPM { get; set; }
+        public decimal ActualRPM { get; set; }
+        public decimal Variance { get; set; }
         public int LoomCount { get; set; }
-        public double TotalMeters { get; set; }
-        public double Efficiency { get; set; }
+        public decimal TotalMeters { get; set; }
+        public decimal Efficiency { get; set; }
     }
 
     // ─────────────────────────────────────────────
@@ -148,10 +148,10 @@ namespace PeeVee.API.DTOs
     public class ShiftWiseItemDto
     {
         public string Shift { get; set; } = "";
-        public double TodayProduction { get; set; }
-        public double UptoDateProduction { get; set; }
-        public double TodayEfficiency { get; set; }
-        public double UptoDateEfficiency { get; set; }
+        public decimal TodayProduction { get; set; }
+        public decimal UptoDateProduction { get; set; }
+        public decimal TodayEfficiency { get; set; }
+        public decimal UptoDateEfficiency { get; set; }
     }
 
 
@@ -166,10 +166,10 @@ namespace PeeVee.API.DTOs
 
     public class MonthlyLoomItemDto
     {
-        public int LoomNo { get; set; }
+        public string LoomNo { get; set; }
         public List<DailyProductionSummary> DailyProduction { get; set; } = new();
-        public double TotalProduction { get; set; }
-        public double AverageEfficiency { get; set; }
+        public decimal TotalProduction { get; set; }
+        public decimal AverageEfficiency { get; set; }
         public bool IsHighest { get; set; }
         public bool IsLowest { get; set; }
     }
@@ -177,7 +177,7 @@ namespace PeeVee.API.DTOs
     public class DailyProductionSummary
     {
         public string Date { get; set; } = "";
-        public double Production { get; set; }
-        public double Efficiency { get; set; }
+        public decimal Production { get; set; }
+        public decimal Efficiency { get; set; }
     }
 }

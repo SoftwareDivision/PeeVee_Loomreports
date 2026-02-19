@@ -11,9 +11,9 @@ namespace PeeVee.API.Services
 {
     public interface IFormulaService
     {
-        Task<FormulaMaster?> GetEffectiveFormulaAsync(string name, DateTime date);
+        Task<FormulaMaster?> GetEffectiveFormulaAsync(string name, DateTime date, string? scope = null);
         double Evaluate(string expression, Dictionary<string, double> parameters);
-        Task<double> EvaluateAsync(string formulaName, DateTime date, Dictionary<string, double> parameters);
+        Task<double> EvaluateAsync(string formulaName, DateTime date, Dictionary<string, double> parameters, string? scope = null);
     }
 
     public class FormulaService : IFormulaService
@@ -25,10 +25,23 @@ namespace PeeVee.API.Services
             _context = context;
         }
 
-        public async Task<FormulaMaster?> GetEffectiveFormulaAsync(string name, DateTime date)
+        public async Task<FormulaMaster?> GetEffectiveFormulaAsync(string name, DateTime date, string? scope = null)
         {
+            // 1. Try to find a formula valid for the specific scope
+            if (!string.IsNullOrEmpty(scope))
+            {
+                var scopedFormula = await _context.FormulaMaster
+                    .Where(f => f.Name == name && f.EffectiveFrom.Date <= date.Date && f.Scope == scope)
+                    .OrderByDescending(f => f.EffectiveFrom)
+                    .ThenByDescending(f => f.CreatedAt)
+                    .FirstOrDefaultAsync();
+
+                if (scopedFormula != null) return scopedFormula;
+            }
+
+            // 2. Fallback to Global Scope (Scope is null or empty)
             return await _context.FormulaMaster
-                .Where(f => f.Name == name && f.EffectiveFrom.Date <= date.Date)
+                .Where(f => f.Name == name && f.EffectiveFrom.Date <= date.Date && (string.IsNullOrEmpty(f.Scope)))
                 .OrderByDescending(f => f.EffectiveFrom)
                 .ThenByDescending(f => f.CreatedAt)
                 .FirstOrDefaultAsync();
@@ -41,22 +54,6 @@ namespace PeeVee.API.Services
             // Simple expression evaluation using DataTable
             // Replace parameters with values
             string evalExpression = expression;
-            foreach (var param in parameters)
-            {
-                // Simple replacement - robust enough for basic formulas
-                // Ensure we replace full words to avoid partial matches if possible, 
-                // but for now simple replacement is standard for this scope.
-                // Better approach: Sort keys by length descending to avoid partial replacement issues.
-                
-                // Using a placeholder or better parsing would be ideal, but DataTable.Compute 
-                // requires a string.
-                
-                // To avoid replacing "TotalPick" when we have "Pick", we should potentially 
-                // use a regex or specific placeholder syntax like [Pick].
-                // For this implementation, we will assume parameters are distinct enough or 
-                // we can just replace. 
-                // A safer way is to iterate and replace.
-            }
             
             // Re-approach: Sort keys by length to prevent substring replacement issues
             var sortedParams = parameters.OrderByDescending(p => p.Key.Length);
@@ -79,9 +76,9 @@ namespace PeeVee.API.Services
             }
         }
 
-        public async Task<double> EvaluateAsync(string formulaName, DateTime date, Dictionary<string, double> parameters)
+        public async Task<double> EvaluateAsync(string formulaName, DateTime date, Dictionary<string, double> parameters, string? scope = null)
         {
-            var formula = await GetEffectiveFormulaAsync(formulaName, date);
+            var formula = await GetEffectiveFormulaAsync(formulaName, date, scope);
             if (formula == null) return 0;
 
             return Evaluate(formula.Expression, parameters);

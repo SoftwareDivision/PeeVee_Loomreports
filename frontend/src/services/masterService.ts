@@ -18,6 +18,7 @@ export const createLoomMaster = async (data: LoomMaster) => {
 export const updateLoomMaster = async (id: number, data: LoomMaster) => {
     const response = await api.put(`/api/LoomMaster/${id}`, data);
     if (!response.ok) throw new Error("Failed to update loom master");
+    if (response.status === 204) return null;
     return await response.json();
 };
 
@@ -48,6 +49,7 @@ export const createSortMaster = async (data: SortMaster) => {
 export const updateSortMaster = async (id: number, data: SortMaster) => {
     const response = await api.put(`/api/SortMaster/${id}`, data);
     if (!response.ok) throw new Error("Failed to update sort master");
+    if (response.status === 204) return null;
     return await response.json();
 };
 
@@ -78,6 +80,7 @@ export const createShiftMaster = async (data: ShiftMaster) => {
 export const updateShiftMaster = async (id: number, data: ShiftMaster) => {
     const response = await api.put(`/api/ShiftMaster/${id}`, data);
     if (!response.ok) throw new Error("Failed to update shift master");
+    if (response.status === 204) return null;
     return await response.json();
 };
 

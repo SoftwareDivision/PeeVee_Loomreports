@@ -11,8 +11,9 @@ namespace PeeVee.API.Models.Domain
         public string ShiftName { get; set; }
 
         public TimeSpan? StartTime { get; set; }
+        public string? StartUnit { get; set; }
+
         public TimeSpan? EndTime { get; set; }
-        public double? BreakDurationMinutes { get; set; }
-        public double? TotalHours { get; set; }
+        public string? EndUnit { get; set; }
     }
 }

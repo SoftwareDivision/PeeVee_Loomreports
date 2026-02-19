@@ -11,7 +11,7 @@ namespace PeeVee.API.Models
         public string Shift { get; set; } = string.Empty;
         public int LoomNo { get; set; }
         public string? ActivityType { get; set; }
-        public double? TimeHours { get; set; }
+        public decimal? TimeHours { get; set; }
         public string? Remarks { get; set; }
         public bool IsManualEntry { get; set; }
     }

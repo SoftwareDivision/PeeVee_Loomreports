@@ -35,22 +35,22 @@ namespace PeeVee.API.Models.Domain
         public string? WeftMaterial3 { get; set; }
         public string? WeftBlendPer3 { get; set; }
 
-        public double? EndsInch1 { get; set; }
-        public double? EndsInch2 { get; set; }
+        public decimal? EndsInch1 { get; set; }
+        public decimal? EndsInch2 { get; set; }
         
         public string? ReedCount { get; set; }
         public string? NoOfEndsDent { get; set; }
         
-        public double? PicksInch1 { get; set; }
-        public double? PicksInch2 { get; set; }
-        public double? PicksInch3 { get; set; }
+        public decimal? PicksInch1 { get; set; }
+        public decimal? PicksInch2 { get; set; }
+        public decimal? PicksInch3 { get; set; }
 
         public string? ReedSpace { get; set; }
         public string? Weave { get; set; }
         public string? Direction { get; set; }
         
-        public double? UnsizedGlm { get; set; }
-        public double? UnsizedGsm { get; set; }
+        public decimal? UnsizedGlm { get; set; }
+        public decimal? UnsizedGsm { get; set; }
         
         public string? HsnCode { get; set; }
         public string? Remarks { get; set; }

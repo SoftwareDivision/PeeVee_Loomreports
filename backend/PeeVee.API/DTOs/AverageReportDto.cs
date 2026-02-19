@@ -32,9 +32,9 @@ namespace PeeVee.API.DTOs
     {
         public int Id { get; set; }
         public string SortNo { get; set; }
-        public double WarpGlm { get; set; }
-        public double WeftGlm { get; set; }
-        public double TotalGlm { get; set; }
+        public decimal WarpGlm { get; set; }
+        public decimal WeftGlm { get; set; }
+        public decimal TotalGlm { get; set; }
         public int LoomCount { get; set; }
     }
 
@@ -42,9 +42,9 @@ namespace PeeVee.API.DTOs
     {
         public int Id { get; set; }
         public string SortNo { get; set; }
-        public double WarpGsm { get; set; }
-        public double WeftGsm { get; set; }
-        public double TotalGsm { get; set; }
+        public decimal WarpGsm { get; set; }
+        public decimal WeftGsm { get; set; }
+        public decimal TotalGsm { get; set; }
         public int LoomCount { get; set; }
     }
 }

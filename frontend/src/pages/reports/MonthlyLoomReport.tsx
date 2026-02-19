@@ -5,7 +5,7 @@ import { ReportContainer } from '@/components/reports/ReportContainer';
 import { DataTable } from '@/components/reports/DataTable';
 import { api } from '@/lib/api';
 import { format } from 'date-fns';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts';
 import { formatEfficiency } from '@/utils/rpmCalculator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -159,13 +159,15 @@ export default function MonthlyLoomReport() {
               }, 0)
             }))} margin={{ top: 20, right: 30, left: 20, bottom: 10 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Day', position: 'insideBottom', offset: -10 }} />
+              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Total Production', angle: -90, position: 'insideLeft' }} />
               <Tooltip
                 contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
               />
               <Legend />
-              <Line type="monotone" dataKey="production" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} name="Total Production" />
+              <Line type="monotone" dataKey="production" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} name="Total Production">
+                <LabelList dataKey="production" position="top" />
+              </Line>
             </LineChart>
           </ResponsiveContainer>
         </div>

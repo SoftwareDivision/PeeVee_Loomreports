@@ -53,6 +53,9 @@ interface ReportFilterBarProps {
     onShedsChange?: (sheds: string[]) => void;
     showShed?: boolean;
     availableSheds?: string[];
+
+    // Extra custom filters
+    extraFilters?: React.ReactNode;
 }
 
 export function ReportFilterBar({
@@ -80,6 +83,7 @@ export function ReportFilterBar({
     onShedsChange,
     showShed = false,
     availableSheds = [],
+    extraFilters,
     className,
 }: ReportFilterBarProps & { className?: string }) {
 
@@ -286,6 +290,9 @@ export function ReportFilterBar({
                     </PopoverContent>
                 </Popover>
             )}
+
+            {/* Extra Filters */}
+            {extraFilters}
 
             {/* Search Input */}
             {showSearch && onSearchChange && (

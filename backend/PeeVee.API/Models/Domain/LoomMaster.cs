@@ -10,7 +10,7 @@ namespace PeeVee.API.Models.Domain
         public string? NoOfFrames { get; set; }
 
         [Required]
-        public int LoomNo { get; set; }
+        public string LoomNo { get; set; }
 
         public string? Ags { get; set; }
         public string? LoomType { get; set; }

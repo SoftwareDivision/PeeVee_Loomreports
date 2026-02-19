@@ -21,6 +21,9 @@ namespace PeeVee.API.Models.Domain
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+        [MaxLength(50)]
+        public string? Scope { get; set; } // Null or Empty = Global, otherwise specific Report ID/Name
+
         [MaxLength(500)]
         public string? Description { get; set; }
     }

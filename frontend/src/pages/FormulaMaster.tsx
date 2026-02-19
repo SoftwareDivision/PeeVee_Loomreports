@@ -4,15 +4,18 @@ import { formulaService, FormulaMaster } from '../services/formulaService';
 const FormulaMasterPage: React.FC = () => {
     const [formulas, setFormulas] = useState<FormulaMaster[]>([]);
     const [loading, setLoading] = useState(true);
-    const [selectedName, setSelectedName] = useState<string | null>(null);
     const [newFormula, setNewFormula] = useState({
         name: '',
         expression: '',
         effectiveFrom: new Date().toISOString().split('T')[0],
-        description: ''
+        description: '',
+        scope: ''
     });
     const [testParams, setTestParams] = useState<string>('{"Production": 1000, "AvgPick": 50}');
     const [testResult, setTestResult] = useState<number | null>(null);
+
+    // Hardcoded scopes for now, or fetch from API if we want dynamic list
+    const availableScopes = ["", "Group-wise", "E-Shed", "Summary", "Shift-wise"];
 
     useEffect(() => {
         fetchFormulas();
@@ -38,9 +41,14 @@ const FormulaMasterPage: React.FC = () => {
         }
 
         try {
-            await formulaService.create(newFormula);
+            // Send null if scope is empty string (Global)
+            const payload = {
+                ...newFormula,
+                scope: newFormula.scope === "" ? undefined : newFormula.scope
+            };
+            await formulaService.create(payload);
             alert("Formula version created successfully!");
-            setNewFormula({ ...newFormula, expression: '', description: '' }); // Reset some fields
+            setNewFormula({ ...newFormula, expression: '', description: '' }); // Keep Name/Scope for easy entry of variants?
             fetchFormulas();
         } catch (error) {
             console.error("Error creating formula:", error);
@@ -95,6 +103,30 @@ const FormulaMasterPage: React.FC = () => {
                             <datalist id="formula-names">
                                 {distinctNames.map(name => <option key={name} value={name} />)}
                             </datalist>
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium">Scope (Optional)</label>
+                            <div className="flex gap-2">
+                                <select
+                                    className="w-full border p-2 rounded"
+                                    value={newFormula.scope}
+                                    onChange={e => setNewFormula({ ...newFormula, scope: e.target.value })}
+                                >
+                                    <option value="">Global (Default)</option>
+                                    {availableScopes.filter(s => s !== "").map(s => <option key={s} value={s}>{s}</option>)}
+                                    <option value="custom">Custom...</option>
+                                </select>
+                                {newFormula.scope === "custom" && (
+                                    <input
+                                        type="text"
+                                        className="w-full border p-2 rounded"
+                                        placeholder="Enter scope name"
+                                        onChange={e => setNewFormula({ ...newFormula, scope: e.target.value })}
+                                    />
+                                )}
+                            </div>
+                            <p className="text-xs text-gray-500">Global formulas apply to all reports unless a specific scope is defined.</p>
                         </div>
 
                         <div>
@@ -171,7 +203,7 @@ const FormulaMasterPage: React.FC = () => {
                                                 setNewFormula({
                                                     ...newFormula,
                                                     name: name,
-                                                    // Pre-fill with latest expression for convenience?
+                                                    scope: '',
                                                     expression: formulas.find(f => f.name === name)?.expression || ''
                                                 });
                                             }}
@@ -183,14 +215,19 @@ const FormulaMasterPage: React.FC = () => {
                                     <div className="mt-2 space-y-2">
                                         {formulas.filter(f => f.name === name).map(version => (
                                             <div key={version.id} className="text-sm bg-gray-50 p-2 rounded flex justify-between items-start">
-                                                <div>
-                                                    <div className="font-mono font-semibold">{version.expression}</div>
-                                                    <div className="text-gray-500 text-xs">
+                                                <div className="flex-1">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className={`px-1.5 py-0.5 rounded textxs text-white ${version.scope ? 'bg-purple-600' : 'bg-gray-500'}`}>
+                                                            {version.scope || 'Global'}
+                                                        </span>
+                                                        <span className="font-mono font-semibold">{version.expression}</span>
+                                                    </div>
+                                                    <div className="text-gray-500 text-xs mt-1">
                                                         Effective: {new Date(version.effectiveFrom).toLocaleDateString()}
                                                     </div>
                                                     {version.description && <div className="text-gray-600 italic text-xs">{version.description}</div>}
                                                 </div>
-                                                <button onClick={() => handleDelete(version.id)} className="text-red-500 text-xs hover:underline">Delete</button>
+                                                <button onClick={() => handleDelete(version.id)} className="text-red-500 text-xs hover:underline ml-2">Delete</button>
                                             </div>
                                         ))}
                                     </div>

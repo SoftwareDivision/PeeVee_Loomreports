@@ -205,7 +205,7 @@ export function Sidebar({ className }: SidebarProps) {
 
   // Auto-expand masters menu if active
   useEffect(() => {
-    if (location.pathname.startsWith('/masters') || location.pathname.startsWith('/users')) {
+    if (location.pathname.startsWith('/masters')) {
       setMastersOpen(true);
     }
   }, [location.pathname]);
@@ -532,17 +532,12 @@ export function Sidebar({ className }: SidebarProps) {
           </AnimatePresence>
         </div>
 
-        {/* Navigation */}
-        <div className="flex-1 overflow-y-auto">
-          {sidebarContent}
-        </div>
-
         {/* Collapse Toggle */}
-        <div className="p-4 border-t border-border/50">
+        <div className="px-2 py-2 border-b border-border/50">
           <Button
             variant="ghost"
             size="sm"
-            className="w-full justify-center"
+            className={cn("w-full", collapsed ? "justify-center px-0" : "justify-start")}
             onClick={() => setCollapsed(!collapsed)}
           >
             {collapsed ? (
@@ -555,6 +550,14 @@ export function Sidebar({ className }: SidebarProps) {
             )}
           </Button>
         </div>
+
+        {/* Navigation */}
+        <div className="flex-1 overflow-y-auto">
+          {sidebarContent}
+        </div>
+
+        {/* Collapse Toggle */}
+
       </motion.aside>
     </>
   );

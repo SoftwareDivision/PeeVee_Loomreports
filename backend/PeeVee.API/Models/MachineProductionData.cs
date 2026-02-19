@@ -9,9 +9,9 @@ namespace PeeVee.API.Models
         public int Id { get; set; }
         public DateTime Date { get; set; }
         public string MachineName { get; set; } = string.Empty;
-        public double ShiftA { get; set; }
-        public double ShiftB { get; set; }
-        public double ShiftC { get; set; }
+        public decimal ShiftA { get; set; }
+        public decimal ShiftB { get; set; }
+        public decimal ShiftC { get; set; }
         public bool IsManualEntry { get; set; }
     }
 }

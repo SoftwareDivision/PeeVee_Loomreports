@@ -1,7 +1,7 @@
 export interface LoomMaster {
     id?: number;         // Frontend ID (optional/legacy)
     loomId?: number;     // Backend DB ID
-    loomNo: number;
+    loomNo: string;
     wvgShed: string;
     loomType: string;
     loomWidth: string;
@@ -61,9 +61,9 @@ export interface ShiftMaster {
     shiftId?: number;    // Backend DB ID
     shiftName: string;
     startTime: string;
+    startUnit?: string;
     endTime: string;
-    totalHours?: number;
-    breakDurationMinutes?: number;
+    endUnit?: string;
 }
 
 export interface MasterImportResult<T> {

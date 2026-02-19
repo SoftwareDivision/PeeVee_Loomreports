@@ -34,6 +34,7 @@ import {
     Pin,
     PinOff,
     Lock,
+    ArrowLeft,
 } from "lucide-react";
 
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -123,10 +124,10 @@ export default function Reports() {
                     )}
                     <CardHeader className="flex flex-row items-center gap-4 space-y-0 pb-2">
                         <div className={`h-10 w-10 rounded-lg flex items-center justify-center transition-colors ${!allowed
-                                ? 'bg-muted text-muted-foreground'
-                                : pinned
-                                    ? 'bg-primary/20 text-primary'
-                                    : 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
+                            ? 'bg-muted text-muted-foreground'
+                            : pinned
+                                ? 'bg-primary/20 text-primary'
+                                : 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
                             }`}>
                             <Icon className="h-6 w-6" />
                         </div>
@@ -157,11 +158,16 @@ export default function Reports() {
 
     return (
         <div className="container mx-auto p-6 space-y-8 animate-in fade-in duration-500">
-            <div className="flex flex-col gap-2">
-                <h1 className="text-3xl font-bold tracking-tight">Reports</h1>
-                <p className="text-muted-foreground">
-                    Access all production, performance, and summary reports. Pin your frequently used reports for quick access.
-                </p>
+            <div className="flex items-center gap-4">
+                <Button variant="ghost" size="icon" onClick={() => window.history.back()}>
+                    <ArrowLeft className="h-6 w-6" />
+                </Button>
+                <div className="flex flex-col gap-2">
+                    <h1 className="text-3xl font-bold tracking-tight">Reports</h1>
+                    <p className="text-muted-foreground">
+                        Access all production, performance, and summary reports. Pin your frequently used reports for quick access.
+                    </p>
+                </div>
             </div>
 
             {/* Pinned Reports Section */}

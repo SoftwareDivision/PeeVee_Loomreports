@@ -376,9 +376,9 @@ export default function LoomMasterPage() {
                             <Label htmlFor="loomNo" className="text-right">Loom No</Label>
                             <Input
                                 id="loomNo"
-                                type="number"
+                                type="text" // Changed from number to text
                                 value={formData.loomNo}
-                                onChange={(e) => setFormData({ ...formData, loomNo: parseInt(e.target.value) || 0 })}
+                                onChange={(e) => setFormData({ ...formData, loomNo: e.target.value })} // Removed parseInt
                                 className="col-span-3"
                             />
                         </div>

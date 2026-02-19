@@ -6,7 +6,7 @@ import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBa
 import { DataTable } from '@/components/reports/DataTable';
 import { api } from '@/lib/api';
 import { subDays, format, startOfMonth, endOfMonth } from 'date-fns';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { DateRange } from 'react-day-picker';
@@ -147,20 +147,37 @@ export default function SortRPMReport() {
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
-        <div className="h-[350px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={filteredData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} domain={['auto', 'auto']} />
-              <Tooltip
-                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
-              />
-              <Legend />
-              <Bar dataKey="rpm" fill="hsl(var(--primary))" name="Actual RPM" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="standardRPM" fill="hsl(var(--muted))" name="Standard RPM" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+        <div className="h-[350px] w-full overflow-x-auto">
+          <div style={{ minWidth: Math.max(1000, filteredData.length * 60) }} className="h-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={filteredData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis
+                  dataKey="sortNo"
+                  stroke="hsl(var(--muted-foreground))"
+                  fontSize={12}
+                  interval={0}
+                  label={{ value: 'Sort No', position: 'insideBottom', offset: -10 }}
+                />
+                <YAxis
+                  stroke="hsl(var(--muted-foreground))"
+                  fontSize={12}
+                  domain={['auto', 'auto']}
+                  label={{ value: 'RPM', angle: -90, position: 'insideLeft' }}
+                />
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+                />
+                <Legend />
+                <Bar dataKey="rpm" fill="hsl(var(--primary))" name="Actual RPM" radius={[4, 4, 0, 0]}>
+                  <LabelList dataKey="rpm" position="top" />
+                </Bar>
+                <Bar dataKey="standardRPM" fill="hsl(var(--muted))" name="Standard RPM" radius={[4, 4, 0, 0]}>
+                  <LabelList dataKey="standardRPM" position="top" />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       }
       tableView={<DataTable data={filteredData} columns={columns} keyField="sortNo" />}

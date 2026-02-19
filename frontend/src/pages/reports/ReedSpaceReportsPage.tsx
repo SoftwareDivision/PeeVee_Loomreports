@@ -16,7 +16,8 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
-  ResponsiveContainer
+  ResponsiveContainer,
+  LabelList
 } from 'recharts';
 
 interface ReedSpaceLoom {
@@ -161,37 +162,43 @@ export default function ReedSpaceReportsPage() {
       {data?.ranges && data.ranges.length > 0 && (
         <GlassCard className="p-6">
           <h3 className="text-lg font-semibold mb-4">Loom Distribution by Reed Space</h3>
-          <div className="h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.ranges} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                <XAxis
-                  dataKey="range"
-                  stroke="hsl(var(--muted-foreground))"
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  stroke="hsl(var(--muted-foreground))"
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <Tooltip
-                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
-                  cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
-                />
-                <Legend />
-                <Bar
-                  dataKey="loomCount"
-                  name="Loom Count"
-                  fill="hsl(var(--primary))"
-                  radius={[4, 4, 0, 0]}
-                  barSize={40}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="h-[300px] w-full overflow-x-auto">
+            <div style={{ minWidth: Math.max(800, data.ranges.length * 80) }} className="h-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.ranges} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis
+                    dataKey="range"
+                    stroke="hsl(var(--muted-foreground))"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    label={{ value: 'Range', position: 'insideBottom', offset: -10 }}
+                  />
+                  <YAxis
+                    stroke="hsl(var(--muted-foreground))"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    label={{ value: 'Loom Count', angle: -90, position: 'insideLeft' }}
+                  />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                    cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
+                  />
+                  <Legend />
+                  <Bar
+                    dataKey="loomCount"
+                    name="Loom Count"
+                    fill="hsl(var(--primary))"
+                    radius={[4, 4, 0, 0]}
+                    barSize={40}
+                  >
+                    <LabelList dataKey="loomCount" position="top" />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </GlassCard>
       )}

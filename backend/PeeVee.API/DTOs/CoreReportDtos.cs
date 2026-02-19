@@ -11,8 +11,8 @@ namespace PeeVee.API.DTOs
 
     public class MetricPairDto
     {
-        public double Today { get; set; }
-        public double UpToDate { get; set; }
+        public decimal Today { get; set; }
+        public decimal UpToDate { get; set; }
     }
 
     public class GroupProductionDto
@@ -33,14 +33,26 @@ namespace PeeVee.API.DTOs
         public MetricPairDto AvgEPI { get; set; } = new();
         public MetricPairDto AvgPick { get; set; } = new();
         public MetricPairDto AvgRPM { get; set; } = new();
+        
+        // Detailed breakdowns for this group
+        public List<DetentionSummaryMetricDto> Detentions { get; set; } = new();
+        public List<SortProductionItemDto> SortProduction { get; set; } = new();
+    }
+
+    public class SortProductionItemDto
+    {
+        public string SortName { get; set; } = string.Empty;
+        public decimal AvgSpeed { get; set; } // RPM
+        public decimal TodayMeters { get; set; }
+        public decimal UpToDateMeters { get; set; }
     }
 
     public class ShiftMetricsDto
     {
-        public double Production { get; set; } // Mtrs
-        public double Efficiency { get; set; } // Eff %
-        public double LossEfficiency { get; set; } // Loss Eff
-        public double TotalEfficiency { get; set; } // Total (Net)
+        public decimal Production { get; set; } // Mtrs
+        public decimal Efficiency { get; set; } // Eff %
+        public decimal LossEfficiency { get; set; } // Loss Eff
+        public decimal TotalEfficiency { get; set; } // Total (Net)
     }
 
     public class ShiftSummaryDto
@@ -76,9 +88,9 @@ namespace PeeVee.API.DTOs
         public int Id { get; set; }
         public string Shed { get; set; } = string.Empty;
         public int LoomCount { get; set; }
-        public double Production { get; set; }
-        public double Efficiency { get; set; }
-        public double AvgRPM { get; set; }
+        public decimal Production { get; set; }
+        public decimal Efficiency { get; set; }
+        public decimal AvgRPM { get; set; }
     }
 
     // ── Knotting & Gaitting Report ──
@@ -90,11 +102,11 @@ namespace PeeVee.API.DTOs
     public class KnottingGaittingEntryDto
     {
         public string Id { get; set; } = string.Empty;
-        public int LoomNo { get; set; }
+        public string LoomNo { get; set; }
         public string Date { get; set; } = string.Empty;
         public string Shift { get; set; } = string.Empty;
         public string ActivityType { get; set; } = string.Empty;  // "Knotting" or "Gaitting"
-        public double TimeHours { get; set; }
+        public decimal TimeHours { get; set; }
         public string Remarks { get; set; } = string.Empty;
     }
 
@@ -108,14 +120,14 @@ namespace PeeVee.API.DTOs
     {
         public string Id { get; set; } = string.Empty;
         public string MachineName { get; set; } = string.Empty;
-        public double ShiftA { get; set; }
-        public double ShiftB { get; set; }
-        public double ShiftC { get; set; }
-        public double Total { get; set; }
-        public double ShiftA_Eff { get; set; }
-        public double ShiftB_Eff { get; set; }
-        public double ShiftC_Eff { get; set; }
-        public double AvgEfficiency { get; set; }
+        public decimal ShiftA { get; set; }
+        public decimal ShiftB { get; set; }
+        public decimal ShiftC { get; set; }
+        public decimal Total { get; set; }
+        public decimal ShiftA_Eff { get; set; }
+        public decimal ShiftB_Eff { get; set; }
+        public decimal ShiftC_Eff { get; set; }
+        public decimal AvgEfficiency { get; set; }
         public bool IsManualEntry { get; set; }
     }
 
@@ -127,7 +139,7 @@ namespace PeeVee.API.DTOs
 
     public class DetentionSummaryDto
     {
-        public int LoomNo { get; set; }
+        public string LoomNo { get; set; }
         public double StopMinutes { get; set; }
         public double RunMinutes { get; set; }
         public double TotalMinutes { get; set; }
@@ -145,9 +157,9 @@ namespace PeeVee.API.DTOs
     {
         public string SortNo { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
-        public double TotalMeters { get; set; }
+        public decimal TotalMeters { get; set; }
         public int LoomCount { get; set; }
-        public double AverageEfficiency { get; set; }
-        public double Pick { get; set; }
+        public decimal AverageEfficiency { get; set; }
+        public decimal Pick { get; set; }
     }
 }

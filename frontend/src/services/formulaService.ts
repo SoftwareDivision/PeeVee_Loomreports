@@ -7,6 +7,7 @@ export interface FormulaMaster {
     effectiveFrom: string;
     createdAt: string;
     description?: string;
+    scope?: string;
 }
 
 export const formulaService = {
