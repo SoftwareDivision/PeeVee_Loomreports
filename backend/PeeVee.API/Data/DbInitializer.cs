@@ -126,15 +126,23 @@ namespace PeeVee.API.Data
                         Name = "TotalPick",
                         Expression = "39.37 * Production * AvgPick",
                         EffectiveFrom = new DateTime(2000, 1, 1),
-                        Description = "Calculate Total Pick based on meters and average pick",
+                        Description = "Calculate Total Pick (Actual Picks) based on meters and average pick",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "CalculatedProduction",
+                        Expression = "(60 * 8 * AvgRPM * LoomCount) / (39.37 * (AvgPPI - 1.25))",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Calculate Expected Production in Meters based on RPM, Loom Count, and PPI from SortMaster",
                         CreatedAt = DateTime.UtcNow
                     },
                     new FormulaMaster
                     {
                         Name = "LossEfficiency",
-                        Expression = "(90.0 / 480.0) * StopMinutes",
+                        Expression = "(90.0 / 480.0) * Minutes",
                         EffectiveFrom = new DateTime(2000, 1, 1),
-                        Description = "Calculate Loss Efficiency based on Stop Minutes (Standard: 90/480 factor)",
+                        Description = "Calculate Loss Efficiency based on Minutes (Standard: 90/480 factor)",
                         CreatedAt = DateTime.UtcNow
                     },
                     new FormulaMaster
@@ -143,6 +151,62 @@ namespace PeeVee.API.Data
                         Expression = "Efficiency + LossEfficiency",
                         EffectiveFrom = new DateTime(2000, 1, 1),
                         Description = "Calculate Total Efficiency (Production Eff + Loss Eff)",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "AverageEfficiency",
+                        Expression = "Efficiency",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Standard Average Efficiency formula",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "AverageEPI",
+                        Expression = "EPI",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Standard Average EPI formula",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "AveragePick",
+                        Expression = "PPI",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Standard Average Pick (PPI) formula",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "AverageRPM",
+                        Expression = "RPM",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Standard Average RPM formula",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "AverageGLM",
+                        Expression = "GLM",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Standard Average GLM formula",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "AverageGSM",
+                        Expression = "GSM",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Standard Average GSM formula",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "AverageCount",
+                        Expression = "Count",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Standard Average Count formula",
                         CreatedAt = DateTime.UtcNow
                     }
                 };

@@ -6,8 +6,10 @@ import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { ReportContainer } from '@/components/reports/ReportContainer';
-import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell, LabelList } from 'recharts';
+import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
+import { DateRange } from 'react-day-picker';
 
 interface MajorDetention {
     type: string;
@@ -42,15 +44,33 @@ export default function MajorDetentionsReport() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    const [date, setDate] = useState<Date>(subDays(new Date(), 1));
+    const [filterMode, setFilterMode] = useState<FilterMode>('current');
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({
+        from: startOfMonth(new Date()),
+        to: endOfMonth(new Date())
+    });
+
     useEffect(() => {
         fetchData();
-    }, []);
+    }, [date, filterMode, dateRange]);
 
     const fetchData = async () => {
         setLoading(true);
         setError(null);
         try {
-            const res = await api.get('/api/Reports/dashboard');
+            const params = new URLSearchParams();
+            if (filterMode === 'current') {
+                params.append('date', format(date, 'yyyy-MM-dd'));
+            } else if (filterMode === 'month') {
+                params.append('startDate', format(startOfMonth(date), 'yyyy-MM-dd'));
+                params.append('endDate', format(endOfMonth(date), 'yyyy-MM-dd'));
+            } else if (filterMode === 'custom' && dateRange?.from) {
+                params.append('startDate', format(dateRange.from, 'yyyy-MM-dd'));
+                if (dateRange.to) params.append('endDate', format(dateRange.to, 'yyyy-MM-dd'));
+            }
+
+            const res = await api.get(`/api/Reports/dashboard?${params.toString()}`);
             if (!res.ok) throw new Error('Failed to fetch detention data');
             const data = await res.json();
             if (data && data.majorDetentions) {
@@ -184,10 +204,14 @@ export default function MajorDetentionsReport() {
         >
             <div className="mb-4">
                 <ReportFilterBar
+                    filterMode={filterMode}
+                    onFilterModeChange={setFilterMode}
+                    date={date}
+                    onDateChange={setDate}
+                    dateRange={dateRange}
+                    onDateRangeChange={setDateRange}
                     onRefresh={fetchData}
                     loading={loading}
-                    showDate={false}
-                    showShift={false}
                 />
             </div>
         </ReportContainer>
