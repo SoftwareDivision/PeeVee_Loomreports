@@ -24,6 +24,7 @@ namespace PeeVee.API.Data
         public DbSet<FormulaMaster> FormulaMaster { get; set; }
         public DbSet<DetentionReason> DetentionReasons { get; set; }
         public DbSet<MajorDetentionEntry> MajorDetentionEntries { get; set; }
+        public DbSet<UserLog> UserLogs { get; set; }
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -84,6 +85,19 @@ namespace PeeVee.API.Data
                 .Property(p => p.Other).HasColumnType("decimal(18, 2)");
             modelBuilder.Entity<DetentionData>()
                 .Property(p => p.TotalDetention).HasColumnType("decimal(18, 2)");
+
+            // UserLog configuration
+            modelBuilder.Entity<UserLog>()
+                .HasOne(ul => ul.User)
+                .WithMany()
+                .HasForeignKey(ul => ul.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<UserLog>()
+                .HasIndex(ul => ul.UserId);
+
+            modelBuilder.Entity<UserLog>()
+                .HasIndex(ul => ul.Timestamp);
         }
     }
 }

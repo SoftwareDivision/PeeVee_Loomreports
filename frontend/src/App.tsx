@@ -53,6 +53,7 @@ import ShiftMasterPage from "./pages/masters/ShiftMasterPage";
 import FormulaMasterPage from "./pages/FormulaMaster";
 import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
+import UserLogsPage from "./pages/UserLogsPage";
 
 const queryClient = new QueryClient();
 
@@ -76,6 +77,7 @@ const App = () => (
                 <Route path="/roles" element={<RoleManagement />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/settings" element={<Settings />} />
+                <Route path="/user-logs" element={<UserLogsPage />} />
 
                 {/* Core Reports */}
                 <Route path="/reports/monthly-loom" element={<MonthlyLoomReport />} />

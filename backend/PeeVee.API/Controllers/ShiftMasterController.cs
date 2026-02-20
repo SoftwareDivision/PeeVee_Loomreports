@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
 using PeeVee.API.Models.Domain;
+using PeeVee.API.Services;
 
 namespace PeeVee.API.Controllers
 {
@@ -13,10 +14,12 @@ namespace PeeVee.API.Controllers
     public class ShiftMasterController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly IAuditService _audit;
 
-        public ShiftMasterController(AppDbContext context)
+        public ShiftMasterController(AppDbContext context, IAuditService audit)
         {
             _context = context;
+            _audit = audit;
         }
 
         [HttpGet]
@@ -44,6 +47,7 @@ namespace PeeVee.API.Controllers
             _context.ShiftMaster.Add(shiftMaster);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Create", $"Created Shift: {shiftMaster.ShiftName}");
             return CreatedAtAction("GetShiftMaster", new { id = shiftMaster.ShiftId }, shiftMaster);
         }
 
@@ -73,6 +77,7 @@ namespace PeeVee.API.Controllers
                 }
             }
 
+            await _audit.LogAsync("Edit", $"Updated Shift ID={id}");
             return NoContent();
         }
 
@@ -88,6 +93,7 @@ namespace PeeVee.API.Controllers
             _context.ShiftMaster.Remove(shiftMaster);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted Shift ID={id}, Name={shiftMaster.ShiftName}");
             return NoContent();
         }
 
@@ -117,6 +123,8 @@ namespace PeeVee.API.Controllers
                     await _context.SaveChangesAsync();
                 }
 
+                if (newShifts.Any())
+                    await _audit.LogAsync("Import", $"Bulk imported {newShifts.Count} shifts");
                 return Ok(new { count = newShifts.Count, message = $"Imported {newShifts.Count} shifts" });
             }
             catch (Exception ex)

@@ -3,6 +3,7 @@ export const APP_ROUTES = [
     { name: "Reports", route: "/reports" },
     { name: "User Management", route: "/users" },
     { name: "Role Management", route: "/roles" },
+    { name: "User Logs", route: "/user-logs" },
     { name: "Import Data", route: "/import" },
 
     // Masters

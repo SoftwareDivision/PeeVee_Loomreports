@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
 using PeeVee.API.Models.Domain;
 using PeeVee.API.Models.DTOs;
+using PeeVee.API.Services;
 
 namespace PeeVee.API.Controllers
 {
@@ -14,10 +15,12 @@ namespace PeeVee.API.Controllers
     public class RolesController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly IAuditService _audit;
 
-        public RolesController(AppDbContext context)
+        public RolesController(AppDbContext context, IAuditService audit)
         {
             _context = context;
+            _audit = audit;
         }
 
         // GET: api/Roles
@@ -106,6 +109,8 @@ namespace PeeVee.API.Controllers
             _context.Roles.Add(role);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Create", $"Created role '{role.Name}'");
+
             // Return the created role as DTO
             var createdRoleDto = new RoleDto
             {
@@ -149,6 +154,7 @@ namespace PeeVee.API.Controllers
                 }
             }
 
+            await _audit.LogAsync("Edit", $"Updated role '{role.Name}' (ID={id})");
             return NoContent();
         }
 
@@ -165,6 +171,7 @@ namespace PeeVee.API.Controllers
             _context.Roles.Remove(role);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted role '{role.Name}' (ID={id})");
             return NoContent();
         }
 
@@ -203,6 +210,8 @@ namespace PeeVee.API.Controllers
             }
 
             await _context.SaveChangesAsync();
+
+            await _audit.LogAsync("Edit", $"Updated permissions for {permissions.Count} role-page entries");
             return Ok();
         }
 

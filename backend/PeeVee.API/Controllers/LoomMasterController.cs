@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
 using PeeVee.API.Models.Domain;
+using PeeVee.API.Services;
 
 namespace PeeVee.API.Controllers
 {
@@ -13,10 +14,12 @@ namespace PeeVee.API.Controllers
     public class LoomMasterController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly IAuditService _audit;
 
-        public LoomMasterController(AppDbContext context)
+        public LoomMasterController(AppDbContext context, IAuditService audit)
         {
             _context = context;
+            _audit = audit;
         }
 
         // GET: api/LoomMaster
@@ -47,6 +50,7 @@ namespace PeeVee.API.Controllers
             _context.LoomMaster.Add(loomMaster);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Create", $"Created Loom: LoomNo={loomMaster.LoomNo}");
             return CreatedAtAction("GetLoomMaster", new { id = loomMaster.LoomId }, loomMaster);
         }
 
@@ -77,6 +81,7 @@ namespace PeeVee.API.Controllers
                 }
             }
 
+            await _audit.LogAsync("Edit", $"Updated Loom ID={id}");
             return NoContent();
         }
 
@@ -93,6 +98,7 @@ namespace PeeVee.API.Controllers
             _context.LoomMaster.Remove(loomMaster);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted Loom ID={id}, LoomNo={loomMaster.LoomNo}");
             return NoContent();
         }
         
@@ -121,6 +127,8 @@ namespace PeeVee.API.Controllers
                 await _context.SaveChangesAsync();
             }
 
+            if (newLooms.Any())
+                await _audit.LogAsync("Import", $"Bulk imported {newLooms.Count} looms");
             return Ok(new { count = newLooms.Count, message = $"Imported {newLooms.Count} looms" });
         }
 

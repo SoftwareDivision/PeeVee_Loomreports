@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
 using PeeVee.API.DTOs;
 using PeeVee.API.Models.Domain;
+using PeeVee.API.Services;
 using System.Security.Cryptography;
 using System.Text;
 using System.Security.Claims;
@@ -18,11 +19,13 @@ namespace PeeVee.API.Controllers
     {
         private readonly AppDbContext _context;
         private readonly IConfiguration _configuration;
+        private readonly IAuditService _audit;
 
-        public AuthController(AppDbContext context, IConfiguration configuration)
+        public AuthController(AppDbContext context, IConfiguration configuration, IAuditService audit)
         {
             _context = context;
             _configuration = configuration;
+            _audit = audit;
         }
 
         [HttpPost("register")]
@@ -48,7 +51,16 @@ namespace PeeVee.API.Controllers
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Create", $"Registered new user '{user.Name}' ({user.Email})");
             return Ok(new { message = "User registered successfully" });
+        }
+
+        [HttpPost("logout")]
+        [Authorize]
+        public async Task<IActionResult> Logout()
+        {
+            await _audit.LogAsync("Logout", "User logged out");
+            return Ok(new { message = "Logged out successfully" });
         }
 
         [HttpPost("login")]
@@ -64,6 +76,17 @@ namespace PeeVee.API.Controllers
             if (user.PasswordHash != hashedPassword) return Unauthorized("Invalid credentials");
 
             user.LastActive = DateTime.UtcNow;
+
+            // Log the login event
+            _context.UserLogs.Add(new UserLog
+            {
+                UserId = user.Id,
+                Action = "Login",
+                Details = $"User '{user.Name}' logged in",
+                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                Timestamp = DateTime.UtcNow
+            });
+
             await _context.SaveChangesAsync();
 
             // Fetch user's role permissions for frontend

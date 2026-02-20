@@ -80,7 +80,8 @@ namespace PeeVee.API.Data
                     ("Loom Master", "/masters/loom"),
                     ("Sort Master", "/masters/sort"),
                     ("Shift Master", "/masters/shift"),
-                    ("Formula Master", "/masters/formula")
+                    ("Formula Master", "/masters/formula"),
+                    ("User Logs", "/user-logs")
                 };
     
                 foreach (var (name, route) in pages)

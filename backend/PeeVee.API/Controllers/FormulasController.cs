@@ -17,11 +17,13 @@ namespace PeeVee.API.Controllers
     {
         private readonly AppDbContext _context;
         private readonly IFormulaService _formulaService;
+        private readonly IAuditService _audit;
 
-        public FormulasController(AppDbContext context, IFormulaService formulaService)
+        public FormulasController(AppDbContext context, IFormulaService formulaService, IAuditService audit)
         {
             _context = context;
             _formulaService = formulaService;
+            _audit = audit;
         }
 
         // GET: api/Formulas
@@ -91,6 +93,7 @@ namespace PeeVee.API.Controllers
             _context.FormulaMaster.Add(formula);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Create", $"Created formula '{formula.Name}' (Scope={formula.Scope ?? "Global"})");
             return CreatedAtAction(nameof(GetFormulaHistory), new { name = formula.Name }, formula);
         }
 
@@ -122,6 +125,7 @@ namespace PeeVee.API.Controllers
             _context.FormulaMaster.Remove(formula);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted formula '{formula.Name}' (ID={id})");
             return NoContent();
         }
     }

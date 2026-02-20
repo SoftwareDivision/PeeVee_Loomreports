@@ -27,6 +27,7 @@ import {
   FileSpreadsheet,
   LogOut,
   Lock,
+  ClipboardList,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -407,6 +408,33 @@ export function Sidebar({ className }: SidebarProps) {
         })()}
       </div>
 
+      {/* User Logs */}
+      <div className="px-2 mb-2">
+        {(() => {
+          const allowed = canViewPage('/user-logs');
+          return (
+            <NavLink
+              to={allowed ? '/user-logs' : '#'}
+              onClick={(e) => {
+                if (!allowed) { e.preventDefault(); return; }
+                setMobileOpen(false);
+              }}
+              aria-disabled={!allowed}
+              title={!allowed ? 'Access restricted' : undefined}
+              className={({ isActive }) => cn(
+                'nav-link relative',
+                isActive && allowed && 'active',
+                !allowed && 'opacity-60 cursor-not-allowed hover:bg-transparent'
+              )}
+            >
+              <ClipboardList className="h-5 w-5 flex-shrink-0" />
+              {!collapsed && <span className="flex-1">User Logs</span>}
+              {!allowed && <Lock className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
+            </NavLink>
+          );
+        })()}
+      </div>
+
       {/* Import Data */}
       <div className="px-2 mt-2 pt-2 border-t border-border/50">
         {(() => {
@@ -442,7 +470,19 @@ export function Sidebar({ className }: SidebarProps) {
             'w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10',
             collapsed && 'justify-center px-2'
           )}
-          onClick={() => {
+          onClick={async () => {
+            try {
+              const userString = localStorage.getItem('user');
+              if (userString) {
+                const user = JSON.parse(userString);
+                if (user.token) {
+                  await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/Auth/logout`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${user.token}` },
+                  });
+                }
+              }
+            } catch { /* ignore */ }
             localStorage.removeItem("user");
             window.location.href = "/signin";
           }}

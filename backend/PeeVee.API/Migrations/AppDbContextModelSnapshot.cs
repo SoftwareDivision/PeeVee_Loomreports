@@ -600,6 +600,44 @@ namespace PeeVee.API.Migrations
                     b.ToTable("SortMaster");
                 });
 
+            modelBuilder.Entity("PeeVee.API.Models.Domain.UserLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("IpAddress")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Timestamp");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserLogs");
+                });
+
             modelBuilder.Entity("PeeVee.API.Models.Domain.Users", b =>
                 {
                     b.Property<int>("Id")
@@ -676,6 +714,17 @@ namespace PeeVee.API.Migrations
                     b.Navigation("AppPage");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.Domain.UserLog", b =>
+                {
+                    b.HasOne("PeeVee.API.Models.Domain.Users", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.Users", b =>

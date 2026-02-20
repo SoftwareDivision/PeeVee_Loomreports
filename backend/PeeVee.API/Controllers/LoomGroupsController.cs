@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PeeVee.API.Data;
 using PeeVee.API.Models.Domain;
+using PeeVee.API.Services;
 
 namespace PeeVee.API.Controllers
 {
@@ -10,10 +11,12 @@ namespace PeeVee.API.Controllers
     public class LoomGroupsController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly IAuditService _audit;
 
-        public LoomGroupsController(AppDbContext context)
+        public LoomGroupsController(AppDbContext context, IAuditService audit)
         {
             _context = context;
+            _audit = audit;
         }
 
         [HttpGet]
@@ -29,6 +32,8 @@ namespace PeeVee.API.Controllers
             group.UpdatedAt = DateTime.Now;
             _context.LoomGroups.Add(group);
             await _context.SaveChangesAsync();
+
+            await _audit.LogAsync("Create", $"Created loom group '{group.GroupName}'");
             return CreatedAtAction(nameof(GetGroups), new { id = group.GroupId }, group);
         }
 
@@ -50,6 +55,7 @@ namespace PeeVee.API.Controllers
                 else throw;
             }
 
+            await _audit.LogAsync("Edit", $"Updated loom group '{group.GroupName}' (ID={id})");
             return NoContent();
         }
 
@@ -62,6 +68,7 @@ namespace PeeVee.API.Controllers
             _context.LoomGroups.Remove(group);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted loom group '{group.GroupName}' (ID={id})");
             return NoContent();
         }
 

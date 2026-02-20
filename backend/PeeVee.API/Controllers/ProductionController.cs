@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
 using PeeVee.API.Models.Domain;
 using PeeVee.API.Repositories;
+using PeeVee.API.Services;
 using PeeVee.API.Specifications;
 
 namespace PeeVee.API.Controllers
@@ -16,11 +17,13 @@ namespace PeeVee.API.Controllers
     {
         private readonly AppDbContext _context;
         private readonly IRepository<DailyProduction> _productionRepo;
+        private readonly IAuditService _audit;
 
-        public ProductionController(AppDbContext context, IRepository<DailyProduction> productionRepo)
+        public ProductionController(AppDbContext context, IRepository<DailyProduction> productionRepo, IAuditService audit)
         {
             _context = context;
             _productionRepo = productionRepo;
+            _audit = audit;
         }
 
         // GET: api/Production
@@ -113,6 +116,7 @@ namespace PeeVee.API.Controllers
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 
+                await _audit.LogAsync("Import", $"Uploaded {productions.Count} production records for {groups.Count} shift(s)");
                 return Ok(new { count = productions.Count, message = "Production data uploaded successfully" });
             }
             catch (Exception ex)
@@ -166,6 +170,7 @@ namespace PeeVee.API.Controllers
                 }
             }
 
+            await _audit.LogAsync("Edit", $"Updated production record ID={id}, Loom={production.LoomNo}");
             return NoContent();
         }
 
@@ -182,6 +187,7 @@ namespace PeeVee.API.Controllers
             _context.DailyProduction.Remove(production);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted production record ID={id}, Loom={production.LoomNo}");
             return NoContent();
         }
 

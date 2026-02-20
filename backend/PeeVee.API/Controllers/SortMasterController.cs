@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
 using PeeVee.API.Models.Domain;
+using PeeVee.API.Services;
 
 namespace PeeVee.API.Controllers
 {
@@ -13,10 +14,12 @@ namespace PeeVee.API.Controllers
     public class SortMasterController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly IAuditService _audit;
 
-        public SortMasterController(AppDbContext context)
+        public SortMasterController(AppDbContext context, IAuditService audit)
         {
             _context = context;
+            _audit = audit;
         }
 
         [HttpGet]
@@ -44,6 +47,7 @@ namespace PeeVee.API.Controllers
             _context.SortMaster.Add(sortMaster);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Create", $"Created Sort: SortNo={sortMaster.SortNo}");
             return CreatedAtAction("GetSortMaster", new { id = sortMaster.SortId }, sortMaster);
         }
 
@@ -73,6 +77,7 @@ namespace PeeVee.API.Controllers
                 }
             }
 
+            await _audit.LogAsync("Edit", $"Updated Sort ID={id}");
             return NoContent();
         }
 
@@ -88,6 +93,7 @@ namespace PeeVee.API.Controllers
             _context.SortMaster.Remove(sortMaster);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted Sort ID={id}, SortNo={sortMaster.SortNo}");
             return NoContent();
         }
         
@@ -117,6 +123,8 @@ namespace PeeVee.API.Controllers
                     await _context.SaveChangesAsync();
                 }
 
+                if (newSorts.Any())
+                    await _audit.LogAsync("Import", $"Bulk imported {newSorts.Count} sorts");
                 return Ok(new { count = newSorts.Count, message = $"Imported {newSorts.Count} sorts" });
             }
             catch (Exception ex)

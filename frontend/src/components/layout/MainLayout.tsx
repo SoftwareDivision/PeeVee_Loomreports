@@ -2,12 +2,15 @@ import { ReactNode } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { usePageTracker } from '@/hooks/usePageTracker';
 
 interface MainLayoutProps {
   children?: ReactNode;
 }
 
 export function MainLayout({ children }: MainLayoutProps) {
+  usePageTracker();
+
   return (
     <div className="flex min-h-screen">
       <Sidebar />

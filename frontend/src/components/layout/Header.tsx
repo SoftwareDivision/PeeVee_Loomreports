@@ -41,7 +41,19 @@ export function Header() {
     }
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      const userString = localStorage.getItem('user');
+      if (userString) {
+        const user = JSON.parse(userString);
+        if (user.token) {
+          await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/Auth/logout`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${user.token}` },
+          });
+        }
+      }
+    } catch { /* ignore — best-effort logging */ }
     localStorage.removeItem("user");
     toast.success("Logged out successfully");
     navigate("/signin");
@@ -52,7 +64,7 @@ export function Header() {
       <div className="flex-1 lg:pl-0 pl-12">
         <h2 className="text-lg font-semibold text-foreground">
           Welcome back, <span className="gradient-text">{userName}</span>
-        </h2>        
+        </h2>
       </div>
 
       <div className="flex items-center gap-2">

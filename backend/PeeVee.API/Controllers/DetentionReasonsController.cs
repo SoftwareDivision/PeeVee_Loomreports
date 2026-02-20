@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PeeVee.API.Data;
 using PeeVee.API.Models.Domain;
+using PeeVee.API.Services;
 
 namespace PeeVee.API.Controllers
 {
@@ -10,10 +11,12 @@ namespace PeeVee.API.Controllers
     public class DetentionReasonsController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly IAuditService _audit;
 
-        public DetentionReasonsController(AppDbContext context)
+        public DetentionReasonsController(AppDbContext context, IAuditService audit)
         {
             _context = context;
+            _audit = audit;
         }
 
         // GET: api/DetentionReasons
@@ -38,6 +41,7 @@ namespace PeeVee.API.Controllers
             _context.DetentionReasons.Add(reason);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Create", $"Created detention reason '{reason.ReasonName}'");
             return CreatedAtAction(nameof(GetReasons), new { id = reason.Id }, reason);
         }
 
@@ -55,6 +59,8 @@ namespace PeeVee.API.Controllers
                 }
             }
             await _context.SaveChangesAsync();
+
+            await _audit.LogAsync("Edit", $"Reordered {orderedIds.Count} detention reasons");
             return NoContent();
         }
 
@@ -71,6 +77,8 @@ namespace PeeVee.API.Controllers
             // existing.Sequence = reason.Sequence; // Sequence handled by Reorder
 
             await _context.SaveChangesAsync();
+
+            await _audit.LogAsync("Edit", $"Updated detention reason '{existing.ReasonName}' (ID={id})");
             return NoContent();
         }
 
@@ -85,6 +93,7 @@ namespace PeeVee.API.Controllers
             reason.IsActive = false;
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Soft-deleted detention reason '{reason.ReasonName}' (ID={id})");
             return NoContent();
         }
     }

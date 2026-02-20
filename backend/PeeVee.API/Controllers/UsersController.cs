@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using PeeVee.API.Data;
 using PeeVee.API.DTOs;
 using PeeVee.API.Models.Domain;
+using PeeVee.API.Services;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -16,10 +17,12 @@ namespace PeeVee.API.Controllers
     public class UsersController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly IAuditService _audit;
 
-        public UsersController(AppDbContext context)
+        public UsersController(AppDbContext context, IAuditService audit)
         {
             _context = context;
+            _audit = audit;
         }
 
         [HttpGet]
@@ -85,6 +88,7 @@ namespace PeeVee.API.Controllers
                 else throw;
             }
 
+            await _audit.LogAsync("Edit", $"Updated user '{user.Name}' (ID={id})");
             return NoContent();
         }
 
@@ -97,6 +101,7 @@ namespace PeeVee.API.Controllers
             _context.Users.Remove(user);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted user '{user.Name}' (ID={id})");
             return NoContent();
         }
 
