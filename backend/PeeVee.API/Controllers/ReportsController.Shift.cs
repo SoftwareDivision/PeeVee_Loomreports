@@ -92,10 +92,10 @@ namespace PeeVee.API.Controllers
                 result.Shifts.Add(new ShiftWiseItemDto
                 {
                     Shift = shift,
-                    TodayProduction = Math.Round(tProd, 1),
-                    TodayEfficiency = Math.Round((decimal)tEff, 1),
-                    UptoDateProduction = Math.Round(mProd, 1),
-                    UptoDateEfficiency = Math.Round((decimal)mEff, 1)
+                    TodayProduction = tProd,
+                    TodayEfficiency = (decimal)tEff,
+                    UptoDateProduction = mProd,
+                    UptoDateEfficiency = (decimal)mEff
                 });
             }
 

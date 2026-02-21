@@ -13,6 +13,8 @@ namespace PeeVee.API.Models.Domain
 
         public int Sequence { get; set; } // For column ordering
 
+        public bool ExcludeFromTotal { get; set; } // Flag to show below total
+
         public bool IsActive { get; set; } = true;
     }
 }

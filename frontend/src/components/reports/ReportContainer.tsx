@@ -36,11 +36,11 @@ export function ReportContainer({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
     >
-      <GlassCard className="p-6">
+      <GlassCard className="p-3 sm:p-4 lg:p-6">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div>
-            <h2 className="text-2xl font-bold gradient-text">{title}</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl lg:text-2xl font-bold gradient-text truncate">{title}</h2>
             {description && (
               <p className="text-sm text-muted-foreground mt-1">{description}</p>
             )}

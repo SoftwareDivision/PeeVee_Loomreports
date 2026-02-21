@@ -59,18 +59,15 @@ namespace PeeVee.API.Controllers
                 var sData = todayData.Where(p => p.ShiftName == shiftName).ToList();
                 var sMtdData = mtdData.Where(p => p.ShiftName == shiftName).ToList();
 
-                var sTodayProd = Math.Round(sData.Sum(p => p.ProductionMeters ?? 0), 0);
-                var sTodayEff = Math.Round(await EvaluateAverageAsync("AverageEfficiency", today, sData.Where(p => (p.Efficiency ?? 0) > 0), p => new Dictionary<string, double> { { "Efficiency", (double)(p.Efficiency ?? 0) } }), 1);
-                
-                var sMtdProd = Math.Round(sMtdData.Sum(p => p.ProductionMeters ?? 0), 0);
-                var sMtdEff = Math.Round(await EvaluateAverageAsync("AverageEfficiency", today, sMtdData.Where(p => (p.Efficiency ?? 0) > 0), p => new Dictionary<string, double> { { "Efficiency", (double)(p.Efficiency ?? 0) } }), 1);
+                var sTodayEff = await EvaluateAverageAsync("AverageEfficiency", today, sData.Where(p => (p.Efficiency ?? 0) > 0), p => new Dictionary<string, double> { { "Efficiency", (double)(p.Efficiency ?? 0) } });
+                var sMtdEff = await EvaluateAverageAsync("AverageEfficiency", today, sMtdData.Where(p => (p.Efficiency ?? 0) > 0), p => new Dictionary<string, double> { { "Efficiency", (double)(p.Efficiency ?? 0) } });
 
                 shiftPerformance.Add(new ShiftPerformanceDto
                 {
                     Shift = shiftName,
-                    TodayProduction = sTodayProd,
+                    TodayProduction = sData.Sum(p => p.ProductionMeters ?? 0),
                     TodayEfficiency = sTodayEff,
-                    MtdProduction = sMtdProd,
+                    MtdProduction = sMtdData.Sum(p => p.ProductionMeters ?? 0),
                     MtdEfficiency = sMtdEff,
                     Trend = sTodayEff > sMtdEff ? "up" : sTodayEff < sMtdEff ? "down" : "stable"
                 });
@@ -97,8 +94,8 @@ namespace PeeVee.API.Controllers
             var trendDtos = trendData.Select(t => new TrendDataDto
             {
                 Date = t.Date.ToString("dd MMM"),
-                Production = Math.Round(t.Production, 0),
-                Efficiency = Math.Round(t.Efficiency, 1)
+                Production = t.Production,
+                Efficiency = t.Efficiency
             }).ToList();
 
             // 4. Major Detentions (Grouped by Reason columns)
@@ -166,8 +163,8 @@ namespace PeeVee.API.Controllers
 
             return Ok(new DashboardStatsDto
             {
-                TodayProduction = Math.Round(todayProd, 0),
-                TodayEfficiency = Math.Round(todayEff, 1),
+                TodayProduction = todayProd,
+                TodayEfficiency = todayEff,
                 ActiveLooms = activeLooms,
                 TotalDetention = totalDetentionHours,
                 ShiftPerformance = shiftPerformance,

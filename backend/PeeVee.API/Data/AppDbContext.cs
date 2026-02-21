@@ -25,6 +25,7 @@ namespace PeeVee.API.Data
         public DbSet<DetentionReason> DetentionReasons { get; set; }
         public DbSet<MajorDetentionEntry> MajorDetentionEntries { get; set; }
         public DbSet<UserLog> UserLogs { get; set; }
+        public DbSet<ReportAdditionalInfo> ReportAdditionalInfo { get; set; }
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

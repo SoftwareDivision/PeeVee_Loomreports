@@ -7,6 +7,11 @@ namespace PeeVee.API.DTOs
         public List<ShiftSummaryDto> ShiftSummary { get; set; } = new();
         public PlantAvgDto PlantAvg { get; set; } = new();
         public List<DetentionSummaryMetricDto> MajorDetentions { get; set; } = new();
+
+        // Additional Info
+        public string Remarks { get; set; } = string.Empty;
+        public decimal PlantUnitToday { get; set; }
+        public decimal PlantUnitUpToDate { get; set; }
     }
 
     public class MetricPairDto
@@ -75,6 +80,7 @@ namespace PeeVee.API.DTOs
         public string Reason { get; set; } = string.Empty;
         public string Today { get; set; } = "00:00"; // Assuming time format from image
         public string UpToDate { get; set; } = "00:00";
+        public bool ExcludeFromTotal { get; set; }
     }
 
     // ── E-Shed & Jacquard Report ──

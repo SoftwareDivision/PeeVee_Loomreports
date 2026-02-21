@@ -160,12 +160,14 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess }: 
             };
 
             const res = await api.post('/api/Reports/major-detentions', payload);
+
             if (res.ok) {
                 toast.success("Detentions saved successfully");
                 if (onSuccess) onSuccess();
                 onClose();
             } else {
-                toast.error("Failed to save data");
+                const err = await res.json().catch(() => ({}));
+                toast.error(err.Message || "Failed to save data");
             }
         } catch (e) {
             console.error(e);
@@ -249,6 +251,7 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess }: 
                         </tbody>
                     </table>
                 </div>
+
 
                 <DialogFooter className="p-4 border-t bg-slate-50 dark:bg-slate-900">
                     <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>

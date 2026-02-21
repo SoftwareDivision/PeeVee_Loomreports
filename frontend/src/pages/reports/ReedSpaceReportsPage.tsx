@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Ruler, Maximize, Hash } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTable } from '@/components/reports/DataTable';
@@ -8,6 +9,7 @@ import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
 import { api } from '@/lib/api';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import { StatCard } from '@/components/ui/stat-card';
 import {
   BarChart,
   Bar,
@@ -17,46 +19,74 @@ import {
   Tooltip,
   Legend,
   ResponsiveContainer,
-  LabelList
+  LabelList,
+  PieChart,
+  Pie,
+  Cell
 } from 'recharts';
 
 interface ReedSpaceLoom {
   id: number;
   loomNo: number;
-  sortNo: string;
   reedSpace: number;
   widthInch: number;
-  status: string;
+}
+
+interface ReedSpaceSummary {
+  reedSpace: number;
+  loomWidth: string;
+  loomNos: string;
+  runningLoomNos: string;
+  count: number;
 }
 
 interface ReedSpaceRange {
   range: string;
+  loomWidth: string;
+  loomNos: string;
   loomCount: number;
-  avgReedSpace: number;
+  runningCount: number;
 }
 
 interface ReedSpaceReport {
-  looms190cm: ReedSpaceLoom[];
-  looms210cm: ReedSpaceLoom[];
-  allLooms: ReedSpaceLoom[];
-  below74: ReedSpaceLoom[];
+  summary190cm: ReedSpaceSummary[];
+  summary210cm: ReedSpaceSummary[];
+  summaryOverall: ReedSpaceSummary[];
+  summaryBelow74: ReedSpaceSummary[];
   ranges: ReedSpaceRange[];
+  grandAvgReedSpace: number;
+  grandAvgWidth: number;
+  totalLoomCount: number;
+  allLooms: any[];
 }
 
 const TAB_MAP: Record<string, { label: string; dataKey: keyof ReedSpaceReport }> = {
-  all: { label: 'All Looms', dataKey: 'allLooms' },
-  '190cm': { label: '190 cm', dataKey: 'looms190cm' },
-  '210cm': { label: '210 cm', dataKey: 'looms210cm' },
-  below74: { label: 'Below 74.5"', dataKey: 'below74' },
-  ranges: { label: 'Range Summary', dataKey: 'ranges' },
+  '190cm': { label: '190 cm Summary', dataKey: 'summary190cm' },
+  '210cm': { label: '210 cm Summary', dataKey: 'summary210cm' },
+  'overall': { label: 'Overall Reed Space', dataKey: 'summaryOverall' },
+  'below-74': { label: 'Below 74.5" (210cm)', dataKey: 'summaryBelow74' },
+  'ranges': { label: 'Range Summary', dataKey: 'ranges' },
 };
 
 export default function ReedSpaceReportsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState<ReedSpaceReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState('all');
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'overall');
   const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab && TAB_MAP[tab]) {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
+
+  const handleTabChange = (val: string) => {
+    setActiveTab(val);
+    setSearchParams({ tab: val });
+  };
 
   useEffect(() => { fetchData(); }, []);
 
@@ -85,15 +115,68 @@ export default function ReedSpaceReportsPage() {
     if (!searchTerm) return currentTabData;
     const term = searchTerm.toLowerCase();
     return currentTabData.filter((r: any) =>
-      String(r.loomNo ?? r.range ?? '').toLowerCase().includes(term) ||
-      String(r.sortNo ?? '').toLowerCase().includes(term) ||
-      String(r.status ?? '').toLowerCase().includes(term)
+      String(r.loomNos ?? r.runningLoomNos ?? r.range ?? r.reedSpace ?? '').toLowerCase().includes(term)
     );
   }, [currentTabData, searchTerm]);
 
+  const distributionChartData = useMemo(() => {
+    if (!data) return [];
+    const total190 = data.summary190cm.reduce((acc, curr) => acc + curr.count, 0);
+    const total210 = data.summary210cm.reduce((acc, curr) => acc + curr.count, 0);
+    return [
+      { name: '190 cm', value: total190 },
+      { name: '210 cm', value: total210 },
+    ];
+  }, [data]);
+
+  const rangeChartData = useMemo(() => {
+    if (!data) return [];
+    return data.ranges.map(r => ({
+      name: r.range,
+      count: r.loomCount,
+      running: r.runningCount
+    }));
+  }, [data]);
+
+  const topReedSpacesData = useMemo(() => {
+    if (!data) return [];
+    return [...data.summaryOverall]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10)
+      .map(s => ({
+        name: `${s.reedSpace}" RS`,
+        count: s.count
+      }));
+  }, [data]);
+
+  const categoryComparisonData = useMemo(() => {
+    if (!data) return [];
+
+    const getStats = (items: ReedSpaceSummary[]) => {
+      const total = items.reduce((acc, curr) => acc + curr.count, 0);
+      const running = items.reduce((acc, curr) => {
+        return acc + curr.runningLoomNos.split(',').filter(x => x.trim()).length;
+      }, 0);
+      return { total, running };
+    };
+
+    const s190 = getStats(data.summary190cm);
+    const s210 = getStats(data.summary210cm);
+    const b74 = getStats(data.summaryBelow74);
+    const overall = getStats(data.summaryOverall);
+
+    return [
+      { name: '190 cm', total: s190.total, running: s190.running },
+      { name: '210 cm', total: s210.total, running: s210.running },
+      { name: 'Below 74.5"', total: b74.total, running: b74.running },
+      { name: 'Overall', total: overall.total, running: overall.running },
+    ];
+  }, [data]);
+
+
   const handleExport = () => {
     const tabLabel = TAB_MAP[activeTab]?.label || 'Reed Space';
-    const cols = activeTab === 'ranges' ? rangeCols : loomCols;
+    const cols = activeTab === 'ranges' ? rangeCols : (activeTab === 'below-74' ? below74Cols : summaryCols);
     exportToExcel({
       data: filteredData as unknown as Record<string, unknown>[],
       columns: cols,
@@ -105,7 +188,7 @@ export default function ReedSpaceReportsPage() {
   const handlePrint = () => {
     handlePrintReport({
       title: 'Reed Space Reports',
-      dateLabel: `View: ${TAB_MAP[activeTab]?.label || activeTab}`,
+      dateLabel: `Mill Management Summary - ${TAB_MAP[activeTab]?.label || activeTab}`,
     });
   };
 
@@ -123,23 +206,28 @@ export default function ReedSpaceReportsPage() {
     </GlassCard>
   );
 
-  const loomCols = [
-    { key: 'loomNo' as const, header: 'Loom No', align: 'right' as const },
-    { key: 'sortNo' as const, header: 'Sort No' },
-    { key: 'reedSpace' as const, header: 'Reed Space', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(2) },
-    { key: 'widthInch' as const, header: 'Width (inch)', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(2) },
-    {
-      key: 'status' as const, header: 'Status', align: 'center' as const, render: (v: unknown) => (
-        <span className={`px-2 py-1 rounded-full text-xs ${v === 'Running' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>{String(v)}</span>
-      )
-    },
+  const summaryCols = [
+    { key: 'reedSpace' as const, header: 'Reed Space (inch)', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(2) },
+    { key: 'loomWidth' as const, header: 'Loom Width (cm)', align: 'right' as const },
+    { key: 'loomNos' as const, header: 'All Loom Numbers', className: 'max-w-md' },
+    { key: 'count' as const, header: 'Loom Count', align: 'center' as const },
+  ];
+
+  const below74Cols = [
+    { key: 'reedSpace' as const, header: 'Reed Space (inch)', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(2) },
+    { key: 'loomWidth' as const, header: 'Loom Width (cm)', align: 'right' as const },
+    { key: 'runningLoomNos' as const, header: 'Running Loom Numbers', className: 'max-w-md' },
+    { key: 'count' as const, header: 'Total Loom Count', align: 'center' as const },
   ];
 
   const rangeCols = [
-    { key: 'range' as const, header: 'Range' },
-    { key: 'loomCount' as const, header: 'Loom Count', align: 'right' as const },
-    { key: 'avgReedSpace' as const, header: 'Avg Reed Space', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(2) },
+    { key: 'range' as const, header: 'Range (inch)' },
+    { key: 'loomWidth' as const, header: 'Loom Width (cm)', align: 'right' as const },
+    { key: 'loomNos' as const, header: 'All Loom Numbers', className: 'max-w-md' },
+    { key: 'loomCount' as const, header: 'Total Loom Count', align: 'center' as const },
+    { key: 'runningCount' as const, header: 'Running Loom Count', align: 'center' as const },
   ];
+
 
   return (
     <div className="space-y-6">
@@ -153,62 +241,146 @@ export default function ReedSpaceReportsPage() {
         showSearch={true}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
-        searchPlaceholder="Search loom/sort..."
+        searchPlaceholder="Search loom"
         onRefresh={fetchData}
         loading={loading}
       />
 
-      {/* Charts Section */}
-      {data?.ranges && data.ranges.length > 0 && (
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <StatCard
+          title="Total Looms"
+          value={data.totalLoomCount}
+          icon={Hash}
+          subtitle="Total looms in plant"
+        />
+        <StatCard
+          title="Avg Reed Space"
+          value={`${data.grandAvgReedSpace} "`}
+          icon={Maximize}
+          subtitle="Average across all looms"
+        />
+        <StatCard
+          title="Avg Loom Width"
+          value={`${data.grandAvgWidth} cm`}
+          icon={Ruler}
+          subtitle="Average across all looms"
+        />
+      </div>
+
+      {/* Graphical Representations */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Pie Chart: Distribution */}
         <GlassCard className="p-6">
-          <h3 className="text-lg font-semibold mb-4">Loom Distribution by Reed Space</h3>
-          <div className="h-[300px] w-full overflow-x-auto">
-            <div style={{ minWidth: Math.max(800, data.ranges.length * 80) }} className="h-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.ranges} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                  <XAxis
-                    dataKey="range"
-                    stroke="hsl(var(--muted-foreground))"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                    label={{ value: 'Range', position: 'insideBottom', offset: -10 }}
-                  />
-                  <YAxis
-                    stroke="hsl(var(--muted-foreground))"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                    label={{ value: 'Loom Count', angle: -90, position: 'insideLeft' }}
-                  />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
-                    cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
-                  />
-                  <Legend />
-                  <Bar
-                    dataKey="loomCount"
-                    name="Loom Count"
-                    fill="hsl(var(--primary))"
-                    radius={[4, 4, 0, 0]}
-                    barSize={40}
-                  >
-                    <LabelList dataKey="loomCount" position="top" />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+          <h3 className="text-lg font-semibold mb-4 text-center">Loom Type Distribution</h3>
+          <div className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={distributionChartData}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={60}
+                  outerRadius={100}
+                  paddingAngle={5}
+                  dataKey="value"
+                  label={({ name, value, percent }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
+                >
+                  {distributionChartData.map((_, index) => (
+                    <Cell key={`cell-${index}`} fill={index === 0 ? 'hsl(var(--primary))' : 'hsl(var(--secondary))'} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                />
+                <Legend verticalAlign="bottom" height={36} />
+              </PieChart>
+            </ResponsiveContainer>
           </div>
         </GlassCard>
-      )}
+
+        {/* Category-wise Performance */}
+        <GlassCard className="p-6">
+          <h3 className="text-lg font-semibold mb-4 text-center">Running vs Total Looms by Category</h3>
+          <div className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={categoryComparisonData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                />
+                <Legend />
+                <Bar dataKey="total" name="Total Looms" fill="hsl(var(--muted))" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="running" name="Running Looms" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </GlassCard>
+
+        {/* Top Reed Spaces */}
+        <GlassCard className="p-6">
+          <h3 className="text-lg font-semibold mb-4 text-center">Top 10 Reed Spaces (by Count)</h3>
+          <div className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={topReedSpacesData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} interval={0} angle={-25} textAnchor="end" height={60} />
+                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                />
+                <Bar dataKey="count" name="Loom Count" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]}>
+                  <LabelList dataKey="count" position="top" style={{ fill: 'hsl(var(--foreground))', fontSize: 11 }} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </GlassCard>
+
+        {/* Horizontal Bar Chart: Ranges */}
+        <GlassCard className="p-6">
+          <h3 className="text-lg font-semibold mb-4 text-center">Range Summary Analysis</h3>
+          <div className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                layout="vertical"
+                data={rangeChartData}
+                margin={{ top: 5, right: 30, left: 40, bottom: 5 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={true} vertical={false} />
+                <XAxis type="number" stroke="hsl(var(--muted-foreground))" hide />
+                <YAxis
+                  dataKey="name"
+                  type="category"
+                  stroke="hsl(var(--muted-foreground))"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  width={100}
+                />
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                />
+                <Legend />
+                <Bar dataKey="count" name="Total Looms" fill="hsl(var(--muted))" radius={[0, 4, 4, 0]} barSize={15}>
+                  <LabelList dataKey="count" position="right" style={{ fill: 'hsl(var(--foreground))', fontSize: 10 }} />
+                </Bar>
+                <Bar dataKey="running" name="Running Looms" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={15}>
+                  <LabelList dataKey="running" position="right" style={{ fill: 'hsl(var(--foreground))', fontSize: 10 }} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </GlassCard>
+      </div>
 
       <GlassCard className="p-6">
         <div className="flex justify-end gap-2 mb-4">
           <button onClick={handleExport} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Export</button>
           <button onClick={handlePrint} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Print</button>
         </div>
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <Tabs value={activeTab} onValueChange={handleTabChange}>
           <TabsList className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 mb-4">
             {Object.entries(TAB_MAP).map(([key, { label }]) => (
               <TabsTrigger key={key} value={key}>{label}</TabsTrigger>
@@ -219,8 +391,8 @@ export default function ReedSpaceReportsPage() {
             <TabsContent key={key} value={key}>
               <DataTable
                 data={key === activeTab ? filteredData : (data[TAB_MAP[key].dataKey] as any[])}
-                columns={key === 'ranges' ? rangeCols : loomCols}
-                keyField={key === 'ranges' ? 'range' : 'id'}
+                columns={key === 'ranges' ? rangeCols : (key === 'below-74' ? below74Cols : summaryCols)}
+                keyField={key === 'ranges' ? 'range' : 'reedSpace'}
               />
             </TabsContent>
           ))}

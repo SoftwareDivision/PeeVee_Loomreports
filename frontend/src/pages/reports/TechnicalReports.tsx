@@ -57,6 +57,7 @@ export default function TechnicalReports() {
             const row = current.data[0];
             if (row.value1Label) base.push({ key: 'value1', header: row.value1Label });
             if (row.value2Label) base.push({ key: 'value2', header: row.value2Label });
+            if (row.value3Label) base.push({ key: 'value3', header: row.value3Label });
         }
         return base;
     };

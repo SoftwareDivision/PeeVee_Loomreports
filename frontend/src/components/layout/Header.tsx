@@ -60,9 +60,9 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 px-6 glass-card rounded-none border-x-0 border-t-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="flex-1 lg:pl-0 pl-12">
-        <h2 className="text-lg font-semibold text-foreground">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 px-3 sm:px-6 glass-card rounded-none border-x-0 border-t-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="flex-1 lg:pl-0 pl-12 min-w-0">
+        <h2 className="text-sm sm:text-lg font-semibold text-foreground truncate">
           Welcome back, <span className="gradient-text">{userName}</span>
         </h2>
       </div>

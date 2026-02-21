@@ -13,19 +13,19 @@ namespace PeeVee.API.Models.Domain
 
         [Required]
         [MaxLength(10)]
-        public string Shift { get; set; } // "A", "B", "C"
+        public string Shift { get; set; } = string.Empty; // "A", "B", "C"
 
         [Required]
         public int GroupId { get; set; }
 
         [ForeignKey("GroupId")]
-        public LoomGroups Group { get; set; }
+        public LoomGroups? Group { get; set; }  // nullable so EF won't require it when inserting
 
         [Required]
         public int DetentionReasonId { get; set; }
 
         [ForeignKey("DetentionReasonId")]
-        public DetentionReason Reason { get; set; }
+        public DetentionReason? Reason { get; set; }  // nullable so EF won't require it when inserting
 
         public double Minutes { get; set; }
         

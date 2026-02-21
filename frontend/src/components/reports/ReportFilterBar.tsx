@@ -115,7 +115,7 @@ export function ReportFilterBar({
     };
 
     return (
-        <div className={cn("flex flex-col xl:flex-row gap-3 items-end xl:items-center", className)}>
+        <div className={cn("flex flex-col lg:flex-row flex-wrap gap-3 items-end lg:items-center", className)}>
 
             {/* Filter Mode Selector */}
             {onFilterModeChange && (

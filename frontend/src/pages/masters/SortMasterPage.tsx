@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Plus, Search, Edit, Trash2, Download, Upload, Package, Layers, Printer } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Download, Upload, Package, Layers, Printer, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
@@ -36,7 +36,8 @@ import {
     createSortMaster,
     updateSortMaster,
     deleteSortMaster,
-    bulkCreateSortMasters
+    bulkCreateSortMasters,
+    refreshSortMasters
 } from '@/services/masterService';
 
 import { useAuth } from '@/hooks/useAuth';
@@ -69,6 +70,7 @@ export default function SortMasterPage() {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingSort, setEditingSort] = useState<SortMaster | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [isRefreshing, setIsRefreshing] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
 
     // Pagination state
@@ -178,6 +180,20 @@ export default function SortMasterPage() {
         }
     };
 
+    const handleRefresh = async () => {
+        setIsRefreshing(true);
+        try {
+            const result = await refreshSortMasters();
+            toast.success(result.message || "Sort Master refreshed from external database");
+            fetchSorts();
+        } catch (error) {
+            toast.error("Failed to refresh Sort Master");
+            console.error(error);
+        } finally {
+            setIsRefreshing(false);
+        }
+    };
+
     const filteredSorts = useMemo(() => {
         return sorts.filter(s =>
             s.sortNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -236,6 +252,14 @@ export default function SortMasterPage() {
                     <p className="text-muted-foreground">Manage fabric sorts and technical specifications</p>
                 </div>
                 <div className="flex gap-2">
+                    <Button
+                        variant="outline"
+                        onClick={() => checkPermission('edit', handleRefresh)}
+                        disabled={isRefreshing}
+                    >
+                        <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                        {isRefreshing ? 'Refreshing...' : 'Refresh'}
+                    </Button>
                     <Button variant="outline" onClick={() => checkPermission('edit', () => setIsImportOpen(true))}>
                         <Upload className="mr-2 h-4 w-4" /> Import
                     </Button>

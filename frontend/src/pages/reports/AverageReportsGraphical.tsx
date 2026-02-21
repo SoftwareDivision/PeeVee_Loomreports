@@ -209,10 +209,10 @@ export default function AverageReportsGraphical() {
             <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex items-center justify-between"
+                className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4"
             >
                 <div>
-                    <h1 className="text-3xl font-bold gradient-text">Average Reports - Graphical View</h1>
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold gradient-text">Average Reports - Graphical View</h1>
                     <p className="text-muted-foreground">Visual analysis of production averages</p>
                 </div>
                 <Button variant="outline" size="sm">
@@ -245,140 +245,145 @@ export default function AverageReportsGraphical() {
             ) : (
                 <>
                     {/* Loom Count Distribution */}
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-4 flex items-center">
+                    <GlassCard className="p-3 sm:p-4 lg:p-6">
+                        <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 flex items-center">
                             <TrendingUp className="h-5 w-5 mr-2" />
                             Loom Count by Sort
                         </h3>
-                        <ResponsiveContainer width="100%" height={300}>
-                            <BarChart data={reportData.warpCount} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis
-                                    dataKey="sortNo"
-                                    label={{ value: 'Sort Number', position: 'insideBottom', offset: -10 }}
-                                />
-                                <YAxis
-                                    label={{ value: 'Loom Count', angle: -90, position: 'insideLeft' }}
-                                />
-                                <Tooltip />
-                                <Legend verticalAlign="top" />
-                                <Bar dataKey="loomCount" fill="#3b82f6" name="Loom Count">
-                                    <LabelList dataKey="loomCount" position="top" />
-                                </Bar>
-                            </BarChart>
-                        </ResponsiveContainer>
+                        <div className="h-[250px] sm:h-[300px] overflow-x-auto">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={reportData.warpCount} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis
+                                        dataKey="sortNo"
+                                        label={{ value: 'Sort Number', position: 'insideBottom', offset: -10 }}
+                                    />
+                                    <YAxis
+                                        label={{ value: 'Loom Count', angle: -90, position: 'insideLeft' }}
+                                    />
+                                    <Tooltip />
+                                    <Legend verticalAlign="top" />
+                                    <Bar dataKey="loomCount" fill="#3b82f6" name="Loom Count">
+                                        <LabelList dataKey="loomCount" position="top" />
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
                     </GlassCard>
 
                     {/* Warp & Weft Count Comparison */}
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-4">Warp & Weft Count Comparison</h3>
-                        <ResponsiveContainer width="100%" height={300}>
-                            <BarChart
-                                data={reportData.warpCount.map((w, i) => ({
-                                    sortNo: w.sortNo,
-                                    warpCount: w.warpCount,
-                                    weftCount: reportData.weftCount[i]?.weftCount || '',
-                                }))}
-                                margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
-                            >
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis
-                                    dataKey="sortNo"
-                                    label={{ value: 'Sort Number', position: 'insideBottom', offset: -10 }}
-                                />
-                                <YAxis
-                                    label={{ value: 'Count Value', angle: -90, position: 'insideLeft' }}
-                                />
-                                <Tooltip />
-                                <Legend verticalAlign="top" />
-                                <Bar dataKey="warpCount" fill="#10b981" name="Warp Count">
-                                    <LabelList dataKey="warpCount" position="top" />
-                                </Bar>
-                                <Bar dataKey="weftCount" fill="#f59e0b" name="Weft Count">
-                                    <LabelList dataKey="weftCount" position="top" />
-                                </Bar>
-                            </BarChart>
-                        </ResponsiveContainer>
+                    <GlassCard className="p-3 sm:p-4 lg:p-6">
+                        <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">Warp & Weft Count Comparison</h3>
+                        <div className="h-[250px] sm:h-[300px] overflow-x-auto">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart
+                                    data={reportData.warpCount.map((w, i) => ({
+                                        sortNo: w.sortNo,
+                                        warpCount: w.warpCount,
+                                        weftCount: reportData.weftCount[i]?.weftCount || '',
+                                    }))}
+                                    margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
+                                >
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis
+                                        dataKey="sortNo"
+                                        label={{ value: 'Sort Number', position: 'insideBottom', offset: -10 }}
+                                    />
+                                    <YAxis
+                                        label={{ value: 'Count Value', angle: -90, position: 'insideLeft' }}
+                                    />
+                                    <Tooltip />
+                                    <Legend verticalAlign="top" />
+                                    <Bar dataKey="warpCount" fill="#10b981" name="Warp Count">
+                                        <LabelList dataKey="warpCount" position="top" />
+                                    </Bar>
+                                    <Bar dataKey="weftCount" fill="#f59e0b" name="Weft Count">
+                                        <LabelList dataKey="weftCount" position="top" />
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
                     </GlassCard>
 
                     {/* GLM Analysis */}
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-4">GLM (Grams per Linear Meter) Analysis</h3>
-                        <ResponsiveContainer width="100%" height={300}>
-                            <LineChart data={reportData.glm} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis
-                                    dataKey="sortNo"
-                                    label={{ value: 'Sort Number', position: 'insideBottom', offset: -10 }}
-                                />
-                                <YAxis
-                                    label={{ value: 'GLM', angle: -90, position: 'insideLeft' }}
-                                />
-                                <Tooltip />
-                                <Legend verticalAlign="top" />
-                                <Line type="monotone" dataKey="warpGlm" stroke="#3b82f6" name="Warp GLM" strokeWidth={2}>
-                                    <LabelList dataKey="warpGlm" position="top" offset={10} />
-                                </Line>
-                                <Line type="monotone" dataKey="weftGlm" stroke="#10b981" name="Weft GLM" strokeWidth={2}>
-                                    <LabelList dataKey="weftGlm" position="top" offset={10} />
-                                </Line>
-                                <Line type="monotone" dataKey="totalGlm" stroke="#8b5cf6" name="Total GLM" strokeWidth={2}>
-                                    <LabelList dataKey="totalGlm" position="top" offset={10} />
-                                </Line>
-                            </LineChart>
-                        </ResponsiveContainer>
+                    <GlassCard className="p-3 sm:p-4 lg:p-6">
+                        <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">GLM (Grams per Linear Meter) Analysis</h3>
+                        <div className="h-[250px] sm:h-[300px] overflow-x-auto">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={reportData.glm} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis
+                                        dataKey="sortNo"
+                                        label={{ value: 'Sort Number', position: 'insideBottom', offset: -10 }}
+                                    />
+                                    <YAxis
+                                        label={{ value: 'GLM', angle: -90, position: 'insideLeft' }}
+                                    />
+                                    <Tooltip />
+                                    <Legend verticalAlign="top" />
+                                    <Line type="monotone" dataKey="warpGlm" stroke="#3b82f6" name="Warp GLM" strokeWidth={2}>
+                                        <LabelList dataKey="warpGlm" position="top" offset={10} />
+                                    </Line>
+                                    <Line type="monotone" dataKey="weftGlm" stroke="#10b981" name="Weft GLM" strokeWidth={2}>
+                                        <LabelList dataKey="weftGlm" position="top" offset={10} />
+                                    </Line>
+                                    <Line type="monotone" dataKey="totalGlm" stroke="#8b5cf6" name="Total GLM" strokeWidth={2}>
+                                        <LabelList dataKey="totalGlm" position="top" offset={10} />
+                                    </Line>
+                                </LineChart>
+                            </ResponsiveContainer>
                     </GlassCard>
 
                     {/* GSM Analysis */}
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-4">GSM (Grams per Square Meter) Analysis</h3>
-                        <ResponsiveContainer width="100%" height={300}>
-                            <LineChart data={reportData.gsm} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis
-                                    dataKey="sortNo"
-                                    label={{ value: 'Sort Number', position: 'insideBottom', offset: -10 }}
-                                />
-                                <YAxis
-                                    label={{ value: 'GSM', angle: -90, position: 'insideLeft' }}
-                                />
-                                <Tooltip />
-                                <Legend verticalAlign="top" />
-                                <Line type="monotone" dataKey="warpGsm" stroke="#ef4444" name="Warp GSM" strokeWidth={2}>
-                                    <LabelList dataKey="warpGsm" position="top" offset={10} />
-                                </Line>
-                                <Line type="monotone" dataKey="weftGsm" stroke="#f59e0b" name="Weft GSM" strokeWidth={2}>
-                                    <LabelList dataKey="weftGsm" position="top" offset={10} />
-                                </Line>
-                                <Line type="monotone" dataKey="totalGsm" stroke="#ec4899" name="Total GSM" strokeWidth={2}>
-                                    <LabelList dataKey="totalGsm" position="top" offset={10} />
-                                </Line>
-                            </LineChart>
-                        </ResponsiveContainer>
+                    <GlassCard className="p-3 sm:p-4 lg:p-6">
+                        <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">GSM (Grams per Square Meter) Analysis</h3>
+                        <div className="h-[250px] sm:h-[300px] overflow-x-auto">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={reportData.gsm} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis
+                                        dataKey="sortNo"
+                                        label={{ value: 'Sort Number', position: 'insideBottom', offset: -10 }}
+                                    />
+                                    <YAxis
+                                        label={{ value: 'GSM', angle: -90, position: 'insideLeft' }}
+                                    />
+                                    <Tooltip />
+                                    <Legend verticalAlign="top" />
+                                    <Line type="monotone" dataKey="warpGsm" stroke="#ef4444" name="Warp GSM" strokeWidth={2}>
+                                        <LabelList dataKey="warpGsm" position="top" offset={10} />
+                                    </Line>
+                                    <Line type="monotone" dataKey="weftGsm" stroke="#f59e0b" name="Weft GSM" strokeWidth={2}>
+                                        <LabelList dataKey="weftGsm" position="top" offset={10} />
+                                    </Line>
+                                    <Line type="monotone" dataKey="totalGsm" stroke="#ec4899" name="Total GSM" strokeWidth={2}>
+                                        <LabelList dataKey="totalGsm" position="top" offset={10} />
+                                    </Line>
+                                </LineChart>
+                            </ResponsiveContainer>
                     </GlassCard>
 
                     {/* Loom Distribution Pie Chart */}
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-4">Loom Distribution by Sort</h3>
-                        <ResponsiveContainer width="100%" height={300}>
-                            <PieChart>
-                                <Pie
-                                    data={reportData.warpCount}
-                                    dataKey="loomCount"
-                                    nameKey="sortNo"
-                                    cx="50%"
-                                    cy="50%"
-                                    outerRadius={100}
-                                    label={({ sortNo, loomCount }) => `${sortNo}: ${loomCount}`}
-                                >
-                                    {reportData.warpCount.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                    ))}
-                                </Pie>
-                                <Tooltip />
-                                <Legend verticalAlign="top" />
-                            </PieChart>
-                        </ResponsiveContainer>
+                    <GlassCard className="p-3 sm:p-4 lg:p-6">
+                        <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">Loom Distribution by Sort</h3>
+                        <div className="h-[250px] sm:h-[300px]">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                    <Pie
+                                        data={reportData.warpCount}
+                                        dataKey="loomCount"
+                                        nameKey="sortNo"
+                                        cx="50%"
+                                        cy="50%"
+                                        outerRadius={100}
+                                        label={({ sortNo, loomCount }) => `${sortNo}: ${loomCount}`}
+                                    >
+                                        {reportData.warpCount.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                        ))}
+                                    </Pie>
+                                    <Tooltip />
+                                    <Legend verticalAlign="top" />
+                                </PieChart>
+                            </ResponsiveContainer>
                     </GlassCard>
                 </>
             )}
@@ -608,8 +613,8 @@ export default function AverageReportsGraphical() {
             ) : (
                 <>
                     {/* Loom Count Distribution */}
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-4 flex items-center">
+                    <GlassCard className="p-3 sm:p-4 lg:p-6">
+                        <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 flex items-center">
                             <TrendingUp className="h-5 w-5 mr-2" />
                             Loom Count by Sort
                         </h3>
@@ -626,83 +631,87 @@ export default function AverageReportsGraphical() {
                     </GlassCard>
 
                     {/* Warp & Weft Count Comparison */}
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-4">Warp & Weft Count Comparison</h3>
-                        <ResponsiveContainer width="100%" height={300}>
-                            <BarChart
-                                data={reportData.warpCount.map((w, i) => ({
-                                    sortNo: w.sortNo,
-                                    warpCount: w.warpCount,
-                                    weftCount: reportData.weftCount[i]?.weftCount || '',
-                                }))}
-                            >
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis dataKey="sortNo" />
-                                <YAxis />
-                                <Tooltip />
-                                <Legend />
-                                <Bar dataKey="warpCount" fill="#10b981" name="Warp Count" />
-                                <Bar dataKey="weftCount" fill="#f59e0b" name="Weft Count" />
-                            </BarChart>
-                        </ResponsiveContainer>
+                    <GlassCard className="p-3 sm:p-4 lg:p-6">
+                        <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">Warp & Weft Count Comparison</h3>
+                        <div className="h-[250px] sm:h-[300px] overflow-x-auto">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart
+                                    data={reportData.warpCount.map((w, i) => ({
+                                        sortNo: w.sortNo,
+                                        warpCount: w.warpCount,
+                                        weftCount: reportData.weftCount[i]?.weftCount || '',
+                                    }))}
+                                >
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis dataKey="sortNo" />
+                                    <YAxis />
+                                    <Tooltip />
+                                    <Legend />
+                                    <Bar dataKey="warpCount" fill="#10b981" name="Warp Count" />
+                                    <Bar dataKey="weftCount" fill="#f59e0b" name="Weft Count" />
+                                </BarChart>
+                            </ResponsiveContainer>
                     </GlassCard>
 
                     {/* GLM Analysis */}
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-4">GLM (Grams per Linear Meter) Analysis</h3>
-                        <ResponsiveContainer width="100%" height={300}>
-                            <LineChart data={reportData.glm}>
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis dataKey="sortNo" />
-                                <YAxis />
-                                <Tooltip />
-                                <Legend />
-                                <Line type="monotone" dataKey="warpGlm" stroke="#3b82f6" name="Warp GLM" strokeWidth={2} />
-                                <Line type="monotone" dataKey="weftGlm" stroke="#10b981" name="Weft GLM" strokeWidth={2} />
-                                <Line type="monotone" dataKey="totalGlm" stroke="#8b5cf6" name="Total GLM" strokeWidth={2} />
-                            </LineChart>
-                        </ResponsiveContainer>
+                    <GlassCard className="p-3 sm:p-4 lg:p-6">
+                        <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">GLM (Grams per Linear Meter) Analysis</h3>
+                        <div className="h-[250px] sm:h-[300px] overflow-x-auto">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={reportData.glm}>
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis dataKey="sortNo" />
+                                    <YAxis />
+                                    <Tooltip />
+                                    <Legend />
+                                    <Line type="monotone" dataKey="warpGlm" stroke="#3b82f6" name="Warp GLM" strokeWidth={2} />
+                                    <Line type="monotone" dataKey="weftGlm" stroke="#10b981" name="Weft GLM" strokeWidth={2} />
+                                    <Line type="monotone" dataKey="totalGlm" stroke="#8b5cf6" name="Total GLM" strokeWidth={2} />
+                                </LineChart>
+                            </ResponsiveContainer>
                     </GlassCard>
 
                     {/* GSM Analysis */}
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-4">GSM (Grams per Square Meter) Analysis</h3>
-                        <ResponsiveContainer width="100%" height={300}>
-                            <LineChart data={reportData.gsm}>
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis dataKey="sortNo" />
-                                <YAxis />
-                                <Tooltip />
-                                <Legend />
-                                <Line type="monotone" dataKey="warpGsm" stroke="#ef4444" name="Warp GSM" strokeWidth={2} />
-                                <Line type="monotone" dataKey="weftGsm" stroke="#f59e0b" name="Weft GSM" strokeWidth={2} />
-                                <Line type="monotone" dataKey="totalGsm" stroke="#ec4899" name="Total GSM" strokeWidth={2} />
-                            </LineChart>
-                        </ResponsiveContainer>
+                    <GlassCard className="p-3 sm:p-4 lg:p-6">
+                        <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">GSM (Grams per Square Meter) Analysis</h3>
+                        <div className="h-[250px] sm:h-[300px] overflow-x-auto">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={reportData.gsm}>
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis dataKey="sortNo" />
+                                    <YAxis />
+                                    <Tooltip />
+                                    <Legend />
+                                    <Line type="monotone" dataKey="warpGsm" stroke="#ef4444" name="Warp GSM" strokeWidth={2} />
+                                    <Line type="monotone" dataKey="weftGsm" stroke="#f59e0b" name="Weft GSM" strokeWidth={2} />
+                                    <Line type="monotone" dataKey="totalGsm" stroke="#ec4899" name="Total GSM" strokeWidth={2} />
+                                </LineChart>
+                            </ResponsiveContainer>
                     </GlassCard>
 
                     {/* Loom Distribution Pie Chart */}
-                    <GlassCard className="p-6">
-                        <h3 className="text-lg font-semibold mb-4">Loom Distribution by Sort</h3>
-                        <ResponsiveContainer width="100%" height={300}>
-                            <PieChart>
-                                <Pie
-                                    data={reportData.warpCount}
-                                    dataKey="loomCount"
-                                    nameKey="sortNo"
-                                    cx="50%"
-                                    cy="50%"
-                                    outerRadius={100}
-                                    label
-                                >
-                                    {reportData.warpCount.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                    ))}
-                                </Pie>
-                                <Tooltip />
-                                <Legend />
-                            </PieChart>
-                        </ResponsiveContainer>
+                    <GlassCard className="p-3 sm:p-4 lg:p-6">
+                        <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">Loom Distribution by Sort</h3>
+                        <div className="h-[250px] sm:h-[300px]">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                    <Pie
+                                        data={reportData.warpCount}
+                                        dataKey="loomCount"
+                                        nameKey="sortNo"
+                                        cx="50%"
+                                        cy="50%"
+                                        outerRadius={100}
+                                        label
+                                    >
+                                        {reportData.warpCount.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                        ))}
+                                    </Pie>
+                                    <Tooltip />
+                                    <Legend />
+                                </PieChart>
+                            </ResponsiveContainer>
                     </GlassCard>
                 </>
             )}

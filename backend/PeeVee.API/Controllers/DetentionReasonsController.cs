@@ -74,6 +74,7 @@ namespace PeeVee.API.Controllers
             if (existing == null) return NotFound();
 
             existing.ReasonName = reason.ReasonName;
+            existing.ExcludeFromTotal = reason.ExcludeFromTotal;
             // existing.Sequence = reason.Sequence; // Sequence handled by Reorder
 
             await _context.SaveChangesAsync();

@@ -64,6 +64,12 @@ export const bulkCreateSortMasters = async (data: SortMaster[]) => {
     return await response.json();
 };
 
+export const refreshSortMasters = async () => {
+    const response = await api.post('/api/SortMaster/refresh', {});
+    if (!response.ok) throw new Error("Failed to refresh sort masters from external database");
+    return await response.json();
+};
+
 // --- Shift Master ---
 export const getShiftMasters = async () => {
     const response = await api.get('/api/ShiftMaster');

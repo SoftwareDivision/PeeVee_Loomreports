@@ -15,6 +15,8 @@ export interface CountLoomDetail {
     value1Label: string;
     value2: number;
     value2Label: string;
+    value3: number;
+    value3Label: string;
     extra: string;
 }
 

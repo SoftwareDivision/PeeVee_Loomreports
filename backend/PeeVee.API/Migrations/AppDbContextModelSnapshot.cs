@@ -162,6 +162,9 @@ namespace PeeVee.API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("ExcludeFromTotal")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -391,6 +394,34 @@ namespace PeeVee.API.Migrations
                     b.HasIndex("GroupId");
 
                     b.ToTable("MajorDetentionEntries");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.Domain.ReportAdditionalInfo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("PlantUnitToday")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("PlantUnitUpToDate")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Remarks")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ReportAdditionalInfo");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.RolePermissions", b =>

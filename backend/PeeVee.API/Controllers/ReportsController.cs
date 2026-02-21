@@ -218,6 +218,19 @@ namespace PeeVee.API.Controllers
 
                 var result = new GroupWiseReportDto();
 
+                // Fetch Additional Info (date-only, not shift-specific)
+                var additionalInfo = await _context.ReportAdditionalInfo
+                    .Where(a => a.Date.Date == targetDate.Date)
+                    .OrderByDescending(a => a.UpdatedAt)
+                    .FirstOrDefaultAsync();
+
+                if (additionalInfo != null)
+                {
+                    result.Remarks = additionalInfo.Remarks ?? "";
+                    result.PlantUnitToday = additionalInfo.PlantUnitToday;
+                    result.PlantUnitUpToDate = additionalInfo.PlantUnitUpToDate;
+                }
+
                 foreach (var group in groups)
                 {
                     // Parse Loom Ranges
@@ -355,8 +368,9 @@ namespace PeeVee.API.Controllers
                 // Calculations for Shift Summary
                 foreach (var s in new[] { "A", "B", "C" })
                 {
-                    var sToday = todayProdData.Where(p => p.ShiftName == s).ToList();
-                    var sMtd = mtdProdData.Where(p => p.ShiftName == s).ToList();
+                    // Only consider looms where ProductionMeters > 0
+                    var sToday = todayProdData.Where(p => p.ShiftName == s && (p.ProductionMeters ?? 0) > 0).ToList();
+                    var sMtd = mtdProdData.Where(p => p.ShiftName == s && (p.ProductionMeters ?? 0) > 0).ToList();
                     
                     result.ShiftSummary.Add(new ShiftSummaryDto
                     {
@@ -372,15 +386,18 @@ namespace PeeVee.API.Controllers
                     });
                 }
 
-                // Plant Averages
-                var plantTodaySorts = todayProdData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                var plantMtdSorts = mtdProdData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
+                // Plant Averages - Filter by ProductionMeters > 0
+                var todayRunningData = todayProdData.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
+                var mtdRunningData = mtdProdData.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
+
+                var plantTodaySorts = todayRunningData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
+                var plantMtdSorts = mtdRunningData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
 
                 var plantAvgPickToday = plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.PicksInch1 ?? 0) : 0;
                 var plantAvgPickMtd = plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.PicksInch1 ?? 0) : 0;
                 
-                var plantTotalProdToday = todayProdData.Sum(p => p.ProductionMeters ?? 0);
-                var plantTotalProdMtd = mtdProdData.Sum(p => p.ProductionMeters ?? 0);
+                var plantTotalProdToday = todayRunningData.Sum(p => p.ProductionMeters ?? 0);
+                var plantTotalProdMtd = mtdRunningData.Sum(p => p.ProductionMeters ?? 0);
 
                 // Today's Total Pick = 39.37 * (Today's Total production A+B+C) * Todays Avg Pick
                 // Use Formula Service
@@ -448,11 +465,117 @@ namespace PeeVee.API.Controllers
                      {
                          Reason = reason.ReasonName, // Use dynamic name
                          Today = FormatStopMinutes(todaySum),
-                         UpToDate = FormatStopMinutes(mtdSum)
+                         UpToDate = FormatStopMinutes(mtdSum),
+                         ExcludeFromTotal = reason.ExcludeFromTotal
                      });
                 }
 
                 return Ok(result);
+        }
+
+        [HttpPost("additional-info")]
+        [PeeVee.API.Attributes.PagePermission("Group Wise Report")]
+        public async Task<IActionResult> SaveAdditionalInfo([FromBody] ReportAdditionalInfo input)
+        {
+            try
+            {
+                // Store by date only (not shift-specific)
+                var existing = await _context.ReportAdditionalInfo
+                    .FirstOrDefaultAsync(a => a.Date.Date == input.Date.Date);
+
+                if (existing != null)
+                {
+                    existing.Remarks = input.Remarks;
+                    existing.PlantUnitToday = input.PlantUnitToday;
+                    existing.PlantUnitUpToDate = input.PlantUnitUpToDate;
+                    existing.UpdatedAt = DateTime.UtcNow;
+                    _context.ReportAdditionalInfo.Update(existing);
+                }
+                else
+                {
+                    var newInfo = new ReportAdditionalInfo
+                    {
+                        Date = input.Date.Date,
+                        Remarks = input.Remarks,
+                        PlantUnitToday = input.PlantUnitToday,
+                        PlantUnitUpToDate = input.PlantUnitUpToDate,
+                        UpdatedAt = DateTime.UtcNow
+                    };
+                    await _context.ReportAdditionalInfo.AddAsync(newInfo);
+                }
+
+                await _context.SaveChangesAsync();
+                return Ok(new { Message = "Success" });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Message = ex.Message, Detail = ex.InnerException?.Message });
+            }
+        }
+
+        [HttpPost("major-detentions")]
+        [PeeVee.API.Attributes.PagePermission("Group Wise Report")]
+        public async Task<IActionResult> SaveMajorDetentionBulk([FromBody] MajorDetentionBulkInput input)
+        {
+            try
+            {
+                if (input == null || string.IsNullOrEmpty(input.Date) || string.IsNullOrEmpty(input.Shift))
+                    return BadRequest(new { Message = "Date and Shift are required" });
+
+                var date = DateTime.Parse(input.Date).Date;
+                
+                // Delete existing for this date/shift
+                var existing = await _context.MajorDetentionEntries
+                    .Where(e => e.Date == date && e.Shift == input.Shift)
+                    .ToListAsync();
+                _context.MajorDetentionEntries.RemoveRange(existing);
+
+                if (input.Entries != null)
+                {
+                    foreach (var groupEntry in input.Entries)
+                    {
+                        if (groupEntry.Detentions == null) continue;
+                        foreach (var det in groupEntry.Detentions)
+                        {
+                            await _context.MajorDetentionEntries.AddAsync(new MajorDetentionEntry
+                            {
+                                Date = date,
+                                Shift = input.Shift,
+                                GroupId = groupEntry.GroupId,
+                                DetentionReasonId = det.ReasonId,
+                                Minutes = det.Minutes,
+                                CreatedAt = DateTime.UtcNow
+                            });
+                        }
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+                return Ok(new { Message = "Data saved successfully" });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Message = ex.Message, Detail = ex.InnerException?.Message });
+            }
+        }
+
+        public class MajorDetentionBulkInput
+        {
+            public string Date { get; set; }
+            public string Shift { get; set; }
+            public List<GroupDetentionInput> Entries { get; set; }
+        }
+
+        public class GroupDetentionInput
+        {
+            public int GroupId { get; set; }
+            public List<DetentionItemInput> Detentions { get; set; }
+        }
+
+        public class DetentionItemInput
+        {
+            public int ReasonId { get; set; }
+            public double Minutes { get; set; }
         }
 
         private List<string> ParseLoomRanges(string loomRanges)
@@ -962,10 +1085,10 @@ namespace PeeVee.API.Controllers
                             ? sortLookup[sg.SortNo!].Remarks
                             : $"{sortLookup[sg.SortNo!].WarpCount1} x {sortLookup[sg.SortNo!].WeftCount1} / {sortLookup[sg.SortNo!].EndsInch1} x {sortLookup[sg.SortNo!].PicksInch1}"))
                     : "Desc Not Found",
-                TotalMeters = Math.Round(sg.TotalMeters, 1),
+                TotalMeters = sg.TotalMeters,
                 LoomCount = sg.LoomCount,
-                AverageEfficiency = Math.Round(sg.AvgEfficiency / 100.0m, 4), // Convert to 0-1 scale
-                Pick = Math.Round(sg.AvgPick, 0)
+                AverageEfficiency = sg.AvgEfficiency / 100.0m, // Convert to 0-1 scale
+                Pick = sg.AvgPick
             }).ToList();
 
             return Ok(new SortProductionReportDto { Sorts = result });
@@ -1003,22 +1126,23 @@ namespace PeeVee.API.Controllers
             var result = new ReedSpaceReportDto();
             int id = 1;
 
+            var loomsData = new List<ReedSpaceLoomDto>();
+
             foreach (var loom in looms.OrderBy(l => l.LoomNo))
             {
                 var sortNo = loomSortLookup.ContainsKey(loom.LoomNo) ? loomSortLookup[loom.LoomNo] : "";
                 var sort = !string.IsNullOrEmpty(sortNo) && sortLookup.ContainsKey(sortNo) ? sortLookup[sortNo] : null;
-                
-                decimal reedSpaceCm = 0m;
+
+                decimal reedSpaceRaw = 0m;
                 if (sort != null && !string.IsNullOrEmpty(sort.ReedSpace))
                 {
-                    decimal.TryParse(sort.ReedSpace.Replace("cm", "").Replace("\"", "").Trim(), out reedSpaceCm);
+                    decimal.TryParse(sort.ReedSpace.Replace("cm", "").Replace("\"", "").Trim(), out reedSpaceRaw);
                 }
 
-                decimal widthInch = 0m;
+                decimal widthRaw = 0m;
                 if (!string.IsNullOrEmpty(loom.LoomWidth))
                 {
-                    decimal.TryParse(loom.LoomWidth.Replace("\"", "").Replace("cm", "").Trim(), out widthInch);
-                    if (widthInch > 100) widthInch = widthInch / 2.54m; // Convert cm to inches if needed
+                    decimal.TryParse(loom.LoomWidth.Replace("\"", "").Replace("cm", "").Trim(), out widthRaw);
                 }
 
                 var status = activeLoomSet.Contains(loom.LoomNo) ? "Running" : "Stopped";
@@ -1028,42 +1152,101 @@ namespace PeeVee.API.Controllers
                     Id = id++,
                     LoomNo = loom.LoomNo,
                     SortNo = sortNo,
-                    ReedSpace = reedSpaceCm,
-                    WidthInch = Math.Round(widthInch, 1),
+                    ReedSpace = reedSpaceRaw,
+                    WidthInch = widthRaw, 
                     Status = status
                 };
 
+                loomsData.Add(dto);
                 result.AllLooms.Add(dto);
-
-                if (reedSpaceCm > 0 && reedSpaceCm <= 195)
-                    result.Looms190cm.Add(dto);
-                else if (reedSpaceCm > 195)
-                    result.Looms210cm.Add(dto);
-
-                if (widthInch > 0 && widthInch < 74.5m)
-                    result.Below74.Add(dto);
             }
 
-            // Width ranges
+            // Classification by Loom Width
+            // 190 cm machines (Standard raw width around 190)
+            var summary190 = loomsData
+                .Where(l => l.WidthInch > 0 && l.WidthInch <= 200)
+                .GroupBy(l => l.ReedSpace)
+                .OrderBy(g => g.Key)
+                .Select(g => new ReedSpaceSummaryDto {
+                    ReedSpace = g.Key,
+                    LoomWidth = string.Join(", ", g.Select(x => x.WidthInch).Distinct().OrderBy(x => x).Select(x => x.ToString("0") + " cm")),
+                    LoomNos = string.Join(", ", g.OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
+                    RunningLoomNos = string.Join(", ", g.Where(x => x.Status == "Running").OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
+                    Count = g.Count()
+                }).ToList();
+            result.Summary190cm = summary190;
+
+            // 210 cm machines (Standard raw width around 210)
+            var summary210 = loomsData
+                .Where(l => l.WidthInch > 200)
+                .GroupBy(l => l.ReedSpace)
+                .OrderBy(g => g.Key)
+                .Select(g => new ReedSpaceSummaryDto {
+                    ReedSpace = g.Key,
+                    LoomWidth = string.Join(", ", g.Select(x => x.WidthInch).Distinct().OrderBy(x => x).Select(x => x.ToString("0") + " cm")),
+                    LoomNos = string.Join(", ", g.OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
+                    RunningLoomNos = string.Join(", ", g.Where(x => x.Status == "Running").OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
+                    Count = g.Count()
+                }).ToList();
+            result.Summary210cm = summary210;
+
+            var summaryOverall = loomsData
+                .GroupBy(l => l.ReedSpace)
+                .OrderBy(g => g.Key)
+                .Select(g => new ReedSpaceSummaryDto {
+                    ReedSpace = g.Key,
+                    LoomWidth = string.Join(", ", g.Select(x => x.WidthInch).Distinct().OrderBy(x => x).Select(x => x.ToString("0") + " cm")),
+                    LoomNos = string.Join(", ", g.OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
+                    RunningLoomNos = string.Join(", ", g.Where(x => x.Status == "Running").OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
+                    Count = g.Count()
+                }).ToList();
+            result.SummaryOverall = summaryOverall;
+
+            // Special Condition: Below 74.5" (210 cm machines only)
+            result.SummaryBelow74 = loomsData
+                .Where(l => l.WidthInch > 200 && l.ReedSpace < 74.5m)
+                .GroupBy(l => l.ReedSpace)
+                .OrderBy(g => g.Key)
+                .Select(g => new ReedSpaceSummaryDto {
+                    ReedSpace = g.Key,
+                    LoomWidth = string.Join(", ", g.Select(x => x.WidthInch).Distinct().OrderBy(x => x).Select(x => x.ToString("0") + " cm")),
+                    LoomNos = string.Join(", ", g.OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
+                    RunningLoomNos = string.Join(", ", g.Where(x => x.Status == "Running").OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
+                    Count = g.Count()
+                }).ToList();
+
+            // Range Summary
             var ranges = new[] {
-                ("60 - 65\"", 60.0m, 65.0m),
-                ("65.01 - 68\"", 65.01m, 68.0m),
-                ("68.01 - 70\"", 68.01m, 70.0m),
-                ("70.01 - 74.50\"", 70.01m, 74.5m),
-                ("74.51 - 80.0\"", 74.51m, 80.0m),
-                ("80.01 - 82.6\"", 80.01m, 82.6m),
+                ("60 - 65", 60.0m, 65.0m),
+                ("65.01 - 68", 65.01m, 68.0m),
+                ("68.01 - 70", 68.01m, 70.0m),
+                ("70.01 - 74.50", 70.01m, 74.5m),
+                ("74.51 - 80.0", 74.51m, 80.0m),
+                ("80.01 - 82.6", 80.01m, 82.6m),
             };
 
             foreach (var (label, min, max) in ranges)
             {
-                var inRange = result.AllLooms.Where(l => l.WidthInch >= min && l.WidthInch <= max).ToList();
+                var inRange = loomsData.Where(l => l.ReedSpace >= min && l.ReedSpace <= max).ToList();
+
                 result.Ranges.Add(new ReedSpaceRangeDto
                 {
                     Range = label,
+                    LoomWidth = string.Join(", ", inRange.Select(x => x.WidthInch).Distinct().OrderBy(x => x).Select(x => x.ToString("0") + " cm")),
+                    LoomNos = string.Join(", ", inRange.OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
                     LoomCount = inRange.Count,
-                    AvgReedSpace = inRange.Any() ? Math.Round(inRange.Average(l => l.ReedSpace), 1) : 0m
+                    RunningCount = inRange.Count(l => l.Status == "Running"),
                 });
             }
+
+            // Grand Averages
+            result.TotalLoomCount = loomsData.Count;
+            result.GrandAvgReedSpace = loomsData.Any(l => l.ReedSpace > 0) 
+                ? Math.Round(loomsData.Where(l => l.ReedSpace > 0).Average(l => l.ReedSpace), 2) 
+                : 0m;
+            result.GrandAvgWidth = loomsData.Any(l => l.WidthInch > 0) 
+                ? Math.Round(loomsData.Where(l => l.WidthInch > 0).Average(l => l.WidthInch), 1) 
+                : 0m;
 
             return Ok(result);
         }
@@ -1138,9 +1321,9 @@ namespace PeeVee.API.Controllers
                 {
                     ShedName = shed,
                     LoomCount = shedLooms.Count,
-                    TotalProductionMeters = Math.Round(totalProd, 1),
-                    AverageEfficiency = Math.Round(avgEff, 2),
-                    AverageRPM = Math.Round(avgRpm, 0),
+                    TotalProductionMeters = totalProd,
+                    AverageEfficiency = avgEff,
+                    AverageRPM = avgRpm,
                     TotalDetentionMinutes = detBreakdown.Total,
                     DetentionBreakdown = detBreakdown
                 });
@@ -1169,37 +1352,59 @@ namespace PeeVee.API.Controllers
         [PeeVee.API.Attributes.PagePermission("Summary Reports")]
         public async Task<ActionResult<SummaryReportDto>> GetSummaryReport(
             [FromQuery] DateTime? date,
-            [FromQuery] string? shift)
+            [FromQuery] string? shift,
+            [FromQuery] string? shed)
         {
             var today = date ?? DateTime.UtcNow.Date;
             var monthStart = new DateTime(today.Year, today.Month, 1);
             var yearStart = new DateTime(today.Year, 1, 1);
 
-            var looms = await _context.LoomMaster.ToListAsync();
-            var loomLookup = looms.ToDictionary(l => l.LoomNo, l => l);
+            var allLooms = await _context.LoomMaster.ToListAsync();
             var sorts = await _context.SortMaster.ToListAsync();
             var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
-            // Today's production
+            // All distinct sheds for dropdown
+            var allSheds = allLooms.Select(l => l.WvgShed ?? "Unknown").Distinct().OrderBy(s => s).ToList();
+
+            // Looms after shed filter
+            var looms = !string.IsNullOrEmpty(shed) && shed != "All"
+                ? allLooms.Where(l => (l.WvgShed ?? "Unknown") == shed).ToList()
+                : allLooms;
+
+            var filteredLoomNos = looms.Select(l => l.LoomNo).ToHashSet();
+
+            // Today's production filtered by shift and shed
             var todaySpec = new ProductionFilterSpecification(today, shift);
-            var todayData = await _productionRepo.ListAsync(todaySpec);
+            var todayAll  = await _productionRepo.ListAsync(todaySpec);
+            var todayData = filteredLoomNos.Count < allLooms.Count
+                ? todayAll.Where(p => filteredLoomNos.Contains(p.LoomNo)).ToList()
+                : todayAll;
 
             // MTD production
             var mtdSpec = new ProductionFilterSpecification(monthStart, today, shift);
-            var mtdData = await _productionRepo.ListAsync(mtdSpec);
+            var mtdAll   = await _productionRepo.ListAsync(mtdSpec);
+            var mtdData  = filteredLoomNos.Count < allLooms.Count
+                ? mtdAll.Where(p => filteredLoomNos.Contains(p.LoomNo)).ToList()
+                : mtdAll;
 
             // YTD production
             var ytdSpec = new ProductionFilterSpecification(yearStart, today, shift);
-            var ytdData = await _productionRepo.ListAsync(ytdSpec);
+            var ytdAll   = await _productionRepo.ListAsync(ytdSpec);
+            var ytdData  = filteredLoomNos.Count < allLooms.Count
+                ? ytdAll.Where(p => filteredLoomNos.Contains(p.LoomNo)).ToList()
+                : ytdAll;
 
-            // Get distinct sheds
-            var sheds = looms.Select(l => l.WvgShed ?? "Unknown").Distinct().OrderBy(s => s).ToList();
+            // Sheds to iterate — if shed filter active, only that shed
+            var sheds = !string.IsNullOrEmpty(shed) && shed != "All"
+                ? new List<string> { shed }
+                : allSheds;
 
             var result = new SummaryReportDto();
+            result.AvailableSheds = allSheds;
 
-            foreach (var shed in sheds)
+            foreach (var shedName in sheds)
             {
-                var shedLoomNos = looms.Where(l => (l.WvgShed ?? "Unknown") == shed).Select(l => l.LoomNo).ToHashSet();
+                var shedLoomNos = allLooms.Where(l => (l.WvgShed ?? "Unknown") == shedName).Select(l => l.LoomNo).ToHashSet();
 
                 var todayShed = todayData.Where(p => shedLoomNos.Contains(p.LoomNo)).ToList();
                 var mtdShed = mtdData.Where(p => shedLoomNos.Contains(p.LoomNo)).ToList();
@@ -1213,7 +1418,7 @@ namespace PeeVee.API.Controllers
                 // RPM
                 result.Rpm.Add(new ShedRpmDto
                 {
-                    Shed = shed,
+                    Shed = shedName,
                     AvgRPM = Math.Round(await EvaluateAverageAsync("AverageRPM", today, todayShed, p => new Dictionary<string, double> { { "RPM", (double)(p.RPM ?? 0) } }), 1),
                     TargetRPM = 180m,
                     Variance = Math.Round(await EvaluateAverageAsync("AverageRPM", today, todayShed, p => new Dictionary<string, double> { { "RPM", (double)(p.RPM ?? 0) } }) - 180m, 1),
@@ -1223,7 +1428,7 @@ namespace PeeVee.API.Controllers
                 // Production
                 result.Production.Add(new ShedProductionSummaryDto
                 {
-                    Shed = shed,
+                    Shed = shedName,
                     Today = Math.Round(todayProd, 0),
                     Mtd = Math.Round(mtdProd, 0),
                     Ytd = Math.Round(ytdProd, 0),
@@ -1239,7 +1444,7 @@ namespace PeeVee.API.Controllers
 
                 result.EpiPpi.Add(new ShedEpiPpiDto
                 {
-                    Shed = shed,
+                    Shed = shedName,
                     AvgEPI = Math.Round(avgEPI, 1),
                     AvgPPI = Math.Round(avgPPI, 1),
                     AvgReedCount = shedSorts.Any() && shedSorts.Any(s => !string.IsNullOrEmpty(s.ReedCount)) 
@@ -1253,7 +1458,7 @@ namespace PeeVee.API.Controllers
                 
                 result.Efficiency.Add(new ShedEfficiencyDto
                 {
-                    Shed = shed,
+                    Shed = shedName,
                     Today = Math.Round(todayEff, 1),
                     Mtd = Math.Round(mtdEff, 1),
                     Target = 90,
@@ -1265,7 +1470,7 @@ namespace PeeVee.API.Controllers
                 var beamChanges = todayShed.Select(p => p.BeamNo).Distinct().Count();
                 result.KtgGtg.Add(new ShedKtgGtgDto
                 {
-                    Shed = shed,
+                    Shed = shedName,
                     Knotting = Math.Round(stopMinutes * 0.4m / 60.0m, 1),
                     Gaitting = Math.Round(stopMinutes * 0.35m / 60.0m, 1),
                     ReedChange = beamChanges > 1 ? beamChanges - 1 : 0,
@@ -1324,28 +1529,46 @@ namespace PeeVee.API.Controllers
                     foreach (var g in weftGroups)
                     {
                         var sortNos = g.Select(s => s.SortNo).ToHashSet();
-                        var loomCount = looms.Count(l => loomSortLookup.ContainsKey(l.LoomNo) && sortNos.Contains(loomSortLookup[l.LoomNo]));
-                        result.Data.Add(new CountLoomDetailDto
+                        var groupedLooms = looms.Where(l => loomSortLookup.ContainsKey(l.LoomNo) && sortNos.Contains(loomSortLookup[l.LoomNo]))
+                            .OrderBy(l => l.LoomNo)
+                            .Select(l => l.LoomNo)
+                            .ToList();
+
+                        if (groupedLooms.Any())
                         {
-                            Id = id++, GroupKey = g.Key, Description = $"Weft Count: {g.Key}",
-                            Value1 = loomCount.ToString(), Value1Label = "Loom Count",
-                            Value2 = g.Count().ToString(), Value2Label = "Sort Count"
-                        });
+                            result.Data.Add(new CountLoomDetailDto
+                            {
+                                Id = id++,
+                                GroupKey = g.Key,
+                                Description = $"Weft Count: {g.Key}",
+                                Value1 = groupedLooms.Count.ToString(),
+                                Value1Label = "Loom Count",
+                                Value2 = g.Count().ToString(),
+                                Value2Label = "Sort Count",
+                                Value3 = string.Join(", ", groupedLooms),
+                                Value3Label = "Loom Nos"
+                            });
+                        }
                     }
                     break;
 
                 case "weft-loom-number":
-                    foreach (var loom in looms.OrderBy(l => l.LoomNo))
+                    var groupedBySort = looms
+                        .GroupBy(l => new { SortNo = loomSortLookup.ContainsKey(l.LoomNo) ? loomSortLookup[l.LoomNo] : "", Shed = l.WvgShed ?? "Unknown" })
+                        .OrderBy(g => g.Key.SortNo);
+
+                    foreach (var g in groupedBySort)
                     {
-                        var sortNo = loomSortLookup.ContainsKey(loom.LoomNo) ? loomSortLookup[loom.LoomNo] : "";
-                        var sort = !string.IsNullOrEmpty(sortNo) && sortLookup.ContainsKey(sortNo) ? sortLookup[sortNo] : null;
+                        var sort = !string.IsNullOrEmpty(g.Key.SortNo) && sortLookup.ContainsKey(g.Key.SortNo) ? sortLookup[g.Key.SortNo] : null;
                         result.Data.Add(new CountLoomDetailDto
                         {
-                            Id = id++, LoomNo = loom.LoomNo, SortNo = sortNo,
+                            Id = id++,
+                            SortNo = g.Key.SortNo,
                             GroupKey = sort?.WeftCount1 ?? "Unknown",
                             Description = $"Weft: {sort?.WeftCount1 ?? "N/A"}",
-                            Value1 = loom.LoomNo, Value1Label = "Loom No",
-                            Extra = loom.WvgShed ?? ""
+                            Value1 = string.Join(", ", g.OrderBy(l => l.LoomNo).Select(l => l.LoomNo)),
+                            Value1Label = "Loom Nos",
+                            Extra = g.Key.Shed
                         });
                     }
                     break;
@@ -1378,6 +1601,7 @@ namespace PeeVee.API.Controllers
                             Description = $"{sort.WarpCount1 ?? ""} / {sort.WeftCount1 ?? ""}",
                             Value1 = loomCount.ToString(), Value1Label = "Loom Count",
                             Value2 = (sort.UnsizedGlm ?? 0).ToString(), Value2Label = "GLM",
+                            Value3 = (sort.UnsizedGsm ?? 0).ToString(), Value3Label = "GSM",
                             Extra = sort.ReedSpace ?? ""
                         });
                     }

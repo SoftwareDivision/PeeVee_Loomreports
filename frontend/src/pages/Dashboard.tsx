@@ -163,11 +163,11 @@ export default function Dashboard() {
   if (!stats) return <div className="text-center p-10">No data available</div>;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4 sm:space-y-6 lg:space-y-8">
       {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 sm:gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
             Dashboard
           </h1>
           <p className="text-muted-foreground mt-1">
@@ -177,7 +177,7 @@ export default function Dashboard() {
       </div>
 
       {/* KPI Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
         <StatCard
           title="Today's Production"
           value={`${(stats.todayProduction ?? 0).toLocaleString()} m`}
@@ -213,7 +213,7 @@ export default function Dashboard() {
       </div>
 
       {/* Shift Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
         {(stats.shiftPerformance || []).map((shift, idx) => (
           <ShiftCard
             key={shift.shift}
@@ -224,9 +224,9 @@ export default function Dashboard() {
       </div>
 
       {/* Production Trend Chart */}
-      <GlassCard className="p-6">
-        <h3 className="text-lg font-semibold text-foreground mb-4">Production Trend (7 Days)</h3>
-        <div className="h-[300px]">
+      <GlassCard className="p-3 sm:p-4 lg:p-6">
+        <h3 className="text-base sm:text-lg font-semibold text-foreground mb-3 sm:mb-4">Production Trend (7 Days)</h3>
+        <div className="h-[250px] sm:h-[300px]">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={stats.productionTrend || []} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -245,9 +245,9 @@ export default function Dashboard() {
       </GlassCard>
 
       {/* Major Detentions - Quick Summary */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <GlassCard className="p-6">
-          <h3 className="text-lg font-semibold text-foreground mb-4">Major Detentions (Today - Top 10)</h3>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 lg:gap-6">
+        <GlassCard className="p-3 sm:p-4 lg:p-6">
+          <h3 className="text-base sm:text-lg font-semibold text-foreground mb-3 sm:mb-4">Major Detentions (Today - Top 10)</h3>
           <div className="space-y-4">
             {(stats.majorDetentions || []).map((item, i) => (
               <div key={i} className="flex justify-between items-center p-3 rounded-lg bg-card/50">

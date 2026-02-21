@@ -139,6 +139,14 @@ namespace PeeVee.API.Controllers
             }
         }
 
+        [HttpPost("refresh")]
+        public async Task<ActionResult> RefreshSortMasters()
+        {
+            // Placeholder for external DB refresh logic
+            await _audit.LogAsync("Refresh", "Triggered Sort Master Refresh (Placeholder)");
+            return Ok(new { message = "Refresh triggered successfully. External database integration pending." });
+        }
+
         private bool SortMasterExists(int id)
         {
             return _context.SortMaster.Any(e => e.SortId == id);

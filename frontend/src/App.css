@@ -1,8 +1,6 @@
+/* Vite boilerplate overrides removed — layout is managed by MainLayout */
 #root {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  text-align: center;
+  width: 100%;
 }
 
 .logo {

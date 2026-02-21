@@ -197,12 +197,31 @@
 
   /* Chart Container */
   .chart-container {
-    @apply glass-card p-6;
+    @apply glass-card p-3 sm:p-4 lg:p-6;
+  }
+
+  /* Responsive Chart Wrapper — used around Recharts ResponsiveContainer */
+  .responsive-chart {
+    @apply w-full overflow-x-auto;
+    min-height: 220px;
+  }
+
+  @media (min-width: 640px) {
+    .responsive-chart {
+      min-height: 280px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .responsive-chart {
+      min-height: 300px;
+      overflow-x: visible;
+    }
   }
 
   /* Data Table Glass */
   .table-glass {
-    @apply glass-card overflow-hidden;
+    @apply glass-card overflow-x-auto;
   }
 
   .table-glass thead {
@@ -280,10 +299,16 @@
 
 /* ===== PRINT STYLES ===== */
 @media print {
+
   /* Hide non-report UI elements */
-  nav, aside, .sidebar, header,
-  button, [data-print-hide],
-  .no-print, .glass-sidebar,
+  nav,
+  aside,
+  .sidebar,
+  header,
+  button,
+  [data-print-hide],
+  .no-print,
+  .glass-sidebar,
   [data-radix-popper-content-wrapper] {
     display: none !important;
   }
@@ -301,7 +326,8 @@
     print-color-adjust: exact;
   }
 
-  main, .report-content {
+  main,
+  .report-content {
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -320,9 +346,11 @@
     page-break-inside: auto;
     width: 100% !important;
   }
+
   thead {
     display: table-header-group;
   }
+
   tr {
     page-break-inside: avoid;
   }

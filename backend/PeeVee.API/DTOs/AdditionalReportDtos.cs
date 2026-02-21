@@ -5,11 +5,27 @@ namespace PeeVee.API.DTOs
     // ─────────────────────────────────────────────
     public class ReedSpaceReportDto
     {
-        public List<ReedSpaceLoomDto> Looms190cm { get; set; } = new();
-        public List<ReedSpaceLoomDto> Looms210cm { get; set; } = new();
-        public List<ReedSpaceLoomDto> AllLooms { get; set; } = new();
-        public List<ReedSpaceLoomDto> Below74 { get; set; } = new();
+        public List<ReedSpaceSummaryDto> Summary190cm { get; set; } = new();
+        public List<ReedSpaceSummaryDto> Summary210cm { get; set; } = new();
+        public List<ReedSpaceSummaryDto> SummaryOverall { get; set; } = new();
+        public List<ReedSpaceSummaryDto> SummaryBelow74 { get; set; } = new();
         public List<ReedSpaceRangeDto> Ranges { get; set; } = new();
+        
+        public decimal GrandAvgReedSpace { get; set; }
+        public decimal GrandAvgWidth { get; set; }
+        public int TotalLoomCount { get; set; }
+
+        // Legacy/Table Data (kept for drill-down if needed, but primary focus is Summaries)
+        public List<ReedSpaceLoomDto> AllLooms { get; set; } = new(); 
+    }
+
+    public class ReedSpaceSummaryDto
+    {
+        public decimal ReedSpace { get; set; }
+        public string LoomWidth { get; set; } = ""; // Mapped machine width(s)
+        public string LoomNos { get; set; } = ""; // Compact list like "L101, L102"
+        public string RunningLoomNos { get; set; } = ""; // Only running ones
+        public int Count { get; set; }
     }
 
     public class ReedSpaceLoomDto
@@ -25,7 +41,10 @@ namespace PeeVee.API.DTOs
     public class ReedSpaceRangeDto
     {
         public string Range { get; set; } = "";
+        public string LoomWidth { get; set; } = ""; // Mapped machine width(s) in this range
+        public string LoomNos { get; set; } = "";
         public int LoomCount { get; set; }
+        public int RunningCount { get; set; }
         public decimal AvgReedSpace { get; set; }
     }
 
@@ -34,6 +53,7 @@ namespace PeeVee.API.DTOs
     // ─────────────────────────────────────────────
     public class SummaryReportDto
     {
+        public List<string> AvailableSheds { get; set; } = new();
         public List<ShedRpmDto> Rpm { get; set; } = new();
         public List<ShedProductionSummaryDto> Production { get; set; } = new();
         public List<ShedEpiPpiDto> EpiPpi { get; set; } = new();
@@ -113,6 +133,8 @@ namespace PeeVee.API.DTOs
         public string Value1Label { get; set; } = "";
         public string Value2 { get; set; } = "";
         public string Value2Label { get; set; } = "";
+        public string Value3 { get; set; } = "";
+        public string Value3Label { get; set; } = "";
         public string Extra { get; set; } = "";
     }
 
