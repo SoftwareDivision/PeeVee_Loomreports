@@ -56,7 +56,7 @@ namespace PeeVee.API.Controllers
                     var tAvgRpm = tData.Any(p => (p.RPM ?? 0) > 0) ? tData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)) : 0;
                     var tSortNos = tData.Select(p => p.SortNo).Distinct().ToList();
                     var tSorts = tSortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                    var tAvgPpi = tSorts.Any() ? tSorts.Average(s => (double)(s.PicksInch1 ?? 0)) : 0;
+                    var tAvgPpi = tSorts.Any() ? tSorts.Average(s => (double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0))) : 0;
                     
                     if (tAvgRpm > 0 && tLoomCount > 0 && tAvgPpi > 1.25)
                     {
@@ -77,7 +77,7 @@ namespace PeeVee.API.Controllers
                     var mAvgRpm = mData.Any(p => (p.RPM ?? 0) > 0) ? mData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)) : 0;
                     var mSortNos = mData.Select(p => p.SortNo).Distinct().ToList();
                     var mSorts = mSortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                    var mAvgPpi = mSorts.Any() ? mSorts.Average(s => (double)(s.PicksInch1 ?? 0)) : 0;
+                    var mAvgPpi = mSorts.Any() ? mSorts.Average(s => (double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0))) : 0;
                     
                     if (mAvgRpm > 0 && mLoomCount > 0 && mAvgPpi > 1.25)
                     {

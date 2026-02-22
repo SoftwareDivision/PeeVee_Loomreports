@@ -245,38 +245,21 @@ namespace PeeVee.API.Controllers
                         // Only consider looms where ProductionMeters > 0
                         var sData = groupToday.Where(p => p.ShiftName == shiftName && (p.ProductionMeters ?? 0) > 0).ToList();
                         
-                        // Actual Production = Sum(ProductionMeters) for running looms
                         var actualProduction = sData.Sum(p => p.ProductionMeters ?? 0);
-                        
-                        // Running loom count (distinct looms with production > 0)
-                        var loomCount = sData.Select(p => p.LoomNo).Distinct().Count();
-                        
-                        // Average RPM for running looms
-                        var avgRpm = sData.Any(p => (p.RPM ?? 0) > 0)
-                            ? sData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0))
-                            : 0;
-                        
-                        // Average PPI from SortMaster for running looms
-                        var shiftSortNos = sData.Select(p => p.SortNo).Distinct().ToList();
-                        var shiftSorts = shiftSortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                        var avgPpi = shiftSorts.Any() ? shiftSorts.Average(s => (double)(s.PicksInch1 ?? 0)) : 0;
-                        
-                        // Calculated Production = (60 * 8 * AvgRPM * LoomCount) / (39.37 * (AvgPPI - 1.25))
-                        var calcProd = 0.0;
-                        if (avgRpm > 0 && loomCount > 0 && avgPpi > 1.25)
-                        {
-                            calcProd = await _formulaService.EvaluateAsync("CalculatedProduction", targetDate, new Dictionary<string, double>
-                            {
-                                { "AvgRPM", avgRpm },
-                                { "LoomCount", loomCount },
-                                { "AvgPPI", avgPpi }
-                            });
+                        var totalCalcProd = 0.0;
+                        foreach(var sg in sData.GroupBy(p => p.SortNo)) {
+                            var sortNo = sg.Key;
+                            if(string.IsNullOrEmpty(sortNo) || !sortLookup.ContainsKey(sortNo)) continue;
+                            var ppi = (double)((sortLookup[sortNo].PicksInch1 ?? 0) + (sortLookup[sortNo].PicksInch2 ?? 0) + (sortLookup[sortNo].PicksInch3 ?? 0));
+                            if(ppi <= 1.25) continue;
+                            var sgLooms = sg.ToList();
+                            var count = sgLooms.Select(p => p.LoomNo).Distinct().Count();
+                            var rpm = sgLooms.Any(p => (p.RPM ?? 0) > 0) ? sgLooms.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)) : 0;
+                            if(count > 0 && rpm > 0) {
+                                totalCalcProd += await _formulaService.EvaluateAsync("CalculatedProduction", targetDate, new Dictionary<string, double> { {"AvgRPM", rpm}, {"LoomCount", count}, {"AvgPPI", ppi} });
+                            }
                         }
-                        
-                        // Efficiency = (Actual Production / Calculated Production) * 100
-                        var eff = calcProd > 0
-                            ? (decimal)(((double)actualProduction / calcProd) * 100)
-                            : 0;
+                        var eff = totalCalcProd > 0 ? (decimal)(((double)actualProduction / totalCalcProd) * 100) : 0;
                         
                         return new ShiftMetricsDto
                         {
@@ -292,62 +275,74 @@ namespace PeeVee.API.Controllers
                     var todayTotalMeters = todayRunning.Sum(p => p.ProductionMeters ?? 0m);
                     var todayRpm = todayRunning.Any(p => (p.RPM ?? 0) > 0) ? todayRunning.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m;
                     
-                    // Calculate Today's Efficiency: (ActualProd / CalcProd) * 100
-                    var todayLoomCount = todayRunning.Select(p => p.LoomNo).Distinct().Count();
-                    var todayAvgRpm = todayRunning.Any(p => (p.RPM ?? 0) > 0)
-                        ? todayRunning.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0))
-                        : 0;
-                    var groupTodaySortNos = todayRunning.Select(p => p.SortNo).Distinct().ToList();
-                    var groupTodaySorts = groupTodaySortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                    var todayAvgPpi = groupTodaySorts.Any() ? groupTodaySorts.Average(s => (double)(s.PicksInch1 ?? 0)) : 0;
-                    
                     var todayCalcProd = 0.0;
-                    if (todayAvgRpm > 0 && todayLoomCount > 0 && todayAvgPpi > 1.25)
-                    {
-                        todayCalcProd = await _formulaService.EvaluateAsync("CalculatedProduction", targetDate, new Dictionary<string, double>
-                        {
-                            { "AvgRPM", todayAvgRpm },
-                            { "LoomCount", todayLoomCount },
-                            { "AvgPPI", todayAvgPpi }
-                        });
+                    foreach(var sg in todayRunning.GroupBy(p => p.SortNo)) {
+                        var sortNo = sg.Key;
+                        if(string.IsNullOrEmpty(sortNo) || !sortLookup.ContainsKey(sortNo)) continue;
+                        var ppi = (double)((sortLookup[sortNo].PicksInch1 ?? 0) + (sortLookup[sortNo].PicksInch2 ?? 0) + (sortLookup[sortNo].PicksInch3 ?? 0));
+                        if(ppi <= 1.25) continue;
+                        var sgLooms = sg.ToList();
+                        var count = sgLooms.Select(p => p.LoomNo).Distinct().Count();
+                        var rpm = sgLooms.Any(p => (p.RPM ?? 0) > 0) ? sgLooms.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)) : 0;
+                        if(count > 0 && rpm > 0) {
+                            todayCalcProd += await _formulaService.EvaluateAsync("CalculatedProduction", targetDate, new Dictionary<string, double> { {"AvgRPM", rpm}, {"LoomCount", count}, {"AvgPPI", ppi} });
+                        }
                     }
-                    var todayEff = todayCalcProd > 0
-                        ? (decimal)(((double)todayTotalMeters / todayCalcProd) * 100)
-                        : 0m;
+                    var todayEff = todayCalcProd > 0 ? (decimal)(((double)todayTotalMeters / todayCalcProd) * 100) : 0m;
                     
-                    var todayEpi = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.EndsInch1 ?? 0m) : 0m;
-                    var todayPick = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.PicksInch1 ?? 0m) : 0m;
+                    var todayLoomsWithSort = todayRunning.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
+                    var todayTotalEpi = 0m;
+                    var todayTotalPick = 0m;
+                    foreach(var loom in todayLoomsWithSort) {
+                        var sort = sortLookup[loom.SortNo!];
+                        var pDict = new Dictionary<string, double> {
+                            { "EndsInch1", (double)(sort.EndsInch1 ?? 0) },
+                            { "PicksInch1", (double)(sort.PicksInch1 ?? 0) },
+                            { "PicksInch2", (double)(sort.PicksInch2 ?? 0) },
+                            { "PicksInch3", (double)(sort.PicksInch3 ?? 0) }
+                        };
+                        todayTotalEpi += (decimal)await _formulaService.EvaluateAsync("Avg EPI", targetDate, pDict);
+                        todayTotalPick += (decimal)await _formulaService.EvaluateAsync("Avg Pick", targetDate, pDict);
+                    }
+                    var todayEpi = todayLoomsWithSort.Any() ? todayTotalEpi / todayLoomsWithSort.Count : 0m;
+                    var todayPick = todayLoomsWithSort.Any() ? todayTotalPick / todayLoomsWithSort.Count : 0m;
 
                     // Group Metrics MTD - Only consider looms with ProductionMeters > 0
                     var mtdRunning = groupMtd.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
                     var mtdTotalMeters = mtdRunning.Sum(p => p.ProductionMeters ?? 0m);
                     var mtdRpm = mtdRunning.Any(p => (p.RPM ?? 0) > 0) ? mtdRunning.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m;
                     
-                    // Calculate MTD Efficiency: (ActualProd / CalcProd) * 100
-                    var mtdLoomCount = mtdRunning.Select(p => p.LoomNo).Distinct().Count();
-                    var mtdAvgRpm = mtdRunning.Any(p => (p.RPM ?? 0) > 0)
-                        ? mtdRunning.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0))
-                        : 0;
-                    var groupMtdSortNos = mtdRunning.Select(p => p.SortNo).Distinct().ToList();
-                    var groupMtdSorts = groupMtdSortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                    var mtdAvgPpi = groupMtdSorts.Any() ? groupMtdSorts.Average(s => (double)(s.PicksInch1 ?? 0)) : 0;
-                    
                     var mtdCalcProd = 0.0;
-                    if (mtdAvgRpm > 0 && mtdLoomCount > 0 && mtdAvgPpi > 1.25)
-                    {
-                        mtdCalcProd = await _formulaService.EvaluateAsync("CalculatedProduction", targetDate, new Dictionary<string, double>
-                        {
-                            { "AvgRPM", mtdAvgRpm },
-                            { "LoomCount", mtdLoomCount },
-                            { "AvgPPI", mtdAvgPpi }
-                        });
+                    foreach(var sg in mtdRunning.GroupBy(p => p.SortNo)) {
+                        var sortNo = sg.Key;
+                        if(string.IsNullOrEmpty(sortNo) || !sortLookup.ContainsKey(sortNo)) continue;
+                        var ppi = (double)((sortLookup[sortNo].PicksInch1 ?? 0) + (sortLookup[sortNo].PicksInch2 ?? 0) + (sortLookup[sortNo].PicksInch3 ?? 0));
+                        if(ppi <= 1.25) continue;
+                        var sgLooms = sg.ToList();
+                        var count = sgLooms.Select(p => p.LoomNo).Distinct().Count();
+                        var rpm = sgLooms.Any(p => (p.RPM ?? 0) > 0) ? sgLooms.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)) : 0;
+                        if(count > 0 && rpm > 0) {
+                            mtdCalcProd += await _formulaService.EvaluateAsync("CalculatedProduction", targetDate, new Dictionary<string, double> { {"AvgRPM", rpm}, {"LoomCount", count}, {"AvgPPI", ppi} });
+                        }
                     }
-                    var mtdEff = mtdCalcProd > 0
-                        ? (decimal)(((double)mtdTotalMeters / mtdCalcProd) * 100)
-                        : 0m;
+                    var mtdEff = mtdCalcProd > 0 ? (decimal)(((double)mtdTotalMeters / mtdCalcProd) * 100) : 0m;
                     
-                    var mtdEpi = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.EndsInch1 ?? 0m) : 0m;
-                    var mtdPick = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.PicksInch1 ?? 0m) : 0m;
+                    var mtdLoomsWithSort = mtdRunning.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
+                    var mtdTotalEpi = 0m;
+                    var mtdTotalPick = 0m;
+                    foreach(var loom in mtdLoomsWithSort) {
+                        var sort = sortLookup[loom.SortNo!];
+                        var pDict = new Dictionary<string, double> {
+                            { "EndsInch1", (double)(sort.EndsInch1 ?? 0) },
+                            { "PicksInch1", (double)(sort.PicksInch1 ?? 0) },
+                            { "PicksInch2", (double)(sort.PicksInch2 ?? 0) },
+                            { "PicksInch3", (double)(sort.PicksInch3 ?? 0) }
+                        };
+                        mtdTotalEpi += (decimal)await _formulaService.EvaluateAsync("Avg EPI", targetDate, pDict);
+                        mtdTotalPick += (decimal)await _formulaService.EvaluateAsync("Avg Pick", targetDate, pDict);
+                    }
+                    var mtdEpi = mtdLoomsWithSort.Any() ? mtdTotalEpi / mtdLoomsWithSort.Count : 0m;
+                    var mtdPick = mtdLoomsWithSort.Any() ? mtdTotalPick / mtdLoomsWithSort.Count : 0m;
 
                     result.Groups.Add(new GroupProductionDto
                     {
@@ -393,8 +388,8 @@ namespace PeeVee.API.Controllers
                 var plantTodaySorts = todayRunningData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
                 var plantMtdSorts = mtdRunningData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
 
-                var plantAvgPickToday = plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.PicksInch1 ?? 0) : 0;
-                var plantAvgPickMtd = plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.PicksInch1 ?? 0) : 0;
+                var plantAvgPickToday = plantTodaySorts.Any() ? plantTodaySorts.Average(s => (s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) : 0;
+                var plantAvgPickMtd = plantMtdSorts.Any() ? plantMtdSorts.Average(s => (s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) : 0;
                 
                 var plantTotalProdToday = todayRunningData.Sum(p => p.ProductionMeters ?? 0);
                 var plantTotalProdMtd = mtdRunningData.Sum(p => p.ProductionMeters ?? 0);
@@ -471,8 +466,8 @@ namespace PeeVee.API.Controllers
                 }
 
                 return Ok(result);
-        }
-
+            }
+        
         [HttpPost("additional-info")]
         [PeeVee.API.Attributes.PagePermission("Group Wise Report")]
         public async Task<IActionResult> SaveAdditionalInfo([FromBody] ReportAdditionalInfo input)
@@ -754,62 +749,74 @@ namespace PeeVee.API.Controllers
                 var todayTotalMeters = todayRunning.Sum(p => p.ProductionMeters ?? 0m);
                 var todayRpm = todayRunning.Any(p => (p.RPM ?? 0) > 0) ? todayRunning.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m;
                 
-                // Calculate Today's Efficiency: (ActualProd / CalcProd) * 100
-                var todayLoomCount = todayRunning.Select(p => p.LoomNo).Distinct().Count();
-                var todayAvgRpm = todayRunning.Any(p => (p.RPM ?? 0) > 0)
-                    ? todayRunning.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0))
-                    : 0;
-                var groupTodaySortNos = todayRunning.Select(p => p.SortNo).Distinct().ToList();
-                var groupTodaySorts = groupTodaySortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                var todayAvgPpi = groupTodaySorts.Any() ? groupTodaySorts.Average(s => (double)(s.PicksInch1 ?? 0)) : 0;
-                
                 var todayCalcProd = 0.0;
-                if (todayAvgRpm > 0 && todayLoomCount > 0 && todayAvgPpi > 1.25)
-                {
-                    todayCalcProd = await _formulaService.EvaluateAsync("CalculatedProduction", targetDate, new Dictionary<string, double>
-                    {
-                        { "AvgRPM", todayAvgRpm },
-                        { "LoomCount", todayLoomCount },
-                        { "AvgPPI", todayAvgPpi }
-                    }, "E-Shed");
+                foreach(var sg in todayRunning.GroupBy(p => p.SortNo)) {
+                    var sortNo = sg.Key;
+                    if(string.IsNullOrEmpty(sortNo) || !sortLookup.ContainsKey(sortNo)) continue;
+                    var ppi = (double)((sortLookup[sortNo].PicksInch1 ?? 0) + (sortLookup[sortNo].PicksInch2 ?? 0) + (sortLookup[sortNo].PicksInch3 ?? 0));
+                    if(ppi <= 1.25) continue;
+                    var sgLooms = sg.ToList();
+                    var count = sgLooms.Select(p => p.LoomNo).Distinct().Count();
+                    var rpm = sgLooms.Any(p => (p.RPM ?? 0) > 0) ? sgLooms.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)) : 0;
+                    if(count > 0 && rpm > 0) {
+                        todayCalcProd += await _formulaService.EvaluateAsync("CalculatedProduction", targetDate, new Dictionary<string, double> { {"AvgRPM", rpm}, {"LoomCount", count}, {"AvgPPI", ppi} }, "E-Shed");
+                    }
                 }
-                var todayEff = todayCalcProd > 0
-                    ? (decimal)(((double)todayTotalMeters / todayCalcProd) * 100)
-                    : 0m;
+                var todayEff = todayCalcProd > 0 ? (decimal)(((double)todayTotalMeters / todayCalcProd) * 100) : 0m;
                 
-                var todayEpi = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.EndsInch1 ?? 0m) : 0m;
-                var todayPick = groupTodaySorts.Any() ? groupTodaySorts.Average(s => s.PicksInch1 ?? 0m) : 0m;
+                var todayLoomsWithSort = todayRunning.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
+                var todayTotalEpi = 0m;
+                var todayTotalPick = 0m;
+                foreach(var loom in todayLoomsWithSort) {
+                    var sortItem = sortLookup[loom.SortNo!];
+                    var pDict = new Dictionary<string, double> {
+                        { "EndsInch1", (double)(sortItem.EndsInch1 ?? 0) },
+                        { "PicksInch1", (double)(sortItem.PicksInch1 ?? 0) },
+                        { "PicksInch2", (double)(sortItem.PicksInch2 ?? 0) },
+                        { "PicksInch3", (double)(sortItem.PicksInch3 ?? 0) }
+                    };
+                    todayTotalEpi += (decimal)await _formulaService.EvaluateAsync("Avg EPI", targetDate, pDict);
+                    todayTotalPick += (decimal)await _formulaService.EvaluateAsync("Avg Pick", targetDate, pDict);
+                }
+                var todayEpi = todayLoomsWithSort.Any() ? todayTotalEpi / todayLoomsWithSort.Count : 0m;
+                var todayPick = todayLoomsWithSort.Any() ? todayTotalPick / todayLoomsWithSort.Count : 0m;
 
                 // Group Metrics MTD - Only consider looms with ProductionMeters > 0
                 var mtdRunning = groupMtd.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
                 var mtdTotalMeters = mtdRunning.Sum(p => p.ProductionMeters ?? 0m);
                 var mtdRpm = mtdRunning.Any(p => (p.RPM ?? 0) > 0) ? mtdRunning.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m;
                 
-                // Calculate MTD Efficiency: (ActualProd / CalcProd) * 100
-                var mtdLoomCount = mtdRunning.Select(p => p.LoomNo).Distinct().Count();
-                var mtdAvgRpm = mtdRunning.Any(p => (p.RPM ?? 0) > 0)
-                    ? mtdRunning.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0))
-                    : 0;
-                var groupMtdSortNos = mtdRunning.Select(p => p.SortNo).Distinct().ToList();
-                var groupMtdSorts = groupMtdSortNos.Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
-                var mtdAvgPpi = groupMtdSorts.Any() ? groupMtdSorts.Average(s => (double)(s.PicksInch1 ?? 0)) : 0;
-                
                 var mtdCalcProd = 0.0;
-                if (mtdAvgRpm > 0 && mtdLoomCount > 0 && mtdAvgPpi > 1.25)
-                {
-                    mtdCalcProd = await _formulaService.EvaluateAsync("CalculatedProduction", targetDate, new Dictionary<string, double>
-                    {
-                        { "AvgRPM", mtdAvgRpm },
-                        { "LoomCount", mtdLoomCount },
-                        { "AvgPPI", mtdAvgPpi }
-                    }, "E-Shed");
+                foreach(var sg in mtdRunning.GroupBy(p => p.SortNo)) {
+                    var sortNo = sg.Key;
+                    if(string.IsNullOrEmpty(sortNo) || !sortLookup.ContainsKey(sortNo)) continue;
+                    var ppi = (double)((sortLookup[sortNo].PicksInch1 ?? 0) + (sortLookup[sortNo].PicksInch2 ?? 0) + (sortLookup[sortNo].PicksInch3 ?? 0));
+                    if(ppi <= 1.25) continue;
+                    var sgLooms = sg.ToList();
+                    var count = sgLooms.Select(p => p.LoomNo).Distinct().Count();
+                    var rpm = sgLooms.Any(p => (p.RPM ?? 0) > 0) ? sgLooms.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)) : 0;
+                    if(count > 0 && rpm > 0) {
+                        mtdCalcProd += await _formulaService.EvaluateAsync("CalculatedProduction", targetDate, new Dictionary<string, double> { {"AvgRPM", rpm}, {"LoomCount", count}, {"AvgPPI", ppi} }, "E-Shed");
+                    }
                 }
-                var mtdEff = mtdCalcProd > 0
-                    ? (decimal)(((double)mtdTotalMeters / mtdCalcProd) * 100)
-                    : 0m;
+                var mtdEff = mtdCalcProd > 0 ? (decimal)(((double)mtdTotalMeters / mtdCalcProd) * 100) : 0m;
                 
-                var mtdEpi = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.EndsInch1 ?? 0m) : 0m;
-                var mtdPick = groupMtdSorts.Any() ? groupMtdSorts.Average(s => s.PicksInch1 ?? 0m) : 0m;
+                var mtdLoomsWithSort = mtdRunning.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
+                var mtdTotalEpi = 0m;
+                var mtdTotalPick = 0m;
+                foreach(var loom in mtdLoomsWithSort) {
+                    var sortItem = sortLookup[loom.SortNo!];
+                    var pDict = new Dictionary<string, double> {
+                        { "EndsInch1", (double)(sortItem.EndsInch1 ?? 0) },
+                        { "PicksInch1", (double)(sortItem.PicksInch1 ?? 0) },
+                        { "PicksInch2", (double)(sortItem.PicksInch2 ?? 0) },
+                        { "PicksInch3", (double)(sortItem.PicksInch3 ?? 0) }
+                    };
+                    mtdTotalEpi += (decimal)await _formulaService.EvaluateAsync("Avg EPI", targetDate, pDict);
+                    mtdTotalPick += (decimal)await _formulaService.EvaluateAsync("Avg Pick", targetDate, pDict);
+                }
+                var mtdEpi = mtdLoomsWithSort.Any() ? mtdTotalEpi / mtdLoomsWithSort.Count : 0m;
+                var mtdPick = mtdLoomsWithSort.Any() ? mtdTotalPick / mtdLoomsWithSort.Count : 0m;
 
                 // ── Detentions (Per Group) ──
                 var groupDetentions = new List<DetentionSummaryMetricDto>();
@@ -910,8 +917,8 @@ namespace PeeVee.API.Controllers
             var plantTodaySorts = todayProdData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
             var plantMtdSorts = mtdProdData.Select(p => p.SortNo).Distinct().Where(s => !string.IsNullOrEmpty(s) && sortLookup.ContainsKey(s)).Select(s => sortLookup[s!]).ToList();
 
-            var plantAvgPickToday = plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.PicksInch1 ?? 0) : 0;
-            var plantAvgPickMtd = plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.PicksInch1 ?? 0) : 0;
+            var plantAvgPickToday = plantTodaySorts.Any() ? plantTodaySorts.Average(s => (s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) : 0;
+            var plantAvgPickMtd = plantMtdSorts.Any() ? plantMtdSorts.Average(s => (s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) : 0;
             
             var plantTotalProdToday = todayProdData.Sum(p => p.ProductionMeters ?? 0);
             var plantTotalProdMtd = mtdProdData.Sum(p => p.ProductionMeters ?? 0);
@@ -1440,7 +1447,7 @@ namespace PeeVee.API.Controllers
                 var shedSorts = shedSortNos.Where(s => sortLookup.ContainsKey(s!)).Select(s => sortLookup[s!]).ToList();
                 
                 var avgEPI = await EvaluateAverageAsync("AverageEPI", today, shedSorts, s => new Dictionary<string, double> { { "EPI", (double)(s.EndsInch1 ?? 0m) } });
-                var avgPPI = await EvaluateAverageAsync("AveragePick", today, shedSorts, s => new Dictionary<string, double> { { "PPI", (double)(s.PicksInch1 ?? 0m) } });
+                var avgPPI = await EvaluateAverageAsync("AveragePick", today, shedSorts, s => new Dictionary<string, double> { { "PPI", (double)((s.PicksInch1 ?? 0m) + (s.PicksInch2 ?? 0m) + (s.PicksInch3 ?? 0m)) } });
 
                 result.EpiPpi.Add(new ShedEpiPpiDto
                 {
@@ -1584,7 +1591,7 @@ namespace PeeVee.API.Controllers
                             GroupKey = loom.WvgShed ?? "Unknown",
                             Description = sort?.Weave ?? "N/A",
                             Value1 = (sort?.EndsInch1 ?? 0).ToString(), Value1Label = "EPI",
-                            Value2 = (sort?.PicksInch1 ?? 0).ToString(), Value2Label = "PPI",
+                            Value2 = ((sort?.PicksInch1 ?? 0) + (sort?.PicksInch2 ?? 0) + (sort?.PicksInch3 ?? 0)).ToString(), Value2Label = "PPI",
                             Extra = loom.LoomType ?? ""
                         });
                     }
@@ -1697,8 +1704,8 @@ namespace PeeVee.API.Controllers
                     break;
 
                 case "avg-ppi":
-                    var ppiGroups = sorts.Where(s => s.PicksInch1.HasValue && s.PicksInch1 > 0)
-                        .GroupBy(s => Math.Round(s.PicksInch1!.Value / 10) * 10)
+                    var ppiGroups = sorts.Where(s => ((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) > 0)
+                        .GroupBy(s => Math.Round((double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) / 10.0) * 10.0)
                         .OrderBy(g => g.Key);
                     foreach (var g in ppiGroups)
                     {
@@ -1708,7 +1715,7 @@ namespace PeeVee.API.Controllers
                         {
                             Id = id++, GroupKey = $"{g.Key}",
                             Description = $"PPI Range: {g.Key - 5} - {g.Key + 5}",
-                            Value1 = Math.Round(g.Average(s => s.PicksInch1!.Value), 1).ToString(), Value1Label = "Avg PPI",
+                            Value1 = Math.Round(g.Average(s => (double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0))), 1).ToString(), Value1Label = "Avg PPI",
                             Value2 = loomCount.ToString(), Value2Label = "Loom Count"
                         });
                     }
