@@ -14,6 +14,8 @@ import { MachineWiseForm } from '@/components/reports/forms/MachineWiseForm';
 import { DateRange } from 'react-day-picker';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 
 interface MachineProductionData {
   id: number;
@@ -98,6 +100,24 @@ export default function MachineWiseReport() {
       item.remarks?.toLowerCase().includes(lower)
     );
   }, [data, searchTerm]);
+
+  // Group Data by Remarks
+  const groupedData = useMemo(() => {
+    const groups: Record<string, MachineProductionData[]> = {};
+    filteredData.forEach(item => {
+      const remark = item.remarks || 'No Remarks';
+      if (!groups[remark]) groups[remark] = [];
+      groups[remark].push(item);
+    });
+    // Sort keys: No Remarks at the end, others alphabetically
+    return Object.fromEntries(
+      Object.entries(groups).sort(([a], [b]) => {
+        if (a === 'No Remarks') return 1;
+        if (b === 'No Remarks') return -1;
+        return a.localeCompare(b);
+      })
+    );
+  }, [filteredData]);
 
   const handleExport = () => {
     if (!filteredData.length) return;
@@ -217,7 +237,64 @@ export default function MachineWiseReport() {
           </ResponsiveContainer>
         </div>
       }
-      tableView={<DataTable data={filteredData} columns={columns} />}
+      tableView={
+        <div className="space-y-8">
+          {Object.entries(groupedData).map(([remark, groupItems]) => {
+            // Calculate Summaries for this group
+            const grandTotal = groupItems.reduce((acc, curr) => acc + (curr.totalProduction || ((curr.shiftA || 0) + (curr.shiftB || 0) + (curr.shiftC || 0))), 0);
+
+            // Match UpToDate from summary state
+            const machineNames = new Set(groupItems.map(i => i.machineName));
+            const groupSummary = summary.filter(s => machineNames.has(s.machineName));
+            const upToDate = groupSummary.reduce((acc, curr) => acc + (curr.upToDateTotal || 0), 0);
+            const daysCount = groupSummary[0]?.daysCount || 1;
+            const avgPerDay = upToDate / (daysCount || 1);
+
+            return (
+              <div key={remark} className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <div className="h-4 w-1 bg-primary rounded-full" />
+                  <h3 className="text-lg font-bold text-foreground">
+                    {remark}
+                  </h3>
+                  <span className="text-sm text-muted-foreground ml-2">
+                    ({groupItems.length} Machines)
+                  </span>
+                </div>
+
+                <DataTable data={groupItems} columns={columns} pageSize={100} />
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-muted/30 p-4 rounded-xl border border-border/50">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Grand Total</Label>
+                    <Input
+                      readOnly
+                      value={grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      className="bg-background font-mono font-bold text-primary border-primary/20"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">UpToDate</Label>
+                    <Input
+                      readOnly
+                      value={upToDate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      className="bg-background font-mono font-bold text-blue-600 border-blue-600/20"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Avg Per Day</Label>
+                    <Input
+                      readOnly
+                      value={avgPerDay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      className="bg-background font-mono font-bold text-success border-success/20"
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      }
     >
       <div className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

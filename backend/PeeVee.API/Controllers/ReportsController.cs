@@ -286,7 +286,7 @@ namespace PeeVee.API.Controllers
                         var formulaCalcProd = await _formulaService.GetEffectiveFormulaAsync("CalculatedProduction", targetDate);
                         
                         // Calculate Shift-specific Averages for the shift efficiency
-                        var shiftAvgRpm = sData.Any(p => (p.RPM ?? 0) > 0) ? sData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)) : 0;
+                        var shiftAvgRpm = sData.Any(p => (p.RPM ?? 0) > 0) ? Math.Round(sData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)), 2) : 0;
                         
                         var sLoomsWithSort = sData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
                         var shiftTotalPick = 0m;
@@ -299,26 +299,26 @@ namespace PeeVee.API.Controllers
 
                         if (calcProdFormula != null && shiftAvgRpm > 0 && shiftPick > 1.25m)
                         {
-                            shiftCalcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
+                            shiftCalcProd = Math.Round(_formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
                             {
-                                { "AvgRPM", shiftAvgRpm },
-                                { "LoomCount", sData.Count }, // Shift session count
+                                { "AvgRPM", (double)shiftAvgRpm },
+                                { "LoomCount", (double)sData.Count },
                                 { "AvgPPI", (double)shiftPick }
-                            });
+                            }), 2, MidpointRounding.AwayFromZero);
                         }
 
                         var eff = 0m;
                         if (effFormula != null && shiftCalcProd > 0)
                         {
-                            eff = (decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
+                            eff = (decimal)Math.Round(_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
                             {
                                 { "Production", (double)actualProduction },
                                 { "CalculatedProduction", shiftCalcProd }
-                            });
+                            }), 2, MidpointRounding.AwayFromZero);
                         }
                         else 
                         {
-                            eff = shiftCalcProd > 0 ? (decimal)(((double)actualProduction / shiftCalcProd) * 100) : 0; // Fallback
+                            eff = shiftCalcProd > 0 ? (decimal)Math.Round(((double)actualProduction / shiftCalcProd) * 100, 2, MidpointRounding.AwayFromZero) : 0;
                         }
                         
                         var shiftDetentions = majDetTodayTop.Where(d => d.GroupId == group.GroupId && d.Shift == shiftName).ToList();
@@ -350,8 +350,8 @@ namespace PeeVee.API.Controllers
                         {
                             Production = actualProduction,
                             Efficiency = eff,
-                            LossEfficiency = Math.Round(lossEff, 2),
-                            TotalEfficiency = Math.Round(totalEff, 2)
+                            LossEfficiency = (decimal)Math.Round((double)lossEff, 2, MidpointRounding.AwayFromZero),
+                            TotalEfficiency = (decimal)Math.Round((double)totalEff, 2, MidpointRounding.AwayFromZero)
                         };
                     }
 
@@ -495,12 +495,34 @@ namespace PeeVee.API.Controllers
                 var plantTodaySorts = todayRunningData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).Select(p => sortLookup[p.SortNo!]).ToList();
                 var plantMtdSorts = mtdRunningData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).Select(p => sortLookup[p.SortNo!]).ToList();
 
-                var plantAvgPickToday = plantTodaySorts.Any() ? plantTodaySorts.Average(s => (s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) : 0;
-                var plantAvgPickMtd = plantMtdSorts.Any() ? plantMtdSorts.Average(s => (s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) : 0;
-                
                 var plantTotalProdToday = todayRunningData.Sum(p => p.ProductionMeters ?? 0);
                 var plantTotalProdMtd = mtdRunningData.Sum(p => p.ProductionMeters ?? 0);
 
+                double GetWeightedPick(List<DailyProduction> data)
+                {
+                    var valid = data.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
+                    if (!valid.Any()) return 0;
+                    
+                    // Filter running looms
+                    var running = valid.Where(p => (p.RPM ?? 0) > 0).ToList();
+                    if (!running.Any()) return (double)valid.Average(p => (sortLookup[p.SortNo!].PicksInch1 ?? 0) + (sortLookup[p.SortNo!].PicksInch2 ?? 0) + (sortLookup[p.SortNo!].PicksInch3 ?? 0));
+
+                    double totalActualPicks = running.Sum(p => (double)(p.RPM ?? 0) * (double)(p.Efficiency ?? 100) / 100.0);
+                    if (totalActualPicks == 0) return (double)running.Average(p => (sortLookup[p.SortNo!].PicksInch1 ?? 0) + (sortLookup[p.SortNo!].PicksInch2 ?? 0) + (sortLookup[p.SortNo!].PicksInch3 ?? 0));
+
+                    double weightedPickSum = running.Sum(p => 
+                    {
+                        var s = sortLookup[p.SortNo!];
+                        double ppi = (double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0));
+                        return ppi * (double)(p.RPM ?? 0) * (double)(p.Efficiency ?? 100) / 100.0;
+                    });
+                    
+                    return Math.Round(weightedPickSum / totalActualPicks, 2, MidpointRounding.AwayFromZero);
+                }
+
+                var plantAvgPickToday = GetWeightedPick(todayRunningData);
+                var plantAvgPickMtd = GetWeightedPick(mtdRunningData);
+                
                 // Today's Total Pick = 39.37 * (Today's Total production A+B+C) * Todays Avg Pick
                 // Use Formula Service
                 var totalPickToday = (decimal)await _formulaService.EvaluateAsync("TotalPick", targetDate, new Dictionary<string, double> 
@@ -518,10 +540,19 @@ namespace PeeVee.API.Controllers
 
                 result.PlantAvg = new PlantAvgDto
                 {
-                    AvgPick = new MetricPairDto { Today = plantAvgPickToday, UpToDate = plantAvgPickMtd },
-                    AvgEPI = new MetricPairDto { Today = plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.EndsInch1 ?? 0m) : 0m, UpToDate = plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.EndsInch1 ?? 0m) : 0m },
-                    AvgRPM = new MetricPairDto { Today = todayProdData.Any(p => (p.RPM ?? 0) > 0) ? todayProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m, UpToDate = mtdProdData.Any(p => (p.RPM ?? 0) > 0) ? mtdProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m },
-                    TotalPick = new MetricPairDto { Today = totalPickToday, UpToDate = totalPickMtd }
+                    AvgPick = new MetricPairDto { Today = (decimal)plantAvgPickToday, UpToDate = (decimal)plantAvgPickMtd },
+                    AvgEPI = new MetricPairDto { 
+                        Today = Math.Round(plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.EndsInch1 ?? 0m) : 0m, 2, MidpointRounding.AwayFromZero), 
+                        UpToDate = Math.Round(plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.EndsInch1 ?? 0m) : 0m, 2, MidpointRounding.AwayFromZero) 
+                    },
+                    AvgRPM = new MetricPairDto { 
+                        Today = Math.Round(todayProdData.Any(p => (p.RPM ?? 0) > 0) ? todayProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m, 2, MidpointRounding.AwayFromZero), 
+                        UpToDate = Math.Round(mtdProdData.Any(p => (p.RPM ?? 0) > 0) ? mtdProdData.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m, 2, MidpointRounding.AwayFromZero) 
+                    },
+                    TotalPick = new MetricPairDto { 
+                        Today = (decimal)Math.Round((double)totalPickToday, 2, MidpointRounding.AwayFromZero), 
+                        UpToDate = (decimal)Math.Round((double)totalPickMtd, 2, MidpointRounding.AwayFromZero) 
+                    }
                 };
 
                 // Major Detentions (Manual Entry)
@@ -810,7 +841,7 @@ namespace PeeVee.API.Controllers
                     var formulaCalcProd = await _formulaService.GetEffectiveFormulaAsync("CalculatedProduction", targetDate, "E-Shed");
                     
                     // Calculate Shift-specific Averages for the shift efficiency
-                    var shiftAvgRpm = sData.Any(p => (p.RPM ?? 0) > 0) ? sData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)) : 0;
+                    var shiftAvgRpm = sData.Any(p => (p.RPM ?? 0) > 0) ? Math.Round(sData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)), 2) : 0;
                     
                     var sLoomsWithSort = sData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
                     var shiftTotalPick = 0m;
@@ -823,26 +854,26 @@ namespace PeeVee.API.Controllers
 
                     if (formulaCalcProd != null && shiftAvgRpm > 0 && shiftPick > 1.25m)
                     {
-                        shiftCalcProd = _formulaService.Evaluate(formulaCalcProd.Expression, new Dictionary<string, double>
+                        shiftCalcProd = Math.Round(_formulaService.Evaluate(formulaCalcProd.Expression, new Dictionary<string, double>
                         {
-                            { "AvgRPM", shiftAvgRpm },
-                            { "LoomCount", sData.Count },
+                            { "AvgRPM", (double)shiftAvgRpm },
+                            { "LoomCount", (double)sData.Count },
                             { "AvgPPI", (double)shiftPick }
-                        });
+                        }), 2, MidpointRounding.AwayFromZero);
                     }
                     
                     var eff = 0m;
                     if (effFormula != null && shiftCalcProd > 0)
                     {
-                        eff = (decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
+                        eff = (decimal)Math.Round(_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
                         {
                             { "Production", (double)actualProduction },
                             { "CalculatedProduction", shiftCalcProd }
-                        });
+                        }), 2, MidpointRounding.AwayFromZero);
                     }
                     else
                     {
-                        eff = shiftCalcProd > 0 ? (decimal)(((double)actualProduction / shiftCalcProd) * 100) : 0m; // Fallback
+                        eff = shiftCalcProd > 0 ? (decimal)Math.Round(((double)actualProduction / shiftCalcProd) * 100, 2, MidpointRounding.AwayFromZero) : 0m;
                     }
                     
                     var shiftDetentions = majDetTodayTop
@@ -876,8 +907,8 @@ namespace PeeVee.API.Controllers
                     {
                         Production = actualProduction,
                         Efficiency = eff,
-                        LossEfficiency = Math.Round(lossEff, 2),
-                        TotalEfficiency = Math.Round(totalEff, 2)
+                        LossEfficiency = (decimal)Math.Round((double)lossEff, 2, MidpointRounding.AwayFromZero),
+                        TotalEfficiency = (decimal)Math.Round((double)totalEff, 2, MidpointRounding.AwayFromZero)
                     };
                 }
 

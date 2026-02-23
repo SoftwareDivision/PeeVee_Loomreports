@@ -93,7 +93,7 @@ namespace PeeVee.API.Controllers
                     double tCalcProd = 0.0;
                     var tFormula = await _formulaService.GetEffectiveFormulaAsync("CalculatedProduction", today);
                     
-                    var tAvgRpm = tData.Any(p => (p.RPM ?? 0) > 0) ? tData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)) : 0;
+                    var tAvgRpm = tData.Any(p => (p.RPM ?? 0) > 0) ? Math.Round(tData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)), 2) : 0;
                     
                     var tLoomsWithSort = tData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
                     var tTotalPick = 0m;
@@ -106,25 +106,25 @@ namespace PeeVee.API.Controllers
 
                     if (calcProdFormula != null && tAvgRpm > 0 && tPick > 1.25m)
                     {
-                        tCalcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
+                        tCalcProd = Math.Round(_formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
                         {
-                            { "AvgRPM", tAvgRpm },
-                            { "LoomCount", tData.Count },
+                            { "AvgRPM", (double)tAvgRpm },
+                            { "LoomCount", (double)tData.Count },
                             { "AvgPPI", (double)tPick }
-                        });
+                        }), 2, MidpointRounding.AwayFromZero);
                     }
                     
                     if (effFormula != null && tCalcProd > 0)
                     {
-                        tEff = _formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
+                        tEff = Math.Round(_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
                         {
                             { "Production", (double)tProd },
                             { "CalculatedProduction", tCalcProd }
-                        });
+                        }), 2, MidpointRounding.AwayFromZero);
                     }
                     else
                     {
-                        tEff = tCalcProd > 0 ? ((double)tProd / tCalcProd) * 100 : 0; // Fallback
+                        tEff = tCalcProd > 0 ? Math.Round(((double)tProd / tCalcProd) * 100, 2, MidpointRounding.AwayFromZero) : 0;
                     }
                 }
 
@@ -136,7 +136,7 @@ namespace PeeVee.API.Controllers
                     double mCalcProd = 0.0;
                     var mFormula = await _formulaService.GetEffectiveFormulaAsync("CalculatedProduction", today);
                     
-                    var mAvgRpm = mData.Any(p => (p.RPM ?? 0) > 0) ? mData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)) : 0;
+                    var mAvgRpm = mData.Any(p => (p.RPM ?? 0) > 0) ? Math.Round(mData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)), 2) : 0;
                     
                     var mLoomsWithSort = mData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
                     var mTotalPick = 0m;
@@ -149,25 +149,25 @@ namespace PeeVee.API.Controllers
 
                     if (calcProdFormula != null && mAvgRpm > 0 && mPick > 1.25m)
                     {
-                        mCalcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
+                        mCalcProd = Math.Round(_formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
                         {
-                            { "AvgRPM", mAvgRpm },
-                            { "LoomCount", mData.Count },
+                            { "AvgRPM", (double)mAvgRpm },
+                            { "LoomCount", (double)mData.Count },
                             { "AvgPPI", (double)mPick }
-                        });
+                        }), 2, MidpointRounding.AwayFromZero);
                     }
                     
                     if (effFormula != null && mCalcProd > 0)
                     {
-                        mEff = _formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
+                        mEff = Math.Round(_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
                         {
                             { "Production", (double)mProd },
                             { "CalculatedProduction", mCalcProd }
-                        });
+                        }), 2, MidpointRounding.AwayFromZero);
                     }
                     else
                     {
-                        mEff = mCalcProd > 0 ? ((double)mProd / mCalcProd) * 100 : 0; // Fallback
+                        mEff = mCalcProd > 0 ? Math.Round(((double)mProd / mCalcProd) * 100, 2, MidpointRounding.AwayFromZero) : 0;
                     }
                 }
 
@@ -227,9 +227,9 @@ namespace PeeVee.API.Controllers
                 {
                     Shift = shift,
                     TodayProduction = tProd,
-                    TodayEfficiency = (decimal)tEff,
+                    TodayEfficiency = (decimal)Math.Round(tEff, 2),
                     UptoDateProduction = mProd,
-                    UptoDateEfficiency = (decimal)mEff,
+                    UptoDateEfficiency = (decimal)Math.Round(mEff, 2),
                     TodayLossEfficiency = (decimal)Math.Round(tLossEff, 2),
                     TodayTotalEfficiency = (decimal)Math.Round(tTotalEff, 2),
                     UptoDateLossEfficiency = (decimal)Math.Round(mLossEff, 2),
@@ -249,8 +249,8 @@ namespace PeeVee.API.Controllers
             var totalTodayCalc = result.Shifts.Sum(s => GetCalc(s, true));
             var totalMtdCalc = result.Shifts.Sum(s => GetCalc(s, false));
 
-            result.OverallTodayEff = totalTodayCalc > 0 ? (decimal)((double)totalTodayProd / totalTodayCalc * 100) : 0;
-            result.OverallUptoDateEff = totalMtdCalc > 0 ? (decimal)((double)totalMtdProd / totalMtdCalc * 100) : 0;
+            result.OverallTodayEff = totalTodayCalc > 0 ? (decimal)Math.Round((double)totalTodayProd / totalTodayCalc * 100, 2) : 0;
+            result.OverallUptoDateEff = totalMtdCalc > 0 ? (decimal)Math.Round((double)totalMtdProd / totalMtdCalc * 100, 2) : 0;
             
             return Ok(result);
         }
