@@ -132,6 +132,14 @@ namespace PeeVee.API.Data
                     },
                     new FormulaMaster
                     {
+                        Name = "TotalMajorDetention",
+                        Expression = "TotalMinutes - HandShortage - PowerFailure",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Calculate Major Detention Minutes excluding specific allowed detentions",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
                         Name = "CalculatedProduction",
                         Expression = "(60 * 8 * AvgRPM * LoomCount) / (39.37 * (AvgPPI - 1.25))",
                         EffectiveFrom = new DateTime(2000, 1, 1),
@@ -184,6 +192,14 @@ namespace PeeVee.API.Data
                         Expression = "RPM",
                         EffectiveFrom = new DateTime(2000, 1, 1),
                         Description = "Standard Average RPM formula",
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "Efficiency",
+                        Expression = "(Production / CalculatedProduction) * 100",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Standard production efficiency calculation",
                         CreatedAt = DateTime.UtcNow
                     },
                     new FormulaMaster

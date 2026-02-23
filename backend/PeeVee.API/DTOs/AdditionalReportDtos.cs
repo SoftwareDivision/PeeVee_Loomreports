@@ -176,6 +176,10 @@ namespace PeeVee.API.DTOs
         public decimal UptoDateProduction { get; set; }
         public decimal TodayEfficiency { get; set; }
         public decimal UptoDateEfficiency { get; set; }
+        public decimal TodayLossEfficiency { get; set; }
+        public decimal TodayTotalEfficiency { get; set; }
+        public decimal UptoDateLossEfficiency { get; set; }
+        public decimal UptoDateTotalEfficiency { get; set; }
     }
 
 

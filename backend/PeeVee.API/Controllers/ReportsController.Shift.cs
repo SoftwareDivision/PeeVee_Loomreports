@@ -40,6 +40,45 @@ namespace PeeVee.API.Controllers
                 .Where(p => p.ProductionDate.Date >= monthStart && p.ProductionDate.Date <= today && (p.ProductionMeters ?? 0) > 0)
                 .ToListAsync();
 
+            // Global Formula Cache - Fetch necessary formulae once
+            var pickFormula = await _formulaService.GetEffectiveFormulaAsync("Avg Pick", today);
+            var epiFormula = await _formulaService.GetEffectiveFormulaAsync("Avg EPI", today);
+            var effFormula = await _formulaService.GetEffectiveFormulaAsync("Efficiency", today);
+            var calcProdFormula = await _formulaService.GetEffectiveFormulaAsync("CalculatedProduction", today);
+            var lossEffFormula = await _formulaService.GetEffectiveFormulaAsync("LossEfficiency", today);
+            var totalMajDetFormula = await _formulaService.GetEffectiveFormulaAsync("TotalMajorDetention", today);
+            var totalEffFormula = await _formulaService.GetEffectiveFormulaAsync("TotalEfficiency", today);
+
+            // Fetch Detention Data Early
+            var detentionReasonsDict = await _context.DetentionReasons
+                .Where(r => r.IsActive)
+                .ToDictionaryAsync(r => r.Id, r => r);
+
+            var majDetTodayTop = await _context.MajorDetentionEntries
+                .Where(d => d.Date.Date == today)
+                .ToListAsync();
+
+            var majDetMtdTop = await _context.MajorDetentionEntries
+                .Where(d => d.Date.Date >= monthStart && d.Date.Date <= today)
+                .ToListAsync();
+
+            // SortMaster Metrics Cache (O(1) lookups)
+            var sortTotalsCache = new Dictionary<string, (double Epi, double Pick)>();
+            foreach (var s in sortLookup.Values)
+            {
+                var pDict = new Dictionary<string, double> {
+                    { "EndsInch1", (double)(s.EndsInch1 ?? 0) },
+                    { "PicksInch1", (double)(s.PicksInch1 ?? 0) },
+                    { "PicksInch2", (double)(s.PicksInch2 ?? 0) },
+                    { "PicksInch3", (double)(s.PicksInch3 ?? 0) }
+                };
+                
+                double evalPick = pickFormula != null ? _formulaService.Evaluate(pickFormula.Expression, pDict) : 0;
+                double evalEpi = epiFormula != null ? _formulaService.Evaluate(epiFormula.Expression, pDict) : 0;
+                
+                sortTotalsCache[s.SortNo] = (evalEpi, evalPick);
+            }
+
             var result = new ShiftWiseReportDto();
 
             foreach (var shift in shifts)
@@ -59,27 +98,34 @@ namespace PeeVee.API.Controllers
                     var tLoomsWithSort = tData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
                     var tTotalPick = 0m;
                     foreach(var loom in tLoomsWithSort) {
-                        var sortItem = sortLookup[loom.SortNo!];
-                        var pDict = new Dictionary<string, double> {
-                            { "EndsInch1", (double)(sortItem.EndsInch1 ?? 0) },
-                            { "PicksInch1", (double)(sortItem.PicksInch1 ?? 0) },
-                            { "PicksInch2", (double)(sortItem.PicksInch2 ?? 0) },
-                            { "PicksInch3", (double)(sortItem.PicksInch3 ?? 0) }
-                        };
-                        tTotalPick += (decimal)await _formulaService.EvaluateAsync("Avg Pick", today, pDict);
+                        if (sortTotalsCache.TryGetValue(loom.SortNo!, out var metrics)) {
+                            tTotalPick += (decimal)metrics.Pick;
+                        }
                     }
                     var tPick = tLoomsWithSort.Any() ? Math.Round(tTotalPick / tLoomsWithSort.Count, 2) : 0m;
 
-                    if (tFormula != null && tAvgRpm > 0 && tPick > 1.25m)
+                    if (calcProdFormula != null && tAvgRpm > 0 && tPick > 1.25m)
                     {
-                        tCalcProd = _formulaService.Evaluate(tFormula.Expression, new Dictionary<string, double>
+                        tCalcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
                         {
                             { "AvgRPM", tAvgRpm },
                             { "LoomCount", tData.Count },
                             { "AvgPPI", (double)tPick }
                         });
                     }
-                    tEff = tCalcProd > 0 ? ((double)tProd / tCalcProd) * 100 : 0;
+                    
+                    if (effFormula != null && tCalcProd > 0)
+                    {
+                        tEff = _formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
+                        {
+                            { "Production", (double)tProd },
+                            { "CalculatedProduction", tCalcProd }
+                        });
+                    }
+                    else
+                    {
+                        tEff = tCalcProd > 0 ? ((double)tProd / tCalcProd) * 100 : 0; // Fallback
+                    }
                 }
 
                 // MTD Efficiency
@@ -95,27 +141,86 @@ namespace PeeVee.API.Controllers
                     var mLoomsWithSort = mData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
                     var mTotalPick = 0m;
                     foreach(var loom in mLoomsWithSort) {
-                        var sortItem = sortLookup[loom.SortNo!];
-                        var pDict = new Dictionary<string, double> {
-                            { "EndsInch1", (double)(sortItem.EndsInch1 ?? 0) },
-                            { "PicksInch1", (double)(sortItem.PicksInch1 ?? 0) },
-                            { "PicksInch2", (double)(sortItem.PicksInch2 ?? 0) },
-                            { "PicksInch3", (double)(sortItem.PicksInch3 ?? 0) }
-                        };
-                        mTotalPick += (decimal)await _formulaService.EvaluateAsync("Avg Pick", today, pDict);
+                        if (sortTotalsCache.TryGetValue(loom.SortNo!, out var metrics)) {
+                            mTotalPick += (decimal)metrics.Pick;
+                        }
                     }
                     var mPick = mLoomsWithSort.Any() ? Math.Round(mTotalPick / mLoomsWithSort.Count, 2) : 0m;
 
-                    if (mFormula != null && mAvgRpm > 0 && mPick > 1.25m)
+                    if (calcProdFormula != null && mAvgRpm > 0 && mPick > 1.25m)
                     {
-                        mCalcProd = _formulaService.Evaluate(mFormula.Expression, new Dictionary<string, double>
+                        mCalcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
                         {
                             { "AvgRPM", mAvgRpm },
                             { "LoomCount", mData.Count },
                             { "AvgPPI", (double)mPick }
                         });
                     }
-                    mEff = mCalcProd > 0 ? ((double)mProd / mCalcProd) * 100 : 0;
+                    
+                    if (effFormula != null && mCalcProd > 0)
+                    {
+                        mEff = _formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
+                        {
+                            { "Production", (double)mProd },
+                            { "CalculatedProduction", mCalcProd }
+                        });
+                    }
+                    else
+                    {
+                        mEff = mCalcProd > 0 ? ((double)mProd / mCalcProd) * 100 : 0; // Fallback
+                    }
+                }
+
+                // --- Calculate Detentions for Today ---
+                var tDetentions = majDetTodayTop.Where(d => d.Shift == shift).ToList();
+                
+                var tCalcDetMins = tDetentions
+                    .Where(d => detentionReasonsDict.ContainsKey(d.DetentionReasonId) && !detentionReasonsDict[d.DetentionReasonId].ExcludeFromTotal)
+                    .Sum(d => d.Minutes);
+
+                var tLossEff = 0.0;
+                if (lossEffFormula != null && tCalcDetMins > 0)
+                {
+                    tLossEff = _formulaService.Evaluate(lossEffFormula.Expression, new Dictionary<string, double>
+                    {
+                        { "Minutes", (double)tCalcDetMins }
+                    });
+                }
+
+                var tTotalEff = tEff + tLossEff;
+                if (totalEffFormula != null)
+                {
+                    tTotalEff = _formulaService.Evaluate(totalEffFormula.Expression, new Dictionary<string, double>
+                    {
+                        { "Efficiency", tEff },
+                        { "LossEfficiency", tLossEff }
+                    });
+                }
+
+                // --- Calculate Detentions for MTD ---
+                var mDetentions = majDetMtdTop.Where(d => d.Shift == shift).ToList();
+                
+                var mCalcDetMins = mDetentions
+                    .Where(d => detentionReasonsDict.ContainsKey(d.DetentionReasonId) && !detentionReasonsDict[d.DetentionReasonId].ExcludeFromTotal)
+                    .Sum(d => d.Minutes);
+
+                var mLossEff = 0.0;
+                if (lossEffFormula != null && mCalcDetMins > 0)
+                {
+                    mLossEff = _formulaService.Evaluate(lossEffFormula.Expression, new Dictionary<string, double>
+                    {
+                        { "Minutes", (double)mCalcDetMins }
+                    });
+                }
+
+                var mTotalEff = mEff + mLossEff;
+                if (totalEffFormula != null)
+                {
+                    mTotalEff = _formulaService.Evaluate(totalEffFormula.Expression, new Dictionary<string, double>
+                    {
+                        { "Efficiency", mEff },
+                        { "LossEfficiency", mLossEff }
+                    });
                 }
 
                 result.Shifts.Add(new ShiftWiseItemDto
@@ -124,7 +229,11 @@ namespace PeeVee.API.Controllers
                     TodayProduction = tProd,
                     TodayEfficiency = (decimal)tEff,
                     UptoDateProduction = mProd,
-                    UptoDateEfficiency = (decimal)mEff
+                    UptoDateEfficiency = (decimal)mEff,
+                    TodayLossEfficiency = (decimal)Math.Round(tLossEff, 2),
+                    TodayTotalEfficiency = (decimal)Math.Round(tTotalEff, 2),
+                    UptoDateLossEfficiency = (decimal)Math.Round(mLossEff, 2),
+                    UptoDateTotalEfficiency = (decimal)Math.Round(mTotalEff, 2)
                 });
             }
 
