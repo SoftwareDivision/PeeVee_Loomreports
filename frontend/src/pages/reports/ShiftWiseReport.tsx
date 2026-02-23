@@ -26,6 +26,8 @@ interface DefaultResponse {
 
 export default function ShiftWiseReport() {
     const [data, setData] = useState<ShiftWiseData[]>([]);
+    const [overallTodayEff, setOverallTodayEff] = useState(0);
+    const [overallMtdEff, setOverallMtdEff] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -99,8 +101,12 @@ export default function ShiftWiseReport() {
                 setData(shiftsData);
             } else if (json && json.shifts) {
                 setData(json.shifts);
+                setOverallTodayEff(json.overallTodayEff || 0);
+                setOverallMtdEff(json.overallUptoDateEff || 0);
             } else {
                 setData([]);
+                setOverallTodayEff(0);
+                setOverallMtdEff(0);
             }
         } catch (err) {
             console.error(err);
@@ -157,12 +163,8 @@ export default function ShiftWiseReport() {
 
     const totalTodayProd = data.reduce((acc, curr) => acc + (curr.todayProduction || 0), 0);
     const totalUptoDateProd = data.reduce((acc, curr) => acc + (curr.uptoDateProduction || 0), 0);
-    // Weighted efficiency calculation is ideal, but straight average might be acceptable if loom counts are similar.
-    // Given the data structure doesn't return loom counts per shift explicitly in the new DTO, we might just average efficiency or sum/count if we had count.
-    // For now, let's just Average the efficiencies as a simple approximation or leave blank if strictly weighted needed.
-    // Request asked for "Total of all column", implying sum or average.
-    const avgTodayEff = data.length ? data.reduce((acc, curr) => acc + (curr.todayEfficiency || 0), 0) / data.length : 0;
-    const avgUptoDateEff = data.length ? data.reduce((acc, curr) => acc + (curr.uptoDateEfficiency || 0), 0) / data.length : 0;
+    const avgTodayEff = overallTodayEff;
+    const avgUptoDateEff = overallMtdEff;
 
     return (
         <ReportContainer

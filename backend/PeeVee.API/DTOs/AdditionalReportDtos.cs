@@ -165,6 +165,8 @@ namespace PeeVee.API.DTOs
     public class ShiftWiseReportDto
     {
         public List<ShiftWiseItemDto> Shifts { get; set; } = new();
+        public decimal OverallTodayEff { get; set; }
+        public decimal OverallUptoDateEff { get; set; }
     }
 
     public class ShiftWiseItemDto
