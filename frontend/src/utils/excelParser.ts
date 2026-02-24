@@ -345,3 +345,105 @@ export function exportToExcel<T extends Record<string, unknown>>(
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
   XLSX.writeFile(workbook, filename);
 }
+
+/**
+ * Generic Excel Parsing for custom templates (e.g. Knotting Gaitting, Detentions).
+ * Bypasses shift filename checks and maps exactly to the expected columns.
+ */
+export async function parseGenericExcelFile(file: File, expectedColumns: string[]): Promise<ExcelImportResult> {
+  const errors: { row: number; message: string }[] = [];
+  const preview: any[] = [];
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const workbook = XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+
+    // Convert to JSON
+    const data = XLSX.utils.sheet_to_json<unknown[]>(worksheet, { header: 1 });
+    if (data.length < 2) {
+      return {
+        success: false, filename: file.name, parsedDate: '', parsedShift: 'A',
+        rowsImported: 0, errors: [{ row: 0, message: 'File is empty or has no data rows' }], preview: []
+      };
+    }
+
+    // Validate Headers
+    const headers = (data[0] as unknown[]).map(h => String(h || '').trim());
+    const missing: string[] = [];
+    expectedColumns.forEach(col => {
+      if (!headers.some(h => h.toLowerCase() === col.toLowerCase())) {
+        missing.push(col);
+      }
+    });
+
+    if (missing.length > 0) {
+      return {
+        success: false, filename: file.name, parsedDate: '', parsedShift: 'A',
+        rowsImported: 0, errors: [{ row: 0, message: `Missing required columns: ${missing.join(', ')}` }], preview: []
+      };
+    }
+
+    // Map column names to indices
+    const colIndex: Record<string, number> = {};
+    expectedColumns.forEach(col => {
+      const idx = headers.findIndex(h => h.toLowerCase() === col.toLowerCase());
+      if (idx !== -1) colIndex[col] = idx;
+    });
+
+    for (let i = 1; i < data.length; i++) {
+      const row = data[i];
+      if (!row || !Array.isArray(row) || row.length === 0) continue;
+
+      try {
+        const mappedObj: any = {};
+        expectedColumns.forEach(col => {
+          const idx = colIndex[col];
+          let val = (idx !== undefined && idx < row.length) ? row[idx] : undefined;
+
+          if (col.toLowerCase() === 'date' && val !== undefined) {
+            if (val instanceof Date) {
+              const yyyy = val.getFullYear();
+              const mm = String(val.getMonth() + 1).padStart(2, '0');
+              const dd = String(val.getDate()).padStart(2, '0');
+              val = `${yyyy}-${mm}-${dd}`;
+            } else if (typeof val === 'number') {
+              const d = new Date(Math.round((val - 25569) * 86400 * 1000));
+              val = d.toISOString().split('T')[0];
+            } else if (typeof val === 'string') {
+              if (val.includes('/')) {
+                const parts = val.split('/');
+                if (parts[2]?.length === 4) {
+                  val = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+                }
+              } else if (val.includes('-')) {
+                const parts = val.split('-');
+                if (parts[2]?.length === 4) {
+                  val = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+                }
+              }
+            }
+          }
+
+          mappedObj[col] = val !== undefined ? val : '';
+        });
+        preview.push(mappedObj);
+      } catch (err) {
+        errors.push({ row: i + 1, message: 'Failed to map row data' });
+      }
+    }
+
+    return {
+      success: errors.length === 0,
+      filename: file.name, parsedDate: preview[0]?.date || '', parsedShift: preview[0]?.shift || 'A',
+      rowsImported: preview.length, errors, preview
+    };
+
+  } catch (err) {
+    return {
+      success: false, filename: file.name, parsedDate: '', parsedShift: 'A',
+      rowsImported: 0, errors: [{ row: 0, message: `Failed to parse generic file: ${err instanceof Error ? err.message : 'Unknown error'}` }], preview: []
+    };
+  }
+}

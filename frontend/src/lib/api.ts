@@ -1,3 +1,5 @@
+import { toast } from "sonner";
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
 export const api = {
@@ -47,6 +49,36 @@ export const api = {
             const reason = await response.text();
             console.error(`403 Forbidden: ${reason}`);
             throw new Error(`Forbidden: ${reason}`);
+        }
+
+        if (!response.ok && response.status >= 400 && response.status < 600) {
+            try {
+                const clonedResponse = response.clone();
+                const errorText = await clonedResponse.text();
+                // Avoid parsing HTML error pages (e.g. 404 or IIS yellow screen)
+                if (errorText && !errorText.trim().startsWith('<')) {
+                    let errMsg = '';
+                    try {
+                        const parsed = JSON.parse(errorText);
+                        if (parsed.errors && typeof parsed.errors === 'object') {
+                            // Extract structured validation errors e.g. {"Email": ["Required"]}
+                            errMsg = Object.values(parsed.errors).flat().join(', ');
+                        } else {
+                            errMsg = parsed.message || parsed.detail || parsed.title || (typeof parsed === 'string' ? parsed : errorText);
+                        }
+                    } catch {
+                        // Plain text response from BadRequest("string")
+                        errMsg = errorText;
+                    }
+
+                    if (errMsg) {
+                        if (errMsg.length > 250) errMsg = errMsg.substring(0, 250) + "...";
+                        toast.error(response.status < 500 ? 'Validation Error' : 'Server Error', { description: errMsg });
+                    }
+                }
+            } catch (e) {
+                console.error("Failed to parse error response", e);
+            }
         }
 
         return response;

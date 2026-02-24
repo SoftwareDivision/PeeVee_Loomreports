@@ -12,9 +12,10 @@ import { toast } from 'sonner';
 
 interface ExcelUploadProps {
   onImportComplete?: (result: ExcelImportResult) => void;
+  validationRules?: string[];
 }
 
-export function ExcelUpload({ onImportComplete }: ExcelUploadProps) {
+export function ExcelUpload({ onImportComplete, validationRules }: ExcelUploadProps) {
   const [isDragActive, setIsDragActive] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -109,7 +110,7 @@ export function ExcelUpload({ onImportComplete }: ExcelUploadProps) {
 
     setIsUploading(true);
     try {
-      const response = await uploadProductionData(result.preview);
+      const response = await uploadProductionData(result.filename, result.preview);
       toast.success('Data uploaded successfully!', {
         description: `${response.count} records saved to database`,
       });
@@ -277,6 +278,20 @@ export function ExcelUpload({ onImportComplete }: ExcelUploadProps) {
                 </Button>
               )}
             </div>
+          </div>
+        )}
+
+        {validationRules && validationRules.length > 0 && (
+          <div className="bg-muted/30 border rounded-lg p-4 mt-4">
+            <h4 className="flex items-center gap-2 text-sm font-semibold mb-2 text-foreground">
+              <AlertCircle className="h-4 w-4 text-primary" />
+              Validation Rules
+            </h4>
+            <ul className="space-y-1 text-sm text-muted-foreground pl-6 list-disc">
+              {validationRules.map((rule, idx) => (
+                <li key={idx} className="leading-relaxed">{rule}</li>
+              ))}
+            </ul>
           </div>
         )}
       </GlassCard>

@@ -15,11 +15,13 @@ interface Props {
     onClose: () => void;
     defaultDate?: Date;
     onSuccess?: () => void;
+    mode?: 'group' | 'loomType';
+    loomTypes?: string[];
 }
 
 interface LoomGroup {
-    groupId: number;
-    groupName: string;
+    id: string;
+    name: string;
 }
 
 interface DetentionReason {
@@ -27,10 +29,10 @@ interface DetentionReason {
     reasonName: string;
 }
 
-// Map groupId -> reasonId -> value (HH:MM)
-type DetentionEntries = Record<number, Record<number, string>>;
+// Map id (groupId or loomType) -> reasonId -> value (HH:MM)
+type DetentionEntries = Record<string, Record<number, string>>;
 
-export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess }: Props) {
+export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess, mode = 'group', loomTypes = [] }: Props) {
     const [date, setDate] = useState<Date>(defaultDate || new Date());
     const [shift, setShift] = useState<string>('A');
     const [loading, setLoading] = useState(false);
@@ -57,13 +59,21 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess }: 
 
     const fetchGroupsAndReasons = async () => {
         try {
-            const [groupRes, reasonRes] = await Promise.all([
-                api.get('/api/LoomGroups'),
-                api.get('/api/DetentionReasons')
-            ]);
+            let groupData: LoomGroup[] = [];
 
-            if (groupRes.ok && reasonRes.ok) {
-                const groupData = await groupRes.json();
+            const reasonRes = await api.get('/api/DetentionReasons');
+
+            if (mode === 'group') {
+                const groupRes = await api.get('/api/LoomGroups');
+                if (groupRes.ok) {
+                    const rawGroups = await groupRes.json();
+                    groupData = rawGroups.map((g: any) => ({ id: g.groupId.toString(), name: g.groupName }));
+                }
+            } else {
+                groupData = loomTypes.map(t => ({ id: t, name: t }));
+            }
+
+            if (reasonRes.ok) {
                 const reasonData = await reasonRes.json();
 
                 setGroups(groupData);
@@ -72,9 +82,9 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess }: 
                 // Initialize entries structure
                 const initialEntries: DetentionEntries = {};
                 groupData.forEach((g: LoomGroup) => {
-                    initialEntries[g.groupId] = {};
+                    initialEntries[g.id] = {};
                     reasonData.forEach((r: DetentionReason) => {
-                        initialEntries[g.groupId][r.id] = '';
+                        initialEntries[g.id][r.id] = '';
                     });
                 });
                 setEntries(initialEntries);
@@ -98,16 +108,17 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess }: 
 
                 // Initialize with empty
                 groups.forEach(g => {
-                    newEntries[g.groupId] = {};
+                    newEntries[g.id] = {};
                     reasons.forEach(r => {
-                        newEntries[g.groupId][r.id] = '';
+                        newEntries[g.id][r.id] = '';
                     });
                 });
 
                 // Fill with fetched data
                 data.forEach((d: any) => {
-                    if (newEntries[d.groupId]) {
-                        newEntries[d.groupId][d.detentionReasonId] = minutesToHHMM(d.minutes);
+                    const idKey = mode === 'group' ? d.groupId?.toString() : d.loomType;
+                    if (idKey && newEntries[idKey]) {
+                        newEntries[idKey][d.detentionReasonId] = minutesToHHMM(d.minutes);
                     }
                 });
 
@@ -133,11 +144,11 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess }: 
         return (h || 0) * 60 + (m || 0);
     };
 
-    const handleInputChange = (groupId: number, reasonId: number, value: string) => {
+    const handleInputChange = (id: string, reasonId: number, value: string) => {
         setEntries(prev => ({
             ...prev,
-            [groupId]: {
-                ...prev[groupId],
+            [id]: {
+                ...prev[id],
                 [reasonId]: value
             }
         }));
@@ -150,8 +161,9 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess }: 
             const payload = {
                 date: format(date, 'yyyy-MM-dd'),
                 shift,
-                entries: Object.entries(entries).map(([groupId, reasonMap]) => ({
-                    groupId: parseInt(groupId),
+                entries: Object.entries(entries).map(([id, reasonMap]) => ({
+                    groupId: mode === 'group' ? parseInt(id) : null,
+                    loomType: mode === 'loomType' ? id : null,
                     detentions: Object.entries(reasonMap).map(([reasonId, value]) => ({
                         reasonId: parseInt(reasonId),
                         minutes: hhmmToMinutes(value)
@@ -228,9 +240,9 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess }: 
                         </thead>
                         <tbody>
                             {groups.map(g => (
-                                <tr key={g.groupId} className="border-b last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                <tr key={g.id} className="border-b last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/50">
                                     <td className="p-2 pl-4 font-medium border-r bg-slate-50/80 dark:bg-slate-900/80 sticky left-0 z-10">
-                                        {g.groupName}
+                                        {g.name}
                                     </td>
                                     {reasons.map(r => (
                                         <td key={r.id} className="p-1 border-r last:border-r-0">
@@ -238,8 +250,8 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess }: 
                                                 type="text"
                                                 placeholder="00:00"
                                                 className="h-8 text-center border-0 bg-transparent focus-visible:ring-0 focus-visible:bg-white dark:focus-visible:bg-slate-800 px-1"
-                                                value={entries[g.groupId]?.[r.id] || ''}
-                                                onChange={(e) => handleInputChange(g.groupId, r.id, e.target.value)}
+                                                value={entries[g.id]?.[r.id] || ''}
+                                                onChange={(e) => handleInputChange(g.id, r.id, e.target.value)}
                                             />
                                         </td>
                                     ))}

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Upload, X, FileSpreadsheet, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { parseExcelFile } from '@/utils/excelParser';
+import { parseExcelFile, parseGenericExcelFile } from '@/utils/excelParser';
 import { parseCSVFile } from '@/utils/csvParser';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -14,6 +14,8 @@ interface ExcelImportModalProps {
     onUpload: (data: any[]) => Promise<void>;
     title?: string;
     sampleFileLink?: string;
+    expectedColumns?: string[];
+    validationRules?: string[];
 }
 
 export function ExcelImportModal({
@@ -21,7 +23,9 @@ export function ExcelImportModal({
     onClose,
     onUpload,
     title = "Import Data",
-    sampleFileLink
+    sampleFileLink,
+    expectedColumns,
+    validationRules
 }: ExcelImportModalProps) {
     const [isDragActive, setIsDragActive] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
@@ -57,9 +61,16 @@ export function ExcelImportModal({
 
         setIsProcessing(true);
         try {
-            const importResult = isCSV
-                ? await parseCSVFile(file)
-                : await parseExcelFile(file);
+            let importResult;
+
+            if (isCSV) {
+                importResult = await parseCSVFile(file);
+            } else if (expectedColumns && expectedColumns.length > 0) {
+                importResult = await parseGenericExcelFile(file, expectedColumns);
+            } else {
+                importResult = await parseExcelFile(file);
+            }
+
             setResult(importResult);
         } catch (err) {
             console.error(err);
@@ -181,7 +192,21 @@ export function ExcelImportModal({
                         </div>
                     )}
 
-                    <div className="flex justify-end gap-2">
+                    {validationRules && validationRules.length > 0 && (
+                        <div className="bg-muted/30 border rounded-lg p-4 mt-4">
+                            <h4 className="flex items-center gap-2 text-sm font-semibold mb-2 text-foreground">
+                                <AlertCircle className="h-4 w-4 text-primary" />
+                                Validation Rules
+                            </h4>
+                            <ul className="space-y-1 text-sm text-muted-foreground pl-6 list-disc">
+                                {validationRules.map((rule, idx) => (
+                                    <li key={idx} className="leading-relaxed">{rule}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+
+                    <div className="flex justify-end gap-2 mt-4">
                         <Button variant="outline" onClick={onClose} disabled={isUploading}>Cancel</Button>
                         <Button onClick={handleConfirmImport} disabled={!result?.success || isUploading}>
                             {isUploading ? 'Importing...' : 'Import'}

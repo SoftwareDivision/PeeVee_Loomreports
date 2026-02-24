@@ -111,148 +111,69 @@ namespace PeeVee.API.Controllers
             public DateTime ToDate { get; set; }
         }
 
+        private static readonly System.Net.Http.HttpClient _httpClient = new System.Net.Http.HttpClient();
+
         [HttpPost("GetDataGLM")]
         [PeeVee.API.Attributes.PagePermission("Average Reports")]
-        public async Task<ActionResult<object>> GetDataGLM([FromBody] ExternalReportRequest request)
+        public async Task<ActionResult<object>> GetDataGLM([FromBody] ExternalReportRequest request, [FromServices] Microsoft.Extensions.Configuration.IConfiguration config)
         {
-            // Calculate weighted average GLM based on production meters
-            var query = _context.DailyProduction.AsQueryable()
-                .Where(p => p.ProductionDate.Date >= request.FromDate.Date && 
-                            p.ProductionDate.Date <= request.ToDate.Date);
-
-            var productionData = await query
-                .Select(p => new { p.SortNo, p.ProductionMeters })
-                .ToListAsync();
-
-            if (!productionData.Any())
-                return Ok(new { labels = new[] { "Avg Warp GLM", "Avg Weft GLM", "Avg GLM" }, series = new[] { 0.0, 0.0, 0.0 } });
-
-            var sortNos = productionData.Select(p => p.SortNo).Distinct().ToList();
-            var sorts = await _context.SortMaster.Where(s => sortNos.Contains(s.SortNo)).ToListAsync();
-            var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
-
-            decimal weightedTotalGlm = 0;
-            decimal totalMeters = 0;
-
-            foreach (var item in productionData)
+            try
             {
-                if (item.ProductionMeters.HasValue && !string.IsNullOrEmpty(item.SortNo) && sortLookup.ContainsKey(item.SortNo))
+                var baseUrl = config["ExternalApi:ReportBaseUrl"] ?? "http://localhost:4220/api/Report";
+                var response = await _httpClient.PostAsJsonAsync($"{baseUrl}/GetDataGLM", request);
+                if (response.IsSuccessStatusCode)
                 {
-                    var sort = sortLookup[item.SortNo];
-                    var meters = item.ProductionMeters.Value;
-                    
-                    var glmVal = await _formulaService.EvaluateAsync("AverageGLM", request.FromDate, new Dictionary<string, double> { { "GLM", (double)(sort.UnsizedGlm ?? 0) } });
-                    
-                    totalMeters += meters;
-                    weightedTotalGlm += meters * (decimal)glmVal;
+                    var result = await response.Content.ReadFromJsonAsync<object>();
+                    return Ok(result);
                 }
+                return StatusCode((int)response.StatusCode, "Failed to fetch from external API");
             }
-
-            var avgTotalGlm = totalMeters > 0 ? Math.Round(weightedTotalGlm / totalMeters, 2) : 0;
-
-            return Ok(new
+            catch (Exception ex)
             {
-                labels = new[] { "Avg Warp GLM", "Avg Weft GLM", "Avg GLM" },
-                series = new decimal[] { 0m, 0m, avgTotalGlm }
-            });
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
         }
 
         [HttpPost("GetDataGSM")]
         [PeeVee.API.Attributes.PagePermission("Average Reports")]
-        public async Task<ActionResult<object>> GetDataGSM([FromBody] ExternalReportRequest request)
+        public async Task<ActionResult<object>> GetDataGSM([FromBody] ExternalReportRequest request, [FromServices] Microsoft.Extensions.Configuration.IConfiguration config)
         {
-            var query = _context.DailyProduction.AsQueryable()
-                .Where(p => p.ProductionDate.Date >= request.FromDate.Date &&
-                            p.ProductionDate.Date <= request.ToDate.Date);
-
-            var productionData = await query
-                .Select(p => new { p.SortNo, p.ProductionMeters })
-                .ToListAsync();
-
-            if (!productionData.Any())
-                return Ok(new { labels = new[] { "Avg Warp GSM", "Avg Weft GSM", "Avg GSM" }, series = new[] { 0.0, 0.0, 0.0 } });
-
-            var sortNos = productionData.Select(p => p.SortNo).Distinct().ToList();
-            var sorts = await _context.SortMaster.Where(s => sortNos.Contains(s.SortNo)).ToListAsync();
-            var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
-
-            decimal weightedTotalGsm = 0;
-            decimal totalMeters = 0;
-
-            foreach (var item in productionData)
+            try
             {
-                if (item.ProductionMeters.HasValue && !string.IsNullOrEmpty(item.SortNo) && sortLookup.ContainsKey(item.SortNo))
+                var baseUrl = config["ExternalApi:ReportBaseUrl"] ?? "http://localhost:4220/api/Report";
+                var response = await _httpClient.PostAsJsonAsync($"{baseUrl}/GetDataGSM", request);
+                if (response.IsSuccessStatusCode)
                 {
-                    var sort = sortLookup[item.SortNo];
-                    var meters = item.ProductionMeters.Value;
-
-                    var gsmVal = await _formulaService.EvaluateAsync("AverageGSM", request.FromDate, new Dictionary<string, double> { { "GSM", (double)(sort.UnsizedGsm ?? 0) } });
-
-                    totalMeters += meters;
-                    weightedTotalGsm += meters * (decimal)gsmVal;
+                    var result = await response.Content.ReadFromJsonAsync<object>();
+                    return Ok(result);
                 }
+                return StatusCode((int)response.StatusCode, "Failed to fetch from external API");
             }
-
-            var avgTotalGsm = totalMeters > 0 ? Math.Round(weightedTotalGsm / totalMeters, 2) : 0;
-
-            return Ok(new
+            catch (Exception ex)
             {
-                labels = new[] { "Avg Warp GSM", "Avg Weft GSM", "Avg GSM" },
-                series = new decimal[] { 0m, 0m, avgTotalGsm }
-            });
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
         }
 
         [HttpPost("GetAVGCount")]
         [PeeVee.API.Attributes.PagePermission("Average Reports")]
-        public async Task<ActionResult<object>> GetAVGCount([FromBody] ExternalReportRequest request)
+        public async Task<ActionResult<object>> GetAVGCount([FromBody] ExternalReportRequest request, [FromServices] Microsoft.Extensions.Configuration.IConfiguration config)
         {
-            var query = _context.DailyProduction.AsQueryable()
-                .Where(p => p.ProductionDate.Date >= request.FromDate.Date &&
-                            p.ProductionDate.Date <= request.ToDate.Date);
-
-            var productionData = await query
-                .Select(p => new { p.SortNo, p.ProductionMeters })
-                .ToListAsync();
-
-            if (!productionData.Any())
-                return Ok(new { labels = new[] { "Avg Warp Count", "Avg Weft Count", "Avg Count" }, series = new[] { 0.0, 0.0, 0.0 } });
-
-            var sortNos = productionData.Select(p => p.SortNo).Distinct().ToList();
-            var sorts = await _context.SortMaster.Where(s => sortNos.Contains(s.SortNo)).ToListAsync();
-            var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
-
-            decimal weightedWarpCount = 0;
-            decimal weightedWeftCount = 0;
-            decimal totalMeters = 0;
-
-            foreach (var item in productionData)
+            try
             {
-                if (item.ProductionMeters.HasValue && !string.IsNullOrEmpty(item.SortNo) && sortLookup.ContainsKey(item.SortNo))
+                var baseUrl = config["ExternalApi:ReportBaseUrl"] ?? "http://localhost:4220/api/Report";
+                var response = await _httpClient.PostAsJsonAsync($"{baseUrl}/GetAVGCount", request);
+                if (response.IsSuccessStatusCode)
                 {
-                    var sort = sortLookup[item.SortNo];
-                    var meters = item.ProductionMeters.Value;
-
-                    decimal warpVal = ParseCount(sort.WarpCount1);
-                    decimal weftVal = ParseCount(sort.WeftCount1);
-
-                    var warpCountVal = await _formulaService.EvaluateAsync("AverageCount", request.FromDate, new Dictionary<string, double> { { "Count", (double)warpVal } });
-                    var weftCountVal = await _formulaService.EvaluateAsync("AverageCount", request.FromDate, new Dictionary<string, double> { { "Count", (double)weftVal } });
-
-                    totalMeters += meters;
-                    weightedWarpCount += meters * (decimal)warpCountVal;
-                    weightedWeftCount += meters * (decimal)weftCountVal;
+                    var result = await response.Content.ReadFromJsonAsync<object>();
+                    return Ok(result);
                 }
+                return StatusCode((int)response.StatusCode, "Failed to fetch from external API");
             }
-
-            var avgWarp = totalMeters > 0 ? Math.Round(weightedWarpCount / totalMeters, 2) : 0;
-            var avgWeft = totalMeters > 0 ? Math.Round(weightedWeftCount / totalMeters, 2) : 0;
-            var avgTotal = Math.Round((avgWarp + avgWeft) / 2, 2);
-
-            return Ok(new
+            catch (Exception ex)
             {
-                labels = new[] { "Avg Warp Count", "Avg Weft Count", "Avg Count" },
-                series = new[] { avgWarp, avgWeft, avgTotal }
-            });
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
         }
 
         private decimal ParseCount(string? countStr)

@@ -530,11 +530,9 @@ export function Sidebar({ className }: SidebarProps) {
             className="fixed left-0 top-0 h-full w-[300px] z-50 glass-sidebar lg:hidden flex flex-col"
           >
             <div className="flex items-center gap-3 p-6 border-b border-border/50">
-              <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center">
-                <Factory className="h-6 w-6 text-primary-foreground" />
-              </div>
+              <img src="/peeveelogo.jpg" alt="PeeVee Logo" className="h-10 w-10 rounded-xl object-contain bg-white shadow-sm" />
               <div>
-                <h1 className="font-bold text-foreground">TextileMES</h1>
+                <h1 className="font-bold text-foreground">PeeVee Reports</h1>
                 <p className="text-xs text-muted-foreground">Manufacturing Execution</p>
               </div>
             </div>
@@ -555,9 +553,7 @@ export function Sidebar({ className }: SidebarProps) {
       >
         {/* Logo */}
         <div className="flex items-center gap-3 p-4 border-b border-border/50">
-          <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
-            <Factory className="h-6 w-6 text-primary-foreground" />
-          </div>
+          <img src="/peeveelogo.jpg" alt="PeeVee Logo" className="h-10 w-10 rounded-xl object-contain bg-white shadow-sm flex-shrink-0" />
           <AnimatePresence>
             {!collapsed && (
               <motion.div
@@ -565,7 +561,7 @@ export function Sidebar({ className }: SidebarProps) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
               >
-                <h1 className="font-bold text-foreground whitespace-nowrap">TextileMES</h1>
+                <h1 className="font-bold text-foreground whitespace-nowrap">PeeVee Reports</h1>
                 <p className="text-xs text-muted-foreground whitespace-nowrap">Manufacturing Execution</p>
               </motion.div>
             )}

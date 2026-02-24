@@ -64,8 +64,9 @@ export default function SignIn() {
     return (
         <div className="flex items-center justify-center min-h-screen bg-background">
             <Card className="w-full max-w-md">
-                <CardHeader>
-                    <CardTitle className="text-2xl">Sign In</CardTitle>
+                <CardHeader className="flex flex-col items-center text-center">
+                    <img src="/peeveelogo.jpg" alt="PeeVee Logo" className="h-[72px] w-auto mb-2 object-contain rounded-md shadow-sm bg-white" />
+                    <CardTitle className="text-2xl mt-4">Sign In</CardTitle>
                     <CardDescription>
                         Enter your credentials to access your account
                     </CardDescription>

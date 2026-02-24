@@ -9,7 +9,10 @@ namespace PeeVee.API.DTOs
 
     public class GroupDetentionEntryDto
     {
-        public int GroupId { get; set; }
+        public int? GroupId { get; set; }
+        public string? LoomType { get; set; }
+        
+        [System.ComponentModel.DataAnnotations.Required]
         public List<DetentionValueDto> Detentions { get; set; } = new();
     }
 

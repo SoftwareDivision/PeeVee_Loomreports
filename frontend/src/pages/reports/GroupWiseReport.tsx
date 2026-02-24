@@ -226,6 +226,14 @@ export default function GroupWiseReport() {
     } catch { toast.error('Error saving plant units'); }
   };
 
+  // Calculate dynamic chart width: 80px per bar group, minimum 600px
+  const BAR_GROUP_WIDTH = 80;
+  const MIN_CHART_WIDTH = 600;
+  const chartWidth = Math.max(
+    MIN_CHART_WIDTH,
+    (data?.groups?.length ?? 0) * BAR_GROUP_WIDTH
+  );
+
   return (
     <ReportContainer
       title="Group-wise Production Report"
@@ -274,55 +282,59 @@ export default function GroupWiseReport() {
             <div className="mb-4 w-full">
               <GlassCard className="p-2 sm:p-3">
                 <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Production by Group & Shift</h3>
+                {/* Scrollable chart wrapper */}
                 <div className="overflow-x-auto pb-2 -mb-2">
-                  <div className="min-w-[600px] lg:min-w-full h-[220px] sm:h-[260px] lg:h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={data.groups.map(g => ({
-                          name: g.groupName,
-                          'Shift A': g.shiftA.production,
-                          'Shift B': g.shiftB.production,
-                          'Shift C': g.shiftC.production,
-                        }))}
-                        margin={{ top: 15, right: 15, left: 10, bottom: 5 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                        <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tick={{ fontSize: 9 }} />
-                        <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tick={{ fontSize: 9 }} />
-                        <Tooltip
-                          contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
-                          cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
+                  <div
+                    style={{ width: chartWidth, minWidth: MIN_CHART_WIDTH }}
+                    className="h-[220px] sm:h-[260px] lg:h-[300px]"
+                  >
+                    <BarChart
+                      width={chartWidth}
+                      height={300}
+                      data={data.groups.map(g => ({
+                        name: g.groupName,
+                        'Shift A': g.shiftA.production,
+                        'Shift B': g.shiftB.production,
+                        'Shift C': g.shiftC.production,
+                      }))}
+                      margin={{ top: 15, right: 15, left: 10, bottom: 5 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tick={{ fontSize: 9 }} />
+                      <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tick={{ fontSize: 9 }} />
+                      <Tooltip
+                        contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                        cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: '10px' }} />
+                      <Bar dataKey="Shift A" stackId="a" fill="#3b82f6" >
+                        <LabelList
+                          dataKey="Shift A"
+                          position="center"
+                          fill="white"
+                          fontSize={11}
+                          formatter={(val: number) => val > 0 ? val.toFixed(2) : ''}
                         />
-                        <Legend wrapperStyle={{ fontSize: '10px' }} />
-                        <Bar dataKey="Shift A" stackId="a" fill="#3b82f6" >
-                          <LabelList
-                            dataKey="Shift A"
-                            position="center"
-                            fill="white"
-                            fontSize={11}
-                            formatter={(val: number) => val > 0 ? val.toFixed(2) : ''}
-                          />
-                        </Bar>
-                        <Bar dataKey="Shift B" stackId="a" fill="#f59e0b" >
-                          <LabelList
-                            dataKey="Shift B"
-                            position="center"
-                            fill="white"
-                            fontSize={11}
-                            formatter={(val: number) => val > 0 ? val.toFixed(2) : ''}
-                          />
-                        </Bar>
-                        <Bar dataKey="Shift C" stackId="a" fill="#10b981" >
-                          <LabelList
-                            dataKey="Shift C"
-                            position="center"
-                            fill="white"
-                            fontSize={11}
-                            formatter={(val: number) => val > 0 ? Number(val.toFixed(4)).toString() : ''}
-                          />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
+                      </Bar>
+                      <Bar dataKey="Shift B" stackId="a" fill="#f59e0b" >
+                        <LabelList
+                          dataKey="Shift B"
+                          position="center"
+                          fill="white"
+                          fontSize={11}
+                          formatter={(val: number) => val > 0 ? val.toFixed(2) : ''}
+                        />
+                      </Bar>
+                      <Bar dataKey="Shift C" stackId="a" fill="#10b981" >
+                        <LabelList
+                          dataKey="Shift C"
+                          position="center"
+                          fill="white"
+                          fontSize={11}
+                          formatter={(val: number) => val > 0 ? Number(val.toFixed(4)).toString() : ''}
+                        />
+                      </Bar>
+                    </BarChart>
                   </div>
                 </div>
               </GlassCard>

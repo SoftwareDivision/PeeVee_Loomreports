@@ -6,6 +6,7 @@ using PeeVee.API.Models.Domain;
 using PeeVee.API.Repositories;
 using PeeVee.API.Services;
 using PeeVee.API.Specifications;
+using PeeVee.API.DTOs;
 
 namespace PeeVee.API.Controllers
 {
@@ -37,11 +38,41 @@ namespace PeeVee.API.Controllers
 
         // POST: api/Production/upload
         [HttpPost("upload")]
-        public async Task<ActionResult> UploadProduction(List<DailyProduction> productions)
+        public async Task<ActionResult> UploadProduction(ProductionUploadRequestDto request)
         {
-            if (productions == null || !productions.Any())
+            if (request == null || request.Productions == null || !request.Productions.Any())
             {
                 return BadRequest("No data provided");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.FileName))
+            {
+                return BadRequest("Filename is missing.");
+            }
+
+            // Check if file has already been imported
+            if (await _context.ImportHistories.AnyAsync(h => h.FileName == request.FileName))
+            {
+                return BadRequest($"The file '{request.FileName}' has already been imported. Please do not upload duplicate files.");
+            }
+
+            var productions = request.Productions;
+
+            var uploadedSorts = productions
+                .Where(p => !string.IsNullOrWhiteSpace(p.SortNo))
+                .Select(p => p.SortNo.Trim())
+                .Distinct()
+                .ToList();
+
+            var validSorts = await _context.SortMaster
+                .Where(s => uploadedSorts.Contains(s.SortNo))
+                .Select(s => s.SortNo)
+                .ToListAsync();
+
+            var invalidSorts = uploadedSorts.Except(validSorts, StringComparer.OrdinalIgnoreCase).ToList();
+            if (invalidSorts.Any())
+            {
+                return BadRequest($"Sort No/Style not present in Sort Master: {string.Join(", ", invalidSorts)}");
             }
 
             // In a real scenario, you might want to replace data for the same date/shift/loom, 
@@ -114,6 +145,15 @@ namespace PeeVee.API.Controllers
                 }
 
                 await _context.SaveChangesAsync();
+                
+                // Log the import to prevent duplicate file uploads in the future
+                _context.ImportHistories.Add(new ImportHistory
+                {
+                    FileName = request.FileName,
+                    ImportedAt = DateTime.UtcNow
+                });
+                await _context.SaveChangesAsync();
+
                 await transaction.CommitAsync();
                 
                 await _audit.LogAsync("Import", $"Uploaded {productions.Count} production records for {groups.Count} shift(s)");

@@ -264,8 +264,8 @@ export default function ShiftMasterPage() {
                                 paginatedShifts.map((shift) => (
                                     <TableRow key={shift.shiftId}>
                                         <TableCell className="font-medium">{shift.shiftName}</TableCell>
-                                        <TableCell>{shift.startTime} {shift.startUnit}</TableCell>
-                                        <TableCell>{shift.endTime} {shift.endUnit}</TableCell>
+                                        <TableCell>{shift.startTime}</TableCell>
+                                        <TableCell>{shift.endTime}</TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex justify-end gap-2">
                                                 <Button variant="ghost" size="icon" onClick={() => checkPermission('edit', () => handleEdit(shift))}>
@@ -321,18 +321,6 @@ export default function ShiftMasterPage() {
                                     onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
                                     className="flex-1"
                                 />
-                                <Select
-                                    value={formData.startUnit}
-                                    onValueChange={(val) => setFormData({ ...formData, startUnit: val })}
-                                >
-                                    <SelectTrigger className="w-[80px]">
-                                        <SelectValue placeholder="Unit" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="AM">AM</SelectItem>
-                                        <SelectItem value="PM">PM</SelectItem>
-                                    </SelectContent>
-                                </Select>
                             </div>
                         </div>
                         <div className="grid grid-cols-4 items-center gap-4">
@@ -346,18 +334,6 @@ export default function ShiftMasterPage() {
                                     onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
                                     className="flex-1"
                                 />
-                                <Select
-                                    value={formData.endUnit}
-                                    onValueChange={(val) => setFormData({ ...formData, endUnit: val })}
-                                >
-                                    <SelectTrigger className="w-[80px]">
-                                        <SelectValue placeholder="Unit" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="AM">AM</SelectItem>
-                                        <SelectItem value="PM">PM</SelectItem>
-                                    </SelectContent>
-                                </Select>
                             </div>
                         </div>
                     </div>

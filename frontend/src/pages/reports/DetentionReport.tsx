@@ -19,7 +19,7 @@ interface DetentionData {
   id: number;
   date: string;
   shift: string;
-  loomNo: number;
+  loomNo: string;
   beamKnotting: number;
   beamGaitting: number;
   electrical: number;
@@ -127,11 +127,26 @@ export default function DetentionReport() {
   });
 
   const handleImport = async (importedData: any[]) => {
+    if (!importedData || importedData.length === 0) {
+      toast.error("Blank Excel upload not allowed");
+      return;
+    }
+
     try {
+      // Fetch Loom Master to validate Loom Numbers
+      const loomRes = await api.get('/api/LoomMaster');
+      let validLooms = new Set<string>();
+      if (loomRes.ok) {
+        const looms = await loomRes.json();
+        validLooms = new Set(looms.map((l: any) => String(l.loomNo).trim()));
+      }
+
       const payload = importedData.map(d => ({
         ...d,
-        date: new Date(d.date).toISOString(),
-        loomNo: Number(d.loomNo),
+        date: typeof d.date === 'string' && d.date.includes('T') ? d.date.split('T')[0] :
+          d.date instanceof Date ? format(d.date, 'yyyy-MM-dd') : d.date,
+        loomNo: String(d.loomNo).trim(),
+        shift: String(d.shift || '').trim().toUpperCase(),
         beamKnotting: Number(d.beamKnotting || 0),
         beamGaitting: Number(d.beamGaitting || 0),
         electrical: Number(d.electrical || 0),
@@ -143,6 +158,19 @@ export default function DetentionReport() {
         remarks: d.remarks || "",
         isManualEntry: false,
       }));
+
+      // Validation Loop
+      for (let i = 0; i < payload.length; i++) {
+        const row = payload[i];
+        if (!row.loomNo || !validLooms.has(row.loomNo)) {
+          toast.error(`Invalid Loom No '${row.loomNo}' at row ${i + 1}`);
+          return;
+        }
+        if (!['A', 'B', 'C'].includes(row.shift)) {
+          toast.error(`Invalid Shift '${row.shift}' at row ${i + 1}. Must be A, B, or C.`);
+          return;
+        }
+      }
 
       const res = await api.post('/api/Reports/detentions/bulk', payload);
       if (res.ok) {
@@ -161,8 +189,9 @@ export default function DetentionReport() {
     try {
       const payload = {
         ...entryData,
-        date: new Date(entryData.date).toISOString(),
-        loomNo: Number(entryData.loomNo),
+        date: entryData.date instanceof Date ? format(entryData.date, 'yyyy-MM-dd') :
+          (typeof entryData.date === 'string' && entryData.date.includes('T') ? entryData.date.split('T')[0] : entryData.date),
+        loomNo: String(entryData.loomNo),
         beamKnotting: Number(entryData.beamKnotting || 0),
         beamGaitting: Number(entryData.beamGaitting || 0),
         electrical: Number(entryData.electrical || 0),
@@ -252,7 +281,59 @@ export default function DetentionReport() {
           )}
         </div>
       }
-      tableView={<DataTable data={filteredData} columns={columns} />}
+      tableView={
+        <div className="space-y-4">
+          <div className="print:hidden">
+            <DataTable data={filteredData} columns={columns} />
+          </div>
+
+          <div className="hidden print:block">
+            <table className="w-full border-collapse border border-gray-300 print-compact-table">
+              <thead>
+                <tr className="bg-gray-100">
+                  <th className="border border-gray-300 text-left">Date</th>
+                  <th className="border border-gray-300 text-center">Shift</th>
+                  <th className="border border-gray-300 text-center">Loom No</th>
+                  <th className="border border-gray-300 text-right">Beam Knotting</th>
+                  <th className="border border-gray-300 text-right">Beam Gaitting</th>
+                  <th className="border border-gray-300 text-right">Electrical</th>
+                  <th className="border border-gray-300 text-right">General</th>
+                  <th className="border border-gray-300 text-right">Power Failure</th>
+                  <th className="border border-gray-300 text-right">Compressor</th>
+                  <th className="border border-gray-300 text-right">Labour Short</th>
+                  <th className="border border-gray-300 text-right">Other</th>
+                  <th className="border border-gray-300 text-left">Remarks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredData.map((row, i) => (
+                  <tr key={i}>
+                    <td className="border border-gray-300">{format(new Date(row.date), 'dd-MMM-yyyy')}</td>
+                    <td className="border border-gray-300 text-center">{row.shift}</td>
+                    <td className="border border-gray-300 text-center">{row.loomNo}</td>
+                    <td className="border border-gray-300 text-right">{row.beamKnotting}</td>
+                    <td className="border border-gray-300 text-right">{row.beamGaitting}</td>
+                    <td className="border border-gray-300 text-right">{row.electrical}</td>
+                    <td className="border border-gray-300 text-right">{row.general}</td>
+                    <td className="border border-gray-300 text-right">{row.powerFailure}</td>
+                    <td className="border border-gray-300 text-right">{row.compressor}</td>
+                    <td className="border border-gray-300 text-right">{row.labourShort}</td>
+                    <td className="border border-gray-300 text-right">{row.other}</td>
+                    <td className="border border-gray-300">{row.remarks}</td>
+                  </tr>
+                ))}
+                {filteredData.length === 0 && (
+                  <tr>
+                    <td colSpan={12} className="border border-gray-300 px-2 py-4 text-center text-muted-foreground">
+                      No data to display
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
     >
       <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
         <ReportFilterBar
@@ -288,6 +369,14 @@ export default function DetentionReport() {
         onClose={() => setIsImportOpen(false)}
         onUpload={handleImport}
         title="Import Detention Data"
+        sampleFileLink="/templates/Detention_Report_Template.xlsx"
+        expectedColumns={['date', 'shift', 'loomNo', 'beamKnotting', 'beamGaitting', 'electrical', 'general', 'powerFailure', 'compressor', 'labourShort', 'other', 'remarks']}
+        validationRules={[
+          "File cannot be empty.",
+          "Loom numbers must be valid and exist in the system.",
+          "Shift must exclusively be 'A', 'B', or 'C'.",
+          "Breakdown categories (e.g. Beam Knotting, Electrical) require numerical values in Minutes."
+        ]}
       />
 
       <DetentionForm

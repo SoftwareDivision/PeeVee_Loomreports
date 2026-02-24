@@ -19,7 +19,7 @@ interface KnottingGaittingData {
   id: number;
   date: string;
   shift: string;
-  loomNo: number;
+  loomNo: string;
   category: string; // "Knotting & Gaitting", "Electricals", "General"
   timeHours: number;
   remarks: string;
@@ -120,15 +120,42 @@ export default function KnottingGaittingReport() {
   });
 
   const handleImport = async (importedData: any[]) => {
-    //...
+    if (!importedData || importedData.length === 0) {
+      toast.error("Blank Excel upload not allowed");
+      return;
+    }
+
     try {
+      // Fetch Loom Master to validate Loom Numbers
+      const loomRes = await api.get('/api/LoomMaster');
+      let validLooms = new Set<string>();
+      if (loomRes.ok) {
+        const looms = await loomRes.json();
+        validLooms = new Set(looms.map((l: any) => String(l.loomNo).trim()));
+      }
+
       const payload = importedData.map(d => ({
         ...d,
-        date: new Date(d.date).toISOString(),
-        loomNo: Number(d.loomNo),
+        date: typeof d.date === 'string' && d.date.includes('T') ? d.date.split('T')[0] :
+          d.date instanceof Date ? format(d.date, 'yyyy-MM-dd') : d.date,
+        loomNo: String(d.loomNo).trim(),
+        shift: String(d.shift || '').trim().toUpperCase(),
         timeHours: Number(d.timeHours),
         category: d.category || d.activityType || "General" // Handle generic mapping
       }));
+
+      // Validation Loop
+      for (let i = 0; i < payload.length; i++) {
+        const row = payload[i];
+        if (!row.loomNo || !validLooms.has(row.loomNo)) {
+          toast.error(`Invalid Loom No '${row.loomNo}' at row ${i + 1}`);
+          return;
+        }
+        if (!['A', 'B', 'C'].includes(row.shift)) {
+          toast.error(`Invalid Shift '${row.shift}' at row ${i + 1}. Must be A, B, or C.`);
+          return;
+        }
+      }
 
       const res = await api.post('/api/Reports/knotting-gaitting/bulk', payload);
       if (res.ok) {
@@ -139,17 +166,19 @@ export default function KnottingGaittingReport() {
       }
     } catch (e) {
       console.error(e);
-      toast.error("Failed to save imported data");
+      toast.error("An error occurred during import validation.");
     }
   };
+
 
   const handleAddEntry = async (entryData: any) => {
     //...
     try {
       const payload = {
         ...entryData,
-        date: new Date(entryData.date).toISOString(),
-        loomNo: Number(entryData.loomNo),
+        date: entryData.date instanceof Date ? format(entryData.date, 'yyyy-MM-dd') :
+          (typeof entryData.date === 'string' && entryData.date.includes('T') ? entryData.date.split('T')[0] : entryData.date),
+        loomNo: String(entryData.loomNo),
         timeHours: Number(entryData.timeHours),
         category: entryData.category
       };
@@ -229,7 +258,67 @@ export default function KnottingGaittingReport() {
           )}
         </div>
       }
-      tableView={<DataTable data={filteredData} columns={columns} />}
+      tableView={
+        <div className="space-y-8">
+          {Array.from(new Set(filteredData.map(d => d.category))).sort().map(cat => {
+            const catData = filteredData.filter(d => d.category === cat);
+            const totalHours = catData.reduce((sum, row) => sum + (row.timeHours || 0), 0);
+
+            return (
+              <div key={cat} className="space-y-4">
+                <h2 className="text-xl font-bold tracking-tight border-b pb-2 text-foreground print:text-black print:mb-2">{cat}</h2>
+
+                {/* Web View Table */}
+                <div className="print:hidden">
+                  <DataTable
+                    columns={columns}
+                    data={catData}
+                    keyField="id"
+                  />
+                </div>
+
+                {/* Print View Table (Simple Formal Format - Only visible during printing) */}
+                <div className="hidden print:block">
+                  <table className="w-full border-collapse border border-gray-300 print-compact-table">
+                    <thead>
+                      <tr className="bg-gray-100">
+                        <th className="border border-gray-300 text-left" style={{ width: '15%' }}>Date</th>
+                        <th className="border border-gray-300 text-center" style={{ width: '10%' }}>Shift</th>
+                        <th className="border border-gray-300 text-center" style={{ width: '15%' }}>Loom No</th>
+                        <th className="border border-gray-300 text-right" style={{ width: '15%' }}>Time (Hrs)</th>
+                        <th className="border border-gray-300 text-left">Remarks</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {catData.map((row) => (
+                        <tr key={row.id}>
+                          <td className="border border-gray-300">{format(new Date(row.date), 'dd-MMM-yyyy')}</td>
+                          <td className="border border-gray-300 text-center">{row.shift}</td>
+                          <td className="border border-gray-300 text-center">{row.loomNo}</td>
+                          <td className="border border-gray-300 text-right">{row.timeHours.toFixed(2)}</td>
+                          <td className="border border-gray-300">{row.remarks}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-gray-50 font-bold">
+                        <td colSpan={3} className="border border-gray-300 px-2 py-1 text-right">Total Hours:</td>
+                        <td className="border border-gray-300 px-2 py-1 text-right">{totalHours.toFixed(2)}</td>
+                        <td className="border border-gray-300 px-2 py-1"></td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            );
+          })}
+          {filteredData.length === 0 && (
+            <div className="text-center p-8 text-muted-foreground border rounded-lg border-dashed">
+              No data to display
+            </div>
+          )}
+        </div>
+      }
     >
       <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
         <ReportFilterBar
@@ -265,6 +354,14 @@ export default function KnottingGaittingReport() {
         onClose={() => setIsImportOpen(false)}
         onUpload={handleImport}
         title="Import Knotting/Gaitting Data"
+        sampleFileLink="/templates/Knotting_Gaitting_Template.xlsx"
+        expectedColumns={['date', 'shift', 'loomNo', 'category', 'timeHours', 'remarks']}
+        validationRules={[
+          "File cannot be empty.",
+          "Loom numbers must be valid and exist in the system.",
+          "Shift must exclusively be 'A', 'B', or 'C'.",
+          "Time spent must be numerical in Hours."
+        ]}
       />
 
       <KnottingGaittingForm

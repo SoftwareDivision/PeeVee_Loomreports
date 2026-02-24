@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 const formSchema = z.object({
     date: z.string().min(1, "Date is required"),
     shift: z.string().min(1, "Shift is required"),
-    loomNo: z.string().min(1, "Loom No is required").transform(val => parseInt(val, 10)),
+    loomNo: z.string().min(1, "Loom No is required"),
     category: z.string().min(1, "Category is required"),
     timeHours: z.string().min(1, "Time is required").transform(val => parseFloat(val)),
     remarks: z.string().optional(),
@@ -31,7 +31,7 @@ export function KnottingGaittingForm({ isOpen, onClose, onSubmit }: KnottingGait
         defaultValues: {
             date: new Date().toISOString().split('T')[0],
             shift: "A",
-            loomNo: 0,
+            loomNo: "",
             category: "Knotting & Gaitting",
             timeHours: 0,
             remarks: "",
@@ -98,7 +98,7 @@ export function KnottingGaittingForm({ isOpen, onClose, onSubmit }: KnottingGait
                                     <FormItem>
                                         <FormLabel>Loom No</FormLabel>
                                         <FormControl>
-                                            <Input type="number" {...field} />
+                                            <Input type="text" {...field} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

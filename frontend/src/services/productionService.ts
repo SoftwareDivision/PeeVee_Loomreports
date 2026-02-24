@@ -6,9 +6,9 @@ export interface ProductionUploadResponse {
     message: string;
 }
 
-export const uploadProductionData = async (data: ProductionLog[]): Promise<ProductionUploadResponse> => {
+export const uploadProductionData = async (fileName: string, data: ProductionLog[]): Promise<ProductionUploadResponse> => {
     // Transform ProductionLog to DailyProduction for backend
-    const payload: DailyProduction[] = data.map(log => ({
+    const productions: DailyProduction[] = data.map(log => ({
         productionDate: log.date,
         shiftName: log.shift,
         loomNo: log.loomNo.toString(),
@@ -22,9 +22,26 @@ export const uploadProductionData = async (data: ProductionLog[]): Promise<Produ
         productionMeters: log.meter
     }));
 
-    const response = await api.post('/api/Production/upload', payload);
+    const response = await api.post('/api/Production/upload', {
+        fileName,
+        productions
+    });
     if (!response.ok) {
-        throw new Error('Failed to upload production data');
+        let errorMessage = 'Failed to upload production data';
+        try {
+            const errorText = await response.text();
+            if (errorText) {
+                try {
+                    const errorObj = JSON.parse(errorText);
+                    errorMessage = errorObj.message || errorObj.title || errorText;
+                } catch {
+                    errorMessage = errorText; // Use plain text if not JSON
+                }
+            }
+        } catch (e) {
+            // Ignore parse errors, stick to default
+        }
+        throw new Error(errorMessage);
     }
     return await response.json();
 };

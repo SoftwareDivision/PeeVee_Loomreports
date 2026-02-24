@@ -132,7 +132,16 @@ export default function ImportPage() {
         {/* Main Content Column */}
         <div className="lg:col-span-2 space-y-6">
           {/* Upload Section */}
-          <ExcelUpload onImportComplete={handleImportComplete} />
+          <ExcelUpload
+            onImportComplete={handleImportComplete}
+            validationRules={[
+              "Efficiency must be between 0-100%.",
+              "Time cannot exceed 24 hours.",
+              "Negative production values will be rejected.",
+              "Loom numbers must exist in the Loom Master database.",
+              "Duplicate files (same filename) will be rejected to prevent double-entry."
+            ]}
+          />
 
           {/* Editable Data Table Section */}
           <motion.div
@@ -384,23 +393,6 @@ export default function ImportPage() {
                   </ul>
                 </div>
               </div>
-            </GlassCard>
-          </motion.div>
-
-          {/* Validation Rules Card */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4 }}
-          >
-            <GlassCard className="p-6">
-              <h3 className="font-semibold text-foreground mb-4">Validation Rules</h3>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li>• Efficiency must be 0-100%</li>
-                <li>• Time cannot exceed 24 hours</li>
-                <li>• Negative values are rejected</li>
-                <li>• Loom numbers must be valid</li>
-              </ul>
             </GlassCard>
           </motion.div>
         </div>

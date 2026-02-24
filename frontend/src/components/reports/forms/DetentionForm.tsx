@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 const formSchema = z.object({
     date: z.string().min(1, "Date is required"),
     shift: z.string().min(1, "Shift is required"),
-    loomNo: z.string().transform(val => parseInt(val, 10)),
+    loomNo: z.string().min(1, "Loom No is required"),
     beamKnotting: z.string().transform(val => parseFloat(val) || 0),
     beamGaitting: z.string().transform(val => parseFloat(val) || 0),
     electrical: z.string().transform(val => parseFloat(val) || 0),
@@ -37,7 +37,7 @@ export function DetentionForm({ isOpen, onClose, onSubmit }: DetentionFormProps)
         defaultValues: {
             date: new Date().toISOString().split('T')[0],
             shift: "A",
-            loomNo: 0,
+            loomNo: "",
             beamKnotting: 0,
             beamGaitting: 0,
             electrical: 0,
@@ -109,7 +109,7 @@ export function DetentionForm({ isOpen, onClose, onSubmit }: DetentionFormProps)
                                 <FormItem>
                                     <FormLabel>Loom No</FormLabel>
                                     <FormControl>
-                                        <Input type="number" {...field} />
+                                        <Input type="text" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>

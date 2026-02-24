@@ -298,6 +298,11 @@
 }
 
 /* ===== PRINT STYLES ===== */
+@page {
+  margin: 5mm;
+  size: auto;
+}
+
 @media print {
 
   /* Hide non-report UI elements */
@@ -309,13 +314,18 @@
   [data-print-hide],
   .no-print,
   .glass-sidebar,
-  [data-radix-popper-content-wrapper] {
+  [data-radix-popper-content-wrapper],
+  .recharts-responsive-container,
+  .chart-container,
+  canvas,
+  svg {
     display: none !important;
   }
 
   /* Print header (injected by printUtils.ts) */
   .print-header {
     display: block !important;
+    margin-bottom: 10px !important;
   }
 
   /* Make report fill page */
@@ -324,6 +334,7 @@
     color: black !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+    font-size: 11px !important;
   }
 
   main,
@@ -338,7 +349,7 @@
     background: white !important;
     backdrop-filter: none !important;
     box-shadow: none !important;
-    border: 1px solid #ddd !important;
+    border: none !important;
   }
 
   /* Table print rules */
@@ -355,8 +366,31 @@
     page-break-inside: avoid;
   }
 
-  /* Charts don't print well — hide them */
-  .recharts-responsive-container {
-    display: none !important;
+  /* Compact Table Overrides for maximum density */
+  .print-compact-table {
+    font-size: 10px !important;
+  }
+
+  .print-compact-table th,
+  .print-compact-table td {
+    padding: 2px 4px !important;
+    line-height: 1.1 !important;
+    border-color: #000 !important;
+  }
+
+  .print-compact-table th {
+    font-weight: bold !important;
+    background-color: #f3f4f6 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-compact-table h2,
+  .print-compact-table h3 {
+    font-size: 14px !important;
+    margin-bottom: 4px !important;
+    margin-top: 8px !important;
+    color: #000 !important;
+    border-bottom: 1px solid #000 !important;
   }
 }

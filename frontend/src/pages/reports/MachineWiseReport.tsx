@@ -142,16 +142,39 @@ export default function MachineWiseReport() {
   });
 
   const handleImport = async (importedData: any[]) => {
-    // ... existing logic
+    if (!importedData || importedData.length === 0) {
+      toast.error("Blank Excel upload not allowed");
+      return;
+    }
+
     try {
+      // Fetch Loom Master to validate Loom Numbers
+      const loomRes = await api.get('/api/LoomMaster');
+      let validLooms = new Set<string>();
+      if (loomRes.ok) {
+        const looms = await loomRes.json();
+        validLooms = new Set(looms.map((l: any) => String(l.loomNo).trim()));
+      }
+
       const payload = importedData.map(d => ({
         ...d,
-        date: new Date(d.date).toISOString(),
+        loomNo: String(d.loomNo).trim(),
+        date: typeof d.date === 'string' && d.date.includes('T') ? d.date.split('T')[0] :
+          d.date instanceof Date ? format(d.date, 'yyyy-MM-dd') : d.date,
         shiftA: Number(d.shiftA || 0),
         shiftB: Number(d.shiftB || 0),
         shiftC: Number(d.shiftC || 0),
         remarks: d.remarks || "",
       }));
+
+      // Validation Loop
+      for (let i = 0; i < payload.length; i++) {
+        const row = payload[i];
+        if (!row.loomNo || !validLooms.has(row.loomNo)) {
+          toast.error(`Invalid Loom No '${row.loomNo}' at row ${i + 1}`);
+          return;
+        }
+      }
 
       const res = await api.post('/api/Reports/machine-wise/bulk', payload);
       if (res.ok) {
@@ -162,7 +185,7 @@ export default function MachineWiseReport() {
       }
     } catch (e) {
       console.error(e);
-      toast.error("Failed to save imported data");
+      toast.error("An error occurred during import validation.");
     }
   };
 
@@ -170,7 +193,8 @@ export default function MachineWiseReport() {
     try {
       const payload = {
         ...entryData,
-        date: new Date(entryData.date).toISOString(),
+        date: entryData.date instanceof Date ? format(entryData.date, 'yyyy-MM-dd') :
+          (typeof entryData.date === 'string' && entryData.date.includes('T') ? entryData.date.split('T')[0] : entryData.date),
         shiftA: Number(entryData.shiftA || 0),
         shiftB: Number(entryData.shiftB || 0),
         shiftC: Number(entryData.shiftC || 0),
@@ -253,16 +277,49 @@ export default function MachineWiseReport() {
             return (
               <div key={remark} className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <div className="h-4 w-1 bg-primary rounded-full" />
-                  <h3 className="text-lg font-bold text-foreground">
+                  <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
+                  <h3 className="text-lg font-bold text-foreground print:text-black print:mb-2">
                     {remark}
                   </h3>
-                  <span className="text-sm text-muted-foreground ml-2">
+                  <span className="text-sm text-muted-foreground ml-2 print:hidden">
                     ({groupItems.length} Machines)
                   </span>
                 </div>
 
-                <DataTable data={groupItems} columns={columns} pageSize={100} />
+                {/* Web View Table */}
+                <div className="print:hidden">
+                  <DataTable data={groupItems} columns={columns} pageSize={100} />
+                </div>
+
+                {/* Print View Table (Simple Formal Format) */}
+                <div className="hidden print:block">
+                  <table className="w-full border-collapse border border-gray-300 print-compact-table">
+                    <thead>
+                      <tr className="bg-gray-100">
+                        <th className="border border-gray-300 text-left">Machine Name</th>
+                        <th className="border border-gray-300 text-right">Shift A</th>
+                        <th className="border border-gray-300 text-right">Shift B</th>
+                        <th className="border border-gray-300 text-right">Shift C</th>
+                        <th className="border border-gray-300 text-right font-bold">Total</th>
+                        <th className="border border-gray-300 text-left">Remarks</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {groupItems.map((row, i) => (
+                        <tr key={i}>
+                          <td className="border border-gray-300">{row.machineName}</td>
+                          <td className="border border-gray-300 text-right">{row.shiftA?.toLocaleString() || '0'}</td>
+                          <td className="border border-gray-300 text-right">{row.shiftB?.toLocaleString() || '0'}</td>
+                          <td className="border border-gray-300 text-right">{row.shiftC?.toLocaleString() || '0'}</td>
+                          <td className="border border-gray-300 text-right font-bold">
+                            {(row.totalProduction || ((row.shiftA || 0) + (row.shiftB || 0) + (row.shiftC || 0))).toLocaleString()}
+                          </td>
+                          <td className="border border-gray-300">{row.remarks}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-muted/30 p-4 rounded-xl border border-border/50">
                   <div className="space-y-1.5">
@@ -355,6 +412,14 @@ export default function MachineWiseReport() {
         onClose={() => setIsImportOpen(false)}
         onUpload={handleImport}
         title="Import Machine Production Data"
+        sampleFileLink="/templates/Machine_Wise_Template.xlsx"
+        expectedColumns={['date', 'loomNo', 'shiftA', 'shiftB', 'shiftC', 'remarks']}
+        validationRules={[
+          "File cannot be empty.",
+          "Only valid Loom Numbers are accepted.",
+          "Shift A, Shift B, and Shift C production must be numerical.",
+          "Dates must be standardized (e.g., YYYY-MM-DD)."
+        ]}
       />
 
       <MachineWiseForm

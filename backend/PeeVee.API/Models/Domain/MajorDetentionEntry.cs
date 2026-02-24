@@ -16,10 +16,13 @@ namespace PeeVee.API.Models.Domain
         public string Shift { get; set; } = string.Empty; // "A", "B", "C"
 
         [Required]
-        public int GroupId { get; set; }
+        public int? GroupId { get; set; }
 
         [ForeignKey("GroupId")]
         public LoomGroups? Group { get; set; }  // nullable so EF won't require it when inserting
+        
+        [MaxLength(50)]
+        public string? LoomType { get; set; }
 
         [Required]
         public int DetentionReasonId { get; set; }

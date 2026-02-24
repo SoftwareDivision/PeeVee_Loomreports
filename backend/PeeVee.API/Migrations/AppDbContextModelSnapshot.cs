@@ -217,6 +217,27 @@ namespace PeeVee.API.Migrations
                     b.ToTable("FormulaMaster");
                 });
 
+            modelBuilder.Entity("PeeVee.API.Models.Domain.ImportHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime>("ImportedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ImportHistories");
+                });
+
             modelBuilder.Entity("PeeVee.API.Models.Domain.KnottingGaittingData", b =>
                 {
                     b.Property<int>("Id")
@@ -378,6 +399,10 @@ namespace PeeVee.API.Migrations
 
                     b.Property<int>("GroupId")
                         .HasColumnType("int");
+
+                    b.Property<string>("LoomType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<double>("Minutes")
                         .HasColumnType("float");
