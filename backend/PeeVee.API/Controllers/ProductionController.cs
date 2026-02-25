@@ -138,11 +138,9 @@ namespace PeeVee.API.Controllers
                     
                     if (existing.Any())
                     {
-                        _context.DisableAutoAudit = true;
                         _context.DailyProduction.RemoveRange(existing);
                     }
                     
-                    _context.DisableAutoAudit = true;
                     await _context.DailyProduction.AddRangeAsync(group.ToList());
                 }
 
@@ -212,6 +210,7 @@ namespace PeeVee.API.Controllers
                 }
             }
 
+            await _audit.LogAsync("Edit", $"Updated production record ID={id}, Loom={production.LoomNo}");
             return NoContent();
         }
 
@@ -228,6 +227,7 @@ namespace PeeVee.API.Controllers
             _context.DailyProduction.Remove(production);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted production record ID={id}, Loom={production.LoomNo}");
             return NoContent();
         }
 

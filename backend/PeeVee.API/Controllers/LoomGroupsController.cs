@@ -33,6 +33,7 @@ namespace PeeVee.API.Controllers
             _context.LoomGroups.Add(group);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Create", $"Created loom group '{group.GroupName}'");
             return CreatedAtAction(nameof(GetGroups), new { id = group.GroupId }, group);
         }
 
@@ -54,6 +55,7 @@ namespace PeeVee.API.Controllers
                 else throw;
             }
 
+            await _audit.LogAsync("Edit", $"Updated loom group '{group.GroupName}' (ID={id})");
             return NoContent();
         }
 
@@ -66,6 +68,7 @@ namespace PeeVee.API.Controllers
             _context.LoomGroups.Remove(group);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted loom group '{group.GroupName}' (ID={id})");
             return NoContent();
         }
 

@@ -58,7 +58,7 @@ namespace PeeVee.API.Controllers
                 .Select(ul => new UserLogDto
                 {
                     Id = ul.Id,
-                    UserId = ul.UserId ?? 0,
+                    UserId = ul.UserId,
                     UserName = ul.User != null ? ul.User.Name : "Unknown",
                     Action = ul.Action,
                     Details = ul.Details,

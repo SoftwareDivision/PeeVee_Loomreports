@@ -49,6 +49,8 @@ namespace PeeVee.API.Controllers
         {
             _context.LoomMaster.Add(loomMaster);
             await _context.SaveChangesAsync();
+
+            await _audit.LogAsync("Create", $"Created Loom: LoomNo={loomMaster.LoomNo}");
             return CreatedAtAction("GetLoomMaster", new { id = loomMaster.LoomId }, loomMaster);
         }
 
@@ -78,6 +80,8 @@ namespace PeeVee.API.Controllers
                     throw;
                 }
             }
+
+            await _audit.LogAsync("Edit", $"Updated Loom ID={id}");
             return NoContent();
         }
 
@@ -93,6 +97,8 @@ namespace PeeVee.API.Controllers
 
             _context.LoomMaster.Remove(loomMaster);
             await _context.SaveChangesAsync();
+
+            await _audit.LogAsync("Delete", $"Deleted Loom ID={id}, LoomNo={loomMaster.LoomNo}");
             return NoContent();
         }
         
@@ -118,7 +124,6 @@ namespace PeeVee.API.Controllers
             if (newLooms.Any())
             {
                 _context.LoomMaster.AddRange(newLooms);
-                _context.DisableAutoAudit = true;
                 await _context.SaveChangesAsync();
             }
 

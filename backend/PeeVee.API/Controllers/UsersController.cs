@@ -88,6 +88,7 @@ namespace PeeVee.API.Controllers
                 else throw;
             }
 
+            await _audit.LogAsync("Edit", $"Updated user '{user.Name}' (ID={id})");
             return NoContent();
         }
 
@@ -100,6 +101,7 @@ namespace PeeVee.API.Controllers
             _context.Users.Remove(user);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted user '{user.Name}' (ID={id})");
             return NoContent();
         }
 

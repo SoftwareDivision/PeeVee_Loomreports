@@ -46,6 +46,8 @@ namespace PeeVee.API.Controllers
         {
             _context.SortMaster.Add(sortMaster);
             await _context.SaveChangesAsync();
+
+            await _audit.LogAsync("Create", $"Created Sort: SortNo={sortMaster.SortNo}");
             return CreatedAtAction("GetSortMaster", new { id = sortMaster.SortId }, sortMaster);
         }
 
@@ -74,6 +76,8 @@ namespace PeeVee.API.Controllers
                     throw;
                 }
             }
+
+            await _audit.LogAsync("Edit", $"Updated Sort ID={id}");
             return NoContent();
         }
 
@@ -88,6 +92,8 @@ namespace PeeVee.API.Controllers
 
             _context.SortMaster.Remove(sortMaster);
             await _context.SaveChangesAsync();
+
+            await _audit.LogAsync("Delete", $"Deleted Sort ID={id}, SortNo={sortMaster.SortNo}");
             return NoContent();
         }
         
@@ -114,7 +120,6 @@ namespace PeeVee.API.Controllers
                 if (newSorts.Any())
                 {
                     _context.SortMaster.AddRange(newSorts);
-                    _context.DisableAutoAudit = true;
                     await _context.SaveChangesAsync();
                 }
 

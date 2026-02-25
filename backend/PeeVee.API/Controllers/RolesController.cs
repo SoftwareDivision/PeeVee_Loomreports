@@ -109,6 +109,8 @@ namespace PeeVee.API.Controllers
             _context.Roles.Add(role);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Create", $"Created role '{role.Name}'");
+
             // Return the created role as DTO
             var createdRoleDto = new RoleDto
             {
@@ -152,6 +154,7 @@ namespace PeeVee.API.Controllers
                 }
             }
 
+            await _audit.LogAsync("Edit", $"Updated role '{role.Name}' (ID={id})");
             return NoContent();
         }
 
@@ -168,6 +171,7 @@ namespace PeeVee.API.Controllers
             _context.Roles.Remove(role);
             await _context.SaveChangesAsync();
 
+            await _audit.LogAsync("Delete", $"Deleted role '{role.Name}' (ID={id})");
             return NoContent();
         }
 
