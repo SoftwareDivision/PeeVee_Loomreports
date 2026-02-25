@@ -8,17 +8,15 @@ namespace PeeVee.API.Models.Domain
         [Key]
         public int Id { get; set; }
 
-        [Required]
-        public int UserId { get; set; }
+        public int? UserId { get; set; } // Nullable to allow System/Anonymous actions
 
         [ForeignKey("UserId")]
-        public virtual Users User { get; set; }
+        public virtual Users? User { get; set; }
 
         [Required]
         [MaxLength(50)]
         public string Action { get; set; } // Login, Logout, Import, Edit, Delete, etc.
 
-        [MaxLength(500)]
         public string Details { get; set; } // Human-readable description
 
         [MaxLength(50)]

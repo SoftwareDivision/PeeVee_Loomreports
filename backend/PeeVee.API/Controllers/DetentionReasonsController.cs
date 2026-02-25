@@ -41,7 +41,6 @@ namespace PeeVee.API.Controllers
             _context.DetentionReasons.Add(reason);
             await _context.SaveChangesAsync();
 
-            await _audit.LogAsync("Create", $"Created detention reason '{reason.ReasonName}'");
             return CreatedAtAction(nameof(GetReasons), new { id = reason.Id }, reason);
         }
 
@@ -79,7 +78,6 @@ namespace PeeVee.API.Controllers
 
             await _context.SaveChangesAsync();
 
-            await _audit.LogAsync("Edit", $"Updated detention reason '{existing.ReasonName}' (ID={id})");
             return NoContent();
         }
 
@@ -94,7 +92,6 @@ namespace PeeVee.API.Controllers
             reason.IsActive = false;
             await _context.SaveChangesAsync();
 
-            await _audit.LogAsync("Delete", $"Soft-deleted detention reason '{reason.ReasonName}' (ID={id})");
             return NoContent();
         }
     }

@@ -46,8 +46,6 @@ namespace PeeVee.API.Controllers
         {
             _context.ShiftMaster.Add(shiftMaster);
             await _context.SaveChangesAsync();
-
-            await _audit.LogAsync("Create", $"Created Shift: {shiftMaster.ShiftName}");
             return CreatedAtAction("GetShiftMaster", new { id = shiftMaster.ShiftId }, shiftMaster);
         }
 
@@ -76,8 +74,6 @@ namespace PeeVee.API.Controllers
                     throw;
                 }
             }
-
-            await _audit.LogAsync("Edit", $"Updated Shift ID={id}");
             return NoContent();
         }
 
@@ -92,8 +88,6 @@ namespace PeeVee.API.Controllers
 
             _context.ShiftMaster.Remove(shiftMaster);
             await _context.SaveChangesAsync();
-
-            await _audit.LogAsync("Delete", $"Deleted Shift ID={id}, Name={shiftMaster.ShiftName}");
             return NoContent();
         }
 
@@ -120,6 +114,7 @@ namespace PeeVee.API.Controllers
                 if (newShifts.Any())
                 {
                     _context.ShiftMaster.AddRange(newShifts);
+                    _context.DisableAutoAudit = true;
                     await _context.SaveChangesAsync();
                 }
 
