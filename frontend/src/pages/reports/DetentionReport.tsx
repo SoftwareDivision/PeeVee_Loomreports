@@ -250,41 +250,43 @@ export default function DetentionReport() {
       description={`Daily activity log • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
-      chartView={
-        <div className="h-[350px] flex items-center justify-center">
-          {chartData.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={chartData}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={({ name, percent, value }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
-                  outerRadius={120}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <RechartsTooltip />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="text-muted-foreground flex flex-col items-center">
-              <PieChartIcon className="h-12 w-12 mb-2 opacity-20" />
-              <span>No data to display</span>
-            </div>
-          )}
+    >
+      <div className="print-landscape">
+        <div className="no-print">
+          <div className="h-[350px] flex items-center justify-center">
+            {chartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={chartData}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    label={({ name, percent, value }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
+                    outerRadius={120}
+                    fill="#8884d8"
+                    dataKey="value"
+                  >
+                    {chartData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <RechartsTooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="text-muted-foreground flex flex-col items-center">
+                <PieChartIcon className="h-12 w-12 mb-2 opacity-20" />
+                <span>No data to display</span>
+              </div>
+            )}
+          </div>
         </div>
-      }
-      tableView={
-        <div className="space-y-4">
+
+        <div className="print-break-inside-avoid">
           <div className="print:hidden">
-            <DataTable data={filteredData} columns={columns} />
+            <DataTable data={filteredData} columns={columns} className="print-compact" />
           </div>
 
           <div className="hidden print:block">
@@ -322,68 +324,63 @@ export default function DetentionReport() {
                     <td className="border border-gray-300">{row.remarks}</td>
                   </tr>
                 ))}
-                {filteredData.length === 0 && (
-                  <tr>
-                    <td colSpan={12} className="border border-gray-300 px-2 py-4 text-center text-muted-foreground">
-                      No data to display
-                    </td>
-                  </tr>
-                )}
               </tbody>
             </table>
           </div>
         </div>
-      }
-    >
-      <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <ReportFilterBar
-          filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
-          date={date}
-          onDateChange={setDate}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-          shift={shift}
-          onShiftChange={setShift}
-          searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
-          showSearch={true}
-          onRefresh={fetchData}
-          loading={loading}
-          showShift={true}
-          className="flex-1"
-        />
 
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
-            <Upload className="h-4 w-4 mr-2" /> Import Excel
-          </Button>
-          <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
-            <Plus className="h-4 w-4 mr-2" /> Add Entry
-          </Button>
+        <div className="no-print">
+          <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <ReportFilterBar
+              filterMode={filterMode}
+              onFilterModeChange={setFilterMode}
+              date={date}
+              onDateChange={setDate}
+              dateRange={dateRange}
+              onDateRangeChange={setDateRange}
+              shift={shift}
+              onShiftChange={setShift}
+              searchTerm={searchTerm}
+              onSearchChange={setSearchTerm}
+              showSearch={true}
+              onRefresh={fetchData}
+              loading={loading}
+              showShift={true}
+              className="flex-1"
+            />
+
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
+                <Upload className="h-4 w-4 mr-2" /> Import Excel
+              </Button>
+              <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
+                <Plus className="h-4 w-4 mr-2" /> Add Entry
+              </Button>
+            </div>
+          </div>
+
+          <ExcelImportModal
+            isOpen={isImportOpen}
+            onClose={() => setIsImportOpen(false)}
+            onUpload={handleImport}
+            title="Import Detention Data"
+            sampleFileLink="/templates/Detention_Report_Template.xlsx"
+            expectedColumns={['date', 'shift', 'loomNo', 'beamKnotting', 'beamGaitting', 'electrical', 'general', 'powerFailure', 'compressor', 'labourShort', 'other', 'remarks']}
+            validationRules={[
+              "File cannot be empty.",
+              "Loom numbers must be valid and exist in the system.",
+              "Shift must exclusively be 'A', 'B', or 'C'.",
+              "Breakdown categories (e.g. Beam Knotting, Electrical) require numerical values in Minutes."
+            ]}
+          />
+
+          <DetentionForm
+            isOpen={isAddOpen}
+            onClose={() => setIsAddOpen(false)}
+            onSubmit={handleAddEntry}
+          />
         </div>
       </div>
-
-      <ExcelImportModal
-        isOpen={isImportOpen}
-        onClose={() => setIsImportOpen(false)}
-        onUpload={handleImport}
-        title="Import Detention Data"
-        sampleFileLink="/templates/Detention_Report_Template.xlsx"
-        expectedColumns={['date', 'shift', 'loomNo', 'beamKnotting', 'beamGaitting', 'electrical', 'general', 'powerFailure', 'compressor', 'labourShort', 'other', 'remarks']}
-        validationRules={[
-          "File cannot be empty.",
-          "Loom numbers must be valid and exist in the system.",
-          "Shift must exclusively be 'A', 'B', or 'C'.",
-          "Breakdown categories (e.g. Beam Knotting, Electrical) require numerical values in Minutes."
-        ]}
-      />
-
-      <DetentionForm
-        isOpen={isAddOpen}
-        onClose={() => setIsAddOpen(false)}
-        onSubmit={handleAddEntry}
-      />
     </ReportContainer>
   );
 }

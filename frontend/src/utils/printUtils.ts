@@ -29,10 +29,14 @@ export function handlePrintReport({ title, dateLabel, filters }: PrintOptions): 
     }
 
     header.innerHTML = `
-    <div style="border-bottom:2px solid #333;padding-bottom:8px;margin-bottom:16px">
-      <h1 style="margin:0;font-size:18px;font-weight:700">${title}</h1>
-      <p style="margin:4px 0 0;font-size:13px;color:#555">${dateLabel}</p>
-      ${filterHtml}
+    <div style="text-align: center; border-bottom: 2px solid #333; padding-bottom: 12px; margin-bottom: 20px; font-family: 'Times New Roman', serif;">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 700; text-transform: uppercase;">Pee Vee Textiles Ltd. JAMB</h2>
+      <h3 style="margin: 4px 0; font-size: 16px; font-weight: 600; text-transform: uppercase;">Weaving Division</h3>
+      <h1 style="margin: 8px 0; font-size: 22px; font-weight: 800; text-decoration: underline;">${title}</h1>
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 10px;">
+        <p style="margin: 0; font-size: 14px; font-weight: 600;">Date: ${dateLabel}</p>
+        ${filterHtml ? `<div style="text-align: right;">${filterHtml}</div>` : ''}
+      </div>
     </div>
   `;
     document.body.prepend(header);

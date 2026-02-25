@@ -164,7 +164,7 @@ export default function GroupWiseReport() {
   };
 
   const handlePrint = () => handlePrintReport({
-    title: 'Group-wise Production',
+    title: 'Loom Production Report (Group-wise)',
     dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
     filters: shift !== 'All' ? { Shift: shift } : undefined
   });
@@ -344,7 +344,7 @@ export default function GroupWiseReport() {
           {/* Top KPI Dashboard Row */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
             {/* Shift Summary */}
-            <div className="lg:col-span-12 xl:col-span-5 border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col">
+            <div className="lg:col-span-12 xl:col-span-5 border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col print-break-inside-avoid">
               <div className="bg-gradient-to-r from-muted/50 to-muted/10 border-b border-border/50 px-3 py-2 flex justify-between items-center">
                 <span className="font-bold text-xs tracking-tight text-foreground uppercase">Shift Summary</span>
               </div>
@@ -382,7 +382,7 @@ export default function GroupWiseReport() {
             </div>
 
             {/* Plant Averages Table */}
-            <div className="lg:col-span-6 xl:col-span-4 border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col">
+            <div className="lg:col-span-6 xl:col-span-4 border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col print-break-inside-avoid">
               <div className="bg-gradient-to-r from-muted/50 to-muted/10 border-b border-border/50 px-3 py-2 flex justify-between items-center">
                 <span className="font-bold text-xs tracking-tight text-foreground uppercase">Plant Averages</span>
               </div>

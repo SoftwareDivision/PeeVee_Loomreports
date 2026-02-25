@@ -227,38 +227,39 @@ export default function KnottingGaittingReport() {
       description={`Daily activity log • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
-      chartView={
-        <div className="h-[350px] flex items-center justify-center">
-          {chartData.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={chartData}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={({ name, percent, value }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
-                  outerRadius={120}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <RechartsTooltip />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="text-muted-foreground flex flex-col items-center">
-              <PieChartIcon className="h-12 w-12 mb-2 opacity-20" />
-              <span>No data to display</span>
-            </div>
-          )}
+    >
+      <div className="print-landscape">
+        <div className="no-print">
+          <div className="h-[350px] flex items-center justify-center">
+            {chartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={chartData}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    label={({ name, percent, value }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
+                    outerRadius={120}
+                    fill="#8884d8"
+                    dataKey="value"
+                  >
+                    {chartData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <RechartsTooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="text-muted-foreground flex flex-col items-center">
+                <PieChartIcon className="h-12 w-12 mb-2 opacity-20" />
+                <span>No data to display</span>
+              </div>
+            )}
+          </div>
         </div>
-      }
-      tableView={
         <div className="space-y-8">
           {Array.from(new Set(filteredData.map(d => d.category))).sort().map(cat => {
             const catData = filteredData.filter(d => d.category === cat);
@@ -274,6 +275,7 @@ export default function KnottingGaittingReport() {
                     columns={columns}
                     data={catData}
                     keyField="id"
+                    className="print-compact"
                   />
                 </div>
 
@@ -318,9 +320,8 @@ export default function KnottingGaittingReport() {
             </div>
           )}
         </div>
-      }
-    >
-      <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      </div>
+      <div className="no-print mt-4 flex flex-col sm:flex-row items-center justify-between gap-4">
         <ReportFilterBar
           filterMode={filterMode}
           onFilterModeChange={setFilterMode}
@@ -348,7 +349,6 @@ export default function KnottingGaittingReport() {
           </Button>
         </div>
       </div>
-
       <ExcelImportModal
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
@@ -370,6 +370,6 @@ export default function KnottingGaittingReport() {
         onSubmit={handleAddEntry}
       />
 
-    </ReportContainer>
+    </ReportContainer >
   );
 }

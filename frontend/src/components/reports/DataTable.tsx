@@ -17,9 +17,16 @@ interface DataTableProps<T> {
   columns: Column<T>[];
   keyField?: keyof T;
   pageSize?: number;
+  className?: string;
 }
 
-export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSize = 10 }: DataTableProps<T>) {
+export function DataTable<T>({
+  data,
+  columns,
+  keyField,
+  pageSize: defaultPageSize = 10,
+  className
+}: DataTableProps<T>) {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(defaultPageSize);
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -71,7 +78,7 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
   };
 
   return (
-    <div className="space-y-4">
+    <div className={cn("space-y-4", className)}>
       <div className="table-glass overflow-x-auto">
         <table className="w-full">
           <thead>

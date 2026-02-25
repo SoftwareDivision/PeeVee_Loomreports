@@ -139,40 +139,60 @@ export default function SortProductionReport() {
       description={`Production analysis by sort • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
-      chartView={
-        <div className="h-[350px] w-full overflow-x-auto">
-          <div style={{ minWidth: Math.max(1000, filteredData.length * 60) }} className="h-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={filteredData} margin={{ top: 20, right: 30, left: 20, bottom: 50 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis
-                  dataKey="sortNo"
-                  stroke="hsl(var(--muted-foreground))"
-                  fontSize={12}
-                  angle={-45}
-                  textAnchor="end"
-                  interval={0}
-                  label={{ value: 'Sort No', position: 'insideBottom', offset: -10 }}
-                />
-                <YAxis
-                  stroke="hsl(var(--muted-foreground))"
-                  fontSize={12}
-                  label={{ value: 'Total Meters', angle: -90, position: 'insideLeft' }}
-                />
-                <Tooltip
-                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
-                />
-                <Legend />
-                <Bar dataKey="totalMeters" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Total Meters">
-                  <LabelList dataKey="totalMeters" position="top" />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+    >
+      <div className="print-landscape">
+        <div className="no-print">
+          <div className="h-[350px] w-full overflow-x-auto">
+            <div style={{ minWidth: Math.max(1000, filteredData.length * 60) }} className="h-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={filteredData} margin={{ top: 20, right: 30, left: 20, bottom: 50 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis
+                    dataKey="sortNo"
+                    stroke="hsl(var(--muted-foreground))"
+                    fontSize={12}
+                    angle={-45}
+                    textAnchor="end"
+                    interval={0}
+                    label={{ value: 'Sort No', position: 'insideBottom', offset: -10 }}
+                  />
+                  <YAxis
+                    stroke="hsl(var(--muted-foreground))"
+                    fontSize={12}
+                    label={{ value: 'Total Meters', angle: -90, position: 'insideLeft' }}
+                  />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+                  />
+                  <Legend />
+                  <Bar dataKey="totalMeters" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Total Meters">
+                    <LabelList dataKey="totalMeters" position="top" />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
+            <ReportFilterBar
+              filterMode={filterMode}
+              onFilterModeChange={setFilterMode}
+              date={date}
+              onDateChange={setDate}
+              dateRange={dateRange}
+              onDateRangeChange={setDateRange}
+              onRefresh={fetchData}
+              loading={loading}
+              showShift={false}
+              searchTerm={searchTerm}
+              onSearchChange={setSearchTerm}
+              showSearch={true}
+              className="flex-1"
+            />
           </div>
         </div>
-      }
-      tableView={
-        <div>
+
+        <div className="print-break-inside-avoid">
           <DataTable
             data={filteredData}
             columns={[
@@ -182,6 +202,7 @@ export default function SortProductionReport() {
               { key: 'totalMeters', header: 'Production', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
             ]}
             keyField="sortNo"
+            className="print-compact"
           />
           <div className="mt-4 p-4 bg-muted/50 rounded-lg flex justify-between items-center font-semibold border border-border">
             <span>Total Production</span>
@@ -190,24 +211,6 @@ export default function SortProductionReport() {
             </span>
           </div>
         </div>
-      }
-    >
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
-        <ReportFilterBar
-          filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
-          date={date}
-          onDateChange={setDate}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-          onRefresh={fetchData}
-          loading={loading}
-          showShift={false}
-          searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
-          showSearch={true}
-          className="flex-1"
-        />
       </div>
     </ReportContainer>
   );
