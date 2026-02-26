@@ -28,8 +28,8 @@ namespace PeeVee.API.Controllers
         [HttpPost]
         public async Task<ActionResult<LoomGroups>> CreateGroup(LoomGroups group)
         {
-            group.CreatedAt = DateTime.Now;
-            group.UpdatedAt = DateTime.Now;
+            group.CreatedAt = DateTime.UtcNow;
+            group.UpdatedAt = DateTime.UtcNow;
             _context.LoomGroups.Add(group);
             await _context.SaveChangesAsync();
 

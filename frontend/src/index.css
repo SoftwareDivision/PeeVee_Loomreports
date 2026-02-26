@@ -303,128 +303,290 @@
   size: auto;
 }
 
-@page landscape-page {
-  size: landscape;
-}
-
-.print-landscape {
-  page: landscape-page;
-}
-
 @media print {
 
-  /* Hide UI elements and charts for a "Data Only" printout */
+  /* Hide non-report UI elements */
   nav,
   aside,
   .sidebar,
   header,
   button,
-  .no-print,
   [data-print-hide],
+  .no-print,
+  .glass-sidebar,
+  [data-radix-popper-content-wrapper],
   .recharts-responsive-container,
   .chart-container,
-  canvas,
-  svg,
-  .tabs-list,
-  [role="tablist"],
-  .glass-sidebar,
-  .back-button,
-  .pin-button {
+  canvas {
     display: none !important;
   }
 
-  /* Reset layout for print */
+  /* Hide pagination controls in print */
+  .TablePagination,
+  [class*="Pagination"],
+  .pagination {
+    display: none !important;
+  }
+
+  /* Ensure tabs content is visible in print */
+  [data-state="inactive"][role="tabpanel"] {
+    display: block !important;
+  }
+
+  /* Hide tab list in print */
+  [role="tablist"] {
+    display: none !important;
+  }
+
+  /* Print header (injected by printUtils.ts) */
+  .print-header {
+    display: block !important;
+    margin-bottom: 8px !important;
+  }
+
+  /* ===== STANDARDIZED COMPANY HEADER FORMAT ===== */
+  .print-company-header {
+    text-align: center;
+    border: 1px solid #000;
+    padding: 6px 8px;
+    margin-bottom: 8px;
+    background: white !important;
+  }
+
+  .print-company-name {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-bottom: 2px;
+    color: #000 !important;
+  }
+
+  .print-division {
+    font-size: 10pt;
+    font-weight: bold;
+    margin-bottom: 4px;
+    color: #000 !important;
+  }
+
+  .print-report-title {
+    font-size: 11pt;
+    font-weight: bold;
+    margin-bottom: 4px;
+    color: #000 !important;
+  }
+
+  .print-date-line {
+    font-size: 9pt;
+    color: #000 !important;
+    text-align: right;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid #ccc;
+  }
+
+  /* Make report fill page */
   body {
     background: white !important;
     color: black !important;
-    font-size: 8pt !important;
-    line-height: 1.1 !important;
-    margin: 0 !important;
-    padding: 0 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+    font-size: 11px !important;
   }
 
-  /* Strip GlassCard styling */
+  main,
+  .report-content {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Glass card transparency off for print */
   .glass-card {
     background: white !important;
     backdrop-filter: none !important;
     box-shadow: none !important;
     border: none !important;
-    padding: 0 !important;
-    margin: 0 !important;
   }
 
-  /* Global Table Reset for maximum density */
+  /* Table print rules */
   table {
+    page-break-inside: auto;
+    width: 100% !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    page-break-inside: avoid;
+  }
+
+  /* Compact Table Overrides for maximum density */
+  .print-compact-table {
+    font-size: 10px !important;
+  }
+
+  .print-compact-table th,
+  .print-compact-table td {
+    padding: 2px 4px !important;
+    line-height: 1.1 !important;
+    border-color: #000 !important;
+  }
+
+  .print-compact-table th {
+    font-weight: bold !important;
+    background-color: #f3f4f6 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-compact-table h2,
+  .print-compact-table h3 {
+    font-size: 14px !important;
+    margin-bottom: 4px !important;
+    margin-top: 8px !important;
+    color: #000 !important;
+    border-bottom: 1px solid #000 !important;
+  }
+
+  /* ===== PRINT LAYOUT OPTIMIZATIONS ===== */
+  /* Ensure content fits on minimum pages */
+  .print-landscape {
+    width: 100% !important;
+  }
+
+  /* Compact spacing for print - only apply to specific elements */
+  .compact-print,
+  .print-compact * {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+  }
+
+  /* Reduce padding for print */
+  .p-4, .p-6, .p-8 {
+    padding: 2px !important;
+  }
+
+  /* Show all data rows in print (disable pagination) */
+  .print-show-all tbody tr {
+    display: table-row !important;
+  }
+
+  /* Ensure DataTable shows all rows in print */
+  .table-glass table {
+    width: 100% !important;
+    border-collapse: collapse;
+  }
+
+  .table-glass th,
+  .table-glass td {
+    border: 1px solid #000 !important;
+    padding: 2px 3px !important;
+    font-size: 7pt !important;
+    line-height: 1.1 !important;
+  }
+
+  .table-glass thead {
+    display: table-header-group !important;
+  }
+
+  .table-glass tbody {
+    display: table-row-group !important;
+  }
+
+  .table-glass tbody tr {
+    display: table-row !important;
+    page-break-inside: avoid;
+  }
+
+  /* ===== MAXIMUM DENSITY PRINT TABLES ===== */
+  /* For fitting maximum tables on single page */
+  .print-max-density {
+    font-size: 7pt !important;
+    line-height: 1.0 !important;
+  }
+
+  .print-max-density table {
     width: 100% !important;
     border-collapse: collapse !important;
-    margin-bottom: 5mm !important;
-    table-layout: auto !important;
+    table-layout: fixed !important;
   }
 
-  th,
-  td {
-    border: 0.5pt solid #000 !important;
-    padding: 1px 3px !important;
-    text-align: left;
-    word-break: break-word;
+  .print-max-density th,
+  .print-max-density td {
+    padding: 1px 2px !important;
+    font-size: 6.5pt !important;
+    line-height: 1.0 !important;
+    border: 1px solid #000 !important;
+    vertical-align: middle !important;
   }
 
-  th {
+  .print-max-density th {
     background-color: #f0f0f0 !important;
     font-weight: bold !important;
   }
 
-  /* Headers in reports */
-  h1,
-  h2,
-  h3,
-  h4 {
+  /* Compact group tables for GroupWise report */
+  .print-group-table {
+    font-size: 7pt !important;
+    margin-bottom: 4px !important;
+  }
+
+  .print-group-table th,
+  .print-group-table td {
+    padding: 1px 3px !important;
+    font-size: 6.5pt !important;
+    border: 1px solid #000 !important;
+  }
+
+  /* Multi-column layout for print */
+  .print-multi-col {
+    column-count: 2;
+    column-gap: 10px;
+  }
+
+  .print-multi-col > * {
+    break-inside: avoid;
+  }
+
+  /* Hide decorative elements */
+  .shadow-sm, .shadow-md, .shadow-lg,
+  .rounded-lg, .rounded-xl, .rounded-2xl {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  /* Ensure tables don't overflow */
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  /* Compact report container */
+  .report-container,
+  [class*="ReportContainer"] {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Page break controls */
+  .print-break-before {
+    page-break-before: always;
+  }
+
+  .print-break-after {
+    page-break-after: always;
+  }
+
+  .print-break-inside-avoid {
+    page-break-inside: avoid;
+  }
+
+  /* Ensure text is black for print */
+  *,
+  *::before,
+  *::after {
     color: #000 !important;
-    margin: 2mm 0 1mm 0 !important;
-    text-align: center;
-  }
-
-  .print-header {
-    display: block !important;
-    border-bottom: 1.5pt solid #000 !important;
-    margin-bottom: 5mm !important;
-  }
-
-  /* Compact columns for GroupWise layout */
-  .grid {
-    display: block !important;
-  }
-
-  .xl\:grid-cols-2 {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    gap: 5mm !important;
-  }
-
-  /* Force elements to span full width or side-by-side */
-  .lg\:col-span-12,
-  .xl\:col-span-12 {
-    width: 100% !important;
-  }
-
-  /* Specific dense table styles */
-  .print-compact-table,
-  table {
-    font-size: 7.5pt !important;
-  }
-
-  /* Prevent page breaks inside logical blocks */
-  .print-break-inside-avoid,
-  tr,
-  .glass-card {
-    page-break-inside: avoid !important;
-  }
-
-  /* Hide filter labels but keep the "Date" from printUtils */
-  .report-filter-bar,
-  .flex.items-center.gap-2 {
-    display: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }

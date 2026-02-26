@@ -8,10 +8,10 @@ namespace PeeVee.API.Models.Domain
         public int Id { get; set; }
 
         [Required]
-        public DateTime Date { get; set; }
+        public DateOnly Date { get; set; }
 
         [Required]
-        public string MachineName { get; set; }
+        public required string MachineName { get; set; }
 
         public decimal ShiftA { get; set; }
         public decimal ShiftB { get; set; }

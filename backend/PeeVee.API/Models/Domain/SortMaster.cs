@@ -8,7 +8,7 @@ namespace PeeVee.API.Models.Domain
         public int SortId { get; set; }
 
         [Required]
-        public string SortNo { get; set; }
+        public required string SortNo { get; set; }
 
         public string? WarpCount1 { get; set; }
         public string? WarpYarnType1 { get; set; }

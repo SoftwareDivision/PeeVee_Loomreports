@@ -9,13 +9,13 @@ namespace PeeVee.API.Models.Domain
         public int ProductionId { get; set; }
 
         [Required]
-        public DateTime ProductionDate { get; set; }
+        public DateOnly ProductionDate { get; set; }
 
         [Required]
-        public string ShiftName { get; set; }
+        public required string ShiftName { get; set; }
 
         [Required]
-        public string LoomNo { get; set; }
+        public required string LoomNo { get; set; }
 
         public string? SortNo { get; set; }
         public string? BeamNo { get; set; }

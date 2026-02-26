@@ -8,13 +8,13 @@ namespace PeeVee.API.Models.Domain
         public int Id { get; set; }
 
         [Required]
-        public DateTime Date { get; set; }
+        public DateOnly Date { get; set; }
 
         [Required]
-        public string Shift { get; set; }
+        public required string Shift { get; set; }
 
         [Required]
-        public string LoomNo { get; set; }
+        public required string LoomNo { get; set; }
 
         public decimal? BeamKnotting { get; set; }
         public decimal? BeamGaitting { get; set; }

@@ -108,7 +108,7 @@ namespace PeeVee.API.DTOs
     public class KnottingGaittingEntryDto
     {
         public string Id { get; set; } = string.Empty;
-        public string LoomNo { get; set; }
+        public required string LoomNo { get; set; }
         public string Date { get; set; } = string.Empty;
         public string Shift { get; set; } = string.Empty;
         public string ActivityType { get; set; } = string.Empty;  // "Knotting" or "Gaitting"
@@ -145,7 +145,7 @@ namespace PeeVee.API.DTOs
 
     public class DetentionSummaryDto
     {
-        public string LoomNo { get; set; }
+        public required string LoomNo { get; set; }
         public double StopMinutes { get; set; }
         public double RunMinutes { get; set; }
         public double TotalMinutes { get; set; }

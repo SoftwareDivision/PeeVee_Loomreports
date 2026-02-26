@@ -13,25 +13,25 @@ namespace PeeVee.API.DTOs
     public class WarpCountDto
     {
         public int Id { get; set; }
-        public string SortNo { get; set; }
-        public string Description { get; set; }
-        public string WarpCount { get; set; }
+        public required string SortNo { get; set; }
+        public required string Description { get; set; }
+        public required string WarpCount { get; set; }
         public int LoomCount { get; set; }
     }
 
     public class WeftCountDto
     {
         public int Id { get; set; }
-        public string SortNo { get; set; }
-        public string Description { get; set; }
-        public string WeftCount { get; set; }
+        public required string SortNo { get; set; }
+        public required string Description { get; set; }
+        public required string WeftCount { get; set; }
         public int LoomCount { get; set; }
     }
 
     public class GlmDto
     {
         public int Id { get; set; }
-        public string SortNo { get; set; }
+        public required string SortNo { get; set; }
         public decimal WarpGlm { get; set; }
         public decimal WeftGlm { get; set; }
         public decimal TotalGlm { get; set; }
@@ -41,7 +41,7 @@ namespace PeeVee.API.DTOs
     public class GsmDto
     {
         public int Id { get; set; }
-        public string SortNo { get; set; }
+        public required string SortNo { get; set; }
         public decimal WarpGsm { get; set; }
         public decimal WeftGsm { get; set; }
         public decimal TotalGsm { get; set; }

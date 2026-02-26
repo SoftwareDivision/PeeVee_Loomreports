@@ -5,8 +5,9 @@ import { ShiftCard } from '@/components/dashboard/ShiftCard';
 import { formatEfficiency } from '@/utils/rpmCalculator';
 import { motion } from 'framer-motion';
 import { api } from '@/lib/api';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { Loader2, RefreshCw, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { handlePrintReport } from '@/utils/printUtils';
 
 interface ShiftPerformance {
   shift: string;
@@ -75,9 +76,17 @@ export default function ShiftEfficiencyReport() {
           <h1 className="text-3xl font-bold gradient-text">Shift Efficiency Report</h1>
           <p className="text-muted-foreground">Production efficiency comparison across shifts</p>
         </div>
-        <Button variant="outline" size="sm" onClick={fetchData}>
-          <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => handlePrintReport({
+            title: 'Shift Efficiency Report',
+            dateLabel: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+          })}>
+            <Printer className="h-4 w-4 mr-2" /> Print
+          </Button>
+          <Button variant="outline" size="sm" onClick={fetchData}>
+            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
+          </Button>
+        </div>
       </motion.div>
 
       {error ? (

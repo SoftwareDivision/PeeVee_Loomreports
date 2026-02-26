@@ -79,14 +79,21 @@ export function ReportContainer({
         {children}
 
         {chartView && tableView ? (
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
-            <TabsList className="mb-4">
-              <TabsTrigger value="chart">Chart View</TabsTrigger>
-              <TabsTrigger value="table">Table View</TabsTrigger>
-            </TabsList>
-            <TabsContent value="chart">{chartView}</TabsContent>
-            <TabsContent value="table">{tableView}</TabsContent>
-          </Tabs>
+          <>
+            {/* Web View with Tabs */}
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6 print:hidden">
+              <TabsList className="mb-4">
+                <TabsTrigger value="chart">Chart View</TabsTrigger>
+                <TabsTrigger value="table">Table View</TabsTrigger>
+              </TabsList>
+              <TabsContent value="chart">{chartView}</TabsContent>
+              <TabsContent value="table">{tableView}</TabsContent>
+            </Tabs>
+            {/* Print View - Show Table Only */}
+            <div className="hidden print:block mt-4">
+              {tableView}
+            </div>
+          </>
         ) : null}
       </GlassCard>
     </motion.div>

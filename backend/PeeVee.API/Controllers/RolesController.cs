@@ -47,7 +47,7 @@ namespace PeeVee.API.Controllers
                         Id = p.AppPage.Id,
                         Name = p.AppPage.Name,
                         Route = p.AppPage.Route
-                    } : null,
+                    } : null!,
                     CanView = p.CanView,
                     CanEdit = p.CanEdit,
                     CanDelete = p.CanDelete
@@ -86,7 +86,7 @@ namespace PeeVee.API.Controllers
                         Id = p.AppPage.Id,
                         Name = p.AppPage.Name,
                         Route = p.AppPage.Route
-                    } : null,
+                    } : null!,
                     CanView = p.CanView,
                     CanEdit = p.CanEdit,
                     CanDelete = p.CanDelete

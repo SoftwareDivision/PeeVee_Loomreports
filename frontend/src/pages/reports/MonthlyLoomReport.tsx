@@ -106,7 +106,7 @@ export default function MonthlyLoomReport() {
 
   const handlePrint = () => handlePrintReport({
     title: 'Monthly Loom Production Report',
-    dateLabel: `${new Date(0, parseInt(month) - 1).toLocaleString('default', { month: 'long' })} ${year}`,
+    dateLabel: `${new Date(parseInt(year), parseInt(month) - 1).toLocaleString('default', { month: 'long' })} ${year}${shift !== 'All' ? ` | Shift: ${shift}` : ''}`,
     filters: shift !== 'All' ? { Shift: shift } : undefined
   });
 
@@ -149,13 +149,12 @@ export default function MonthlyLoomReport() {
 
   return (
     <ReportContainer
-      title="Monthly Loom Production Report"
-      description={`Production summary for ${new Date(0, parseInt(month) - 1).toLocaleString('default', { month: 'long' })} ${year}`}
+      title="Monthly Loom Production"
+      description="Month-wise performance analysis per loom"
       onExport={handleExport}
       onPrint={handlePrint}
-    >
-      <div className="print-landscape">
-        <div className="flex flex-col sm:flex-row gap-4 mb-6 no-print">
+      chartView={
+        <div className="h-[350px]">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={days.map(d => ({
               date: d.split('-')[2], // Just day part
@@ -177,92 +176,94 @@ export default function MonthlyLoomReport() {
             </LineChart>
           </ResponsiveContainer>
         </div>
-
-        <div className="mb-4 flex flex-col md:flex-row gap-4 items-end md:items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 bg-card p-2 rounded border">
-              <Filter className="h-4 w-4 text-muted-foreground" />
-              <div className="flex gap-2">
-                <Select value={month} onValueChange={setMonth}>
-                  <SelectTrigger className="w-[110px] h-8 border-none bg-transparent">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Array.from({ length: 12 }, (_, i) => (
-                      <SelectItem key={i + 1} value={(i + 1).toString()}>
-                        {new Date(0, i).toLocaleString('default', { month: 'long' })}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={year} onValueChange={setYear}>
-                  <SelectTrigger className="w-[80px] h-8 border-none bg-transparent">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="2025">2025</SelectItem>
-                    <SelectItem value="2026">2026</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <Select value={shift} onValueChange={setShift}>
-              <SelectTrigger className="w-[120px]">
-                <SelectValue placeholder="Shift" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="All">All Shifts</SelectItem>
-                <SelectItem value="A">Shift A</SelectItem>
-                <SelectItem value="B">Shift B</SelectItem>
-                <SelectItem value="C">Shift C</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button variant="outline" size="sm" onClick={fetchData}>
-              <Search className="h-4 w-4 mr-2" /> Refresh
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Highlight:</span>
-            <Select
-              value={highlightParams.metric}
-              onValueChange={(v: any) => setHighlightParams({ ...highlightParams, metric: v })}
-            >
-              <SelectTrigger className="w-[130px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="efficiency">Efficiency</SelectItem>
-                <SelectItem value="production">Production</SelectItem>
-              </SelectContent>
-            </Select>
+      }
+      tableView={
+        <div>
+          <DataTable
+            data={data}
+            columns={[
+              { key: 'loomNo', header: 'Loom No', sortable: true },
+              { key: 'totalProduction', header: 'Production', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+            ]}
+            keyField="loomNo"
+          />
+          <div className="mt-4 p-4 bg-muted/50 rounded-lg flex justify-between items-center font-semibold border border-border">
+            <span>Grand Total Production</span>
+            <span>
+              {data.reduce((acc, curr) => acc + (curr.totalProduction || 0), 0).toLocaleString()} mtrs
+            </span>
           </div>
         </div>
-
-        {error ? (
-          <div className="text-destructive p-4 text-center">{error}</div>
-        ) : (
-          <div className="print-break-inside-avoid">
-            <DataTable
-              data={data}
-              columns={[
-                { key: 'loomNo', header: 'Loom No', sortable: true },
-                { key: 'totalProduction', header: 'Production', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-              ]}
-              keyField="loomNo"
-              className="print-compact"
-            />
-            <div className="mt-4 p-4 bg-muted/50 rounded-lg flex justify-between items-center font-semibold border border-border">
-              <span>Grand Total Production</span>
-              <span>
-                {data.reduce((acc, curr) => acc + (curr.totalProduction || 0), 0).toLocaleString()} mtrs
-              </span>
+      }
+    >
+      <div className="mb-4 flex flex-col md:flex-row gap-4 items-end md:items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 bg-card p-2 rounded border">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <div className="flex gap-2">
+              <Select value={month} onValueChange={setMonth}>
+                <SelectTrigger className="w-[110px] h-8 border-none bg-transparent">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 12 }, (_, i) => (
+                    <SelectItem key={i + 1} value={(i + 1).toString()}>
+                      {new Date(0, i).toLocaleString('default', { month: 'long' })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={year} onValueChange={setYear}>
+                <SelectTrigger className="w-[80px] h-8 border-none bg-transparent">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="2025">2025</SelectItem>
+                  <SelectItem value="2026">2026</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
-        )}
+
+          <Select value={shift} onValueChange={setShift}>
+            <SelectTrigger className="w-[120px]">
+              <SelectValue placeholder="Shift" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="All">All Shifts</SelectItem>
+              <SelectItem value="A">Shift A</SelectItem>
+              <SelectItem value="B">Shift B</SelectItem>
+              <SelectItem value="C">Shift C</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Button variant="outline" size="sm" onClick={fetchData}>
+            <Search className="h-4 w-4 mr-2" /> Refresh
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">Highlight:</span>
+          <Select
+            value={highlightParams.metric}
+            onValueChange={(v: any) => setHighlightParams({ ...highlightParams, metric: v })}
+          >
+            <SelectTrigger className="w-[130px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="efficiency">Efficiency</SelectItem>
+              <SelectItem value="production">Production</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
+
+      {error ? (
+        <div className="text-destructive p-4 text-center">{error}</div>
+      ) : (
+        null // Table is rendered in tableView prop
+      )}
     </ReportContainer>
   );
 }

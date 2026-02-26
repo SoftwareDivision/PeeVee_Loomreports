@@ -28,7 +28,7 @@ namespace PeeVee.API.Controllers
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 50,
             [FromQuery] int? userId = null,
-            [FromQuery] string action = null,
+            [FromQuery] string? action = null,
             [FromQuery] DateTime? from = null,
             [FromQuery] DateTime? to = null)
         {
@@ -108,7 +108,7 @@ namespace PeeVee.API.Controllers
                 UserId = userId,
                 Action = dto.Action,
                 Details = dto.Details,
-                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "Unknown",
                 Timestamp = DateTime.UtcNow
             };
 

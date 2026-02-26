@@ -12,17 +12,17 @@ namespace PeeVee.API.Models.Domain
         public int UserId { get; set; }
 
         [ForeignKey("UserId")]
-        public virtual Users User { get; set; }
+        public virtual Users User { get; set; } = null!;
 
         [Required]
         [MaxLength(50)]
-        public string Action { get; set; } // Login, Logout, Import, Edit, Delete, etc.
+        public required string Action { get; set; } // Login, Logout, Import, Edit, Delete, etc.
 
         [MaxLength(500)]
-        public string Details { get; set; } // Human-readable description
+        public required string Details { get; set; } // Human-readable description
 
         [MaxLength(50)]
-        public string IpAddress { get; set; }
+        public required string IpAddress { get; set; }
 
         public DateTime Timestamp { get; set; } = DateTime.UtcNow;
     }

@@ -19,9 +19,9 @@ namespace PeeVee.API.Models.Domain
         public bool CanDelete { get; set; }
 
         [ForeignKey("RoleId")]
-        public virtual Roles Role { get; set; }
+        public virtual Roles Role { get; set; } = null!;
 
         [ForeignKey("AppPageId")]
-        public virtual AppPages AppPage { get; set; }
+        public virtual AppPages AppPage { get; set; } = null!;
     }
 }

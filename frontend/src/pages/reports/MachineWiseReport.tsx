@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
+import { getUtcNow, getUtcPayloadDateString } from '@/utils/dateUtils';
 import { RefreshCw, Filter, Printer, Download, Plus, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
@@ -36,10 +37,10 @@ export default function MachineWiseReport() {
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
+  const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: startOfMonth(new Date()),
-    to: endOfMonth(new Date())
+    from: startOfMonth(getUtcNow()),
+    to: endOfMonth(getUtcNow())
   });
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -63,7 +64,7 @@ export default function MachineWiseReport() {
         queryParams = `startDate=${start}&endDate=${end}`;
       } else {
         // Fallback or invalid state
-        queryParams = `date=${format(new Date(), 'yyyy-MM-dd')}`;
+        queryParams = `date=${getUtcPayloadDateString(getUtcNow())}`;
       }
 
       const [res, summaryRes] = await Promise.all([
@@ -238,33 +239,30 @@ export default function MachineWiseReport() {
       description={`Production details per machine • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
-    >
-      <div className="print-landscape">
-        <div className="no-print">
-          <div className="h-[350px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis
-                  dataKey="name"
-                  stroke="hsl(var(--muted-foreground))"
-                  fontSize={12}
-                  label={{ value: 'Shift', position: 'insideBottom', offset: -10 }}
-                />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                <Tooltip
-                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
-                  cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
-                />
-                <Legend />
-                <Bar dataKey="Production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={80} >
-                  <LabelList dataKey="Production" position="top" />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+      chartView={
+        <div className="h-[350px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis
+                dataKey="name"
+                stroke="hsl(var(--muted-foreground))"
+                fontSize={12}
+                label={{ value: 'Shift', position: 'insideBottom', offset: -10 }}
+              /><YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <Tooltip
+                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+                cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
+              />
+              <Legend />
+              <Bar dataKey="Production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={80} >
+                <LabelList dataKey="Production" position="top" />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
         </div>
-
+      }
+      tableView={
         <div className="space-y-8">
           {Object.entries(groupedData).map(([remark, groupItems]) => {
             // Calculate Summaries for this group
@@ -291,7 +289,7 @@ export default function MachineWiseReport() {
 
                 {/* Web View Table */}
                 <div className="print:hidden">
-                  <DataTable data={groupItems} columns={columns} pageSize={100} className="print-compact" />
+                  <DataTable data={groupItems} columns={columns} pageSize={100} />
                 </div>
 
                 {/* Print View Table (Simple Formal Format) */}
@@ -343,58 +341,69 @@ export default function MachineWiseReport() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Avg Per Day</Label>
-                    <Input readOnly value={avgPerDay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} className="bg-background font-mono font-bold text-success" />
+                    <Input
+                      readOnly
+                      value={avgPerDay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      className="bg-background font-mono font-bold text-success border-success/20"
+                    />
                   </div>
                 </div>
               </div>
             );
           })}
         </div>
+      }
+    >
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {summary.length > 0 && (
+            <>
+              <div className="bg-card border rounded-lg p-4 shadow-sm">
+                <p className="text-sm font-medium text-muted-foreground">Highest Production</p>
+                <p className="text-2xl font-bold">
+                  {Math.max(...summary.map(s => s.upToDateTotal)).toLocaleString()}
+                </p>
+              </div>
+              <div className="bg-card border rounded-lg p-4 shadow-sm">
+                <p className="text-sm font-medium text-muted-foreground">Total Month Production</p>
+                <p className="text-2xl font-bold">
+                  {summary.reduce((acc, curr) => acc + curr.upToDateTotal, 0).toLocaleString()}
+                </p>
+              </div>
+              <div className="bg-card border rounded-lg p-4 shadow-sm">
+                <p className="text-sm font-medium text-muted-foreground">Avg Production / Day</p>
+                <p className="text-2xl font-bold">
+                  {(summary.reduce((acc, curr) => acc + curr.upToDateTotal, 0) / (summary[0]?.daysCount || 1)).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                </p>
+              </div>
+            </>
+          )}
+        </div>
 
-        <div className="no-print mt-8 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {summary.length > 0 && (
-              <>
-                <div className="bg-card border rounded-lg p-4 shadow-sm">
-                  <p className="text-sm font-medium text-muted-foreground">Highest Production</p>
-                  <p className="text-2xl font-bold">{Math.max(...summary.map(s => s.upToDateTotal)).toLocaleString()}</p>
-                </div>
-                <div className="bg-card border rounded-lg p-4 shadow-sm">
-                  <p className="text-sm font-medium text-muted-foreground">Total Month Production</p>
-                  <p className="text-2xl font-bold">{summary.reduce((acc, curr) => acc + curr.upToDateTotal, 0).toLocaleString()}</p>
-                </div>
-                <div className="bg-card border rounded-lg p-4 shadow-sm">
-                  <p className="text-sm font-medium text-muted-foreground">Avg Production / Day</p>
-                  <p className="text-2xl font-bold">{(summary.reduce((acc, curr) => acc + curr.upToDateTotal, 0) / (summary[0]?.daysCount || 1)).toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
-                </div>
-              </>
-            )}
-          </div>
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <ReportFilterBar
+            filterMode={filterMode}
+            onFilterModeChange={setFilterMode}
+            date={date}
+            onDateChange={setDate}
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+            searchTerm={searchTerm}
+            onSearchChange={setSearchTerm}
+            showSearch={true}
+            onRefresh={fetchData}
+            loading={loading}
+            showShift={false}
+            className="flex-1"
+          />
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <ReportFilterBar
-              filterMode={filterMode}
-              onFilterModeChange={setFilterMode}
-              date={date}
-              onDateChange={setDate}
-              dateRange={dateRange}
-              onDateRangeChange={setDateRange}
-              searchTerm={searchTerm}
-              onSearchChange={setSearchTerm}
-              showSearch={true}
-              onRefresh={fetchData}
-              loading={loading}
-              showShift={false}
-              className="flex-1"
-            />
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
-                <Upload className="h-4 w-4 mr-2" /> Import Excel
-              </Button>
-              <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
-                <Plus className="h-4 w-4 mr-2" /> Add Entry
-              </Button>
-            </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
+              <Upload className="h-4 w-4 mr-2" /> Import Excel
+            </Button>
+            <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
+              <Plus className="h-4 w-4 mr-2" /> Add Entry
+            </Button>
           </div>
         </div>
       </div>

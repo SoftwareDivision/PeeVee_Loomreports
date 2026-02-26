@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -64,6 +68,8 @@ namespace PeeVee.API.Data
                     ("Dashboard", "/"),
                     ("User Management", "/users"),
                     ("Role Management", "/roles"),
+                    ("Profile", "/profile"),
+                    ("Settings", "/settings"),
                     ("Reports Dashboard", "/reports"),
                     ("Monthly Loom Report", "/reports/monthly-loom"),
                     ("Group Wise Report", "/reports/group-wise"),
@@ -76,6 +82,22 @@ namespace PeeVee.API.Data
                     ("Average Reports", "/reports/averages"),
                     ("Reed Space Reports", "/reports/reed-space"),
                     ("Summary Reports", "/reports/summary"),
+                    ("Sort RPM Report", "/reports/sort-rpm"),
+                    ("Major Detentions Report", "/reports/major-detentions"),
+                    ("Shift Efficiency Report", "/reports/shift-efficiency"),
+                    ("Weft Count Wise Report", "/reports/weft-count-wise"),
+                    ("Weft Loom Number Report", "/reports/weft-loom-number"),
+                    ("Loom Program Report", "/reports/loom-program"),
+                    ("Sort Summary Report", "/reports/sort-summary"),
+                    ("Loom Type Report", "/reports/loom-type"),
+                    ("Weave Wise Report", "/reports/weave-wise"),
+                    ("Frame Wise Report", "/reports/frame-wise"),
+                    ("AGS Details Report", "/reports/ags-details"),
+                    ("Name Selvedge Report", "/reports/name-selvedge"),
+                    ("Avg EPI Report", "/reports/avg-epi"),
+                    ("Avg PPI Report", "/reports/avg-ppi"),
+                    ("Avg Reed Count Report", "/reports/avg-reed-count"),
+                    ("Shed-wise Summary Report", "/reports/shed-wise-summary"),
                     ("Import Data", "/import"),
                     ("Loom Master", "/masters/loom"),
                     ("Sort Master", "/masters/sort"),
@@ -112,6 +134,13 @@ namespace PeeVee.API.Data
                                 AppPageId = page.Id,
                                 CanView = true, CanEdit = true, CanDelete = true
                             });
+                        }
+                        else
+                        {
+                            // Ensure admin always has full permissions
+                            existingPerm.CanView = true;
+                            existingPerm.CanEdit = true;
+                            existingPerm.CanDelete = true;
                         }
                     }
                     await context.SaveChangesAsync();
@@ -239,37 +268,36 @@ namespace PeeVee.API.Data
 
             } catch (Exception ex) { Console.WriteLine($"Formula seeding error: {ex.Message}"); }
 
-            // 6. Seed/Update Shift Master (from Excel Analysis)
-            try
-            {
-                var shifts = new List<ShiftMaster>
+            // 6. Seed Detention Reasons
+            try {
+                var reasons = new List<DetentionReason>
                 {
-                    new ShiftMaster { ShiftName = "A", StartTime = new TimeSpan(7, 30, 0), StartUnit = "AM", EndTime = new TimeSpan(15, 30, 0), EndUnit = "PM" },
-                    new ShiftMaster { ShiftName = "B", StartTime = new TimeSpan(15, 30, 0), StartUnit = "PM", EndTime = new TimeSpan(23, 30, 0), EndUnit = "PM" },
-                    new ShiftMaster { ShiftName = "C", StartTime = new TimeSpan(23, 30, 0), StartUnit = "PM", EndTime = new TimeSpan(7, 30, 0), EndUnit = "AM" }
+                    new DetentionReason { ReasonName = "POWER FAILURE/TRIP", Sequence = 1, ExcludeFromTotal = false },
+                    new DetentionReason { ReasonName = "LABOUR SHORT", Sequence = 2, ExcludeFromTotal = false },
+                    new DetentionReason { ReasonName = "COMPRESSOR", Sequence = 3, ExcludeFromTotal = false },
+                    new DetentionReason { ReasonName = "Hand Short(No of Looms Shift)", Sequence = 4, ExcludeFromTotal = true },
+                    new DetentionReason { ReasonName = "No. of Power Failuers", Sequence = 5, ExcludeFromTotal = true }
                 };
 
-                foreach (var s in shifts)
+                foreach (var r in reasons)
                 {
-                    var existing = await context.ShiftMaster.FirstOrDefaultAsync(x => x.ShiftName == s.ShiftName);
+                    var existing = await context.DetentionReasons.FirstOrDefaultAsync(dr => dr.ReasonName == r.ReasonName);
                     if (existing == null)
                     {
-                        context.ShiftMaster.Add(s);
+                        context.DetentionReasons.Add(r);
                     }
                     else
                     {
-                        // Update existing to match Excel
-                        existing.StartTime = s.StartTime;
-                        existing.StartUnit = s.StartUnit;
-                        existing.EndTime = s.EndTime;
-                        existing.EndUnit = s.EndUnit;
-                        // existing.BreakDurationMinutes = null; // Property removed
-                        // existing.TotalHours = null; // Property removed
+                        // Ensure ExcludeFromTotal is updated if reason already exists
+                        existing.ExcludeFromTotal = r.ExcludeFromTotal;
+                        existing.Sequence = r.Sequence;
                     }
                 }
                 await context.SaveChangesAsync();
-            }
-            catch (Exception ex) { Console.WriteLine($"Shift seeding error: {ex.Message}"); }
+            } catch (Exception ex) { Console.WriteLine($"Detention reason seeding error: {ex.Message}"); }
+
+            // Shift Master data is managed via the ShiftMaster CRUD API (/masters/shift).
+            // No seed data is inserted here to avoid overwriting user-configured shift records.
         }
 
         // Duplicate the hash logic from AuthController for consistency

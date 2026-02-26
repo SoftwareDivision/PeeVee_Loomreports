@@ -8,10 +8,10 @@ namespace PeeVee.API.Models.Domain
         public int Id { get; set; }
 
         [Required]
-        public string Name { get; set; }
+        public required string Name { get; set; }
 
-        public string Description { get; set; }
+        public required string Description { get; set; }
 
-        public virtual ICollection<RolePermissions> Permissions { get; set; }
+        public virtual ICollection<RolePermissions> Permissions { get; set; } = new List<RolePermissions>();
     }
 }

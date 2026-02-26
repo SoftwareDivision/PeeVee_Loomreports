@@ -5,8 +5,8 @@ namespace PeeVee.API.Models.DTOs
     public class CreateRoleDto
     {
         [Required]
-        public string Name { get; set; }
-        public string Description { get; set; }
+        public required string Name { get; set; }
+        public required string Description { get; set; }
     }
 
     public class UpdateRolePermissionDto
@@ -25,9 +25,9 @@ namespace PeeVee.API.Models.DTOs
     public class RoleDto
     {
         public int Id { get; set; }
-        public string Name { get; set; }
-        public string Description { get; set; }
-        public List<RolePermissionDto> Permissions { get; set; }
+        public required string Name { get; set; }
+        public required string Description { get; set; }
+        public List<RolePermissionDto> Permissions { get; set; } = new List<RolePermissionDto>();
     }
 
     public class RolePermissionDto
@@ -35,7 +35,7 @@ namespace PeeVee.API.Models.DTOs
         public int Id { get; set; }
         public int RoleId { get; set; }
         public int AppPageId { get; set; }
-        public AppPageDto AppPage { get; set; } // Simplified AppPage
+        public required AppPageDto AppPage { get; set; } // Simplified AppPage
         public bool CanView { get; set; }
         public bool CanEdit { get; set; }
         public bool CanDelete { get; set; }
@@ -44,7 +44,7 @@ namespace PeeVee.API.Models.DTOs
     public class AppPageDto
     {
         public int Id { get; set; }
-        public string Name { get; set; }
-        public string Route { get; set; }
+        public required string Name { get; set; }
+        public required string Route { get; set; }
     }
 }

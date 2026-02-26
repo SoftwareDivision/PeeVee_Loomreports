@@ -6,11 +6,11 @@ namespace PeeVee.API.Specifications
 {
     public class KnottingGaittingFilterSpecification : BaseSpecification<KnottingGaittingData>
     {
-        public KnottingGaittingFilterSpecification(DateTime? date, string? shift, DateTime? startDate = null, DateTime? endDate = null)
+        public KnottingGaittingFilterSpecification(DateOnly? date, string? shift, DateOnly? startDate = null, DateOnly? endDate = null)
             : base(x =>
-                (!date.HasValue || x.Date.Date == date.Value.Date) &&
-                (!startDate.HasValue || x.Date.Date >= startDate.Value.Date) &&
-                (!endDate.HasValue || x.Date.Date <= endDate.Value.Date) &&
+                (!date.HasValue || x.Date == date.Value) &&
+                (!startDate.HasValue || x.Date >= startDate.Value) &&
+                (!endDate.HasValue || x.Date <= endDate.Value) &&
                 (string.IsNullOrEmpty(shift) || x.Shift == shift)
             )
         {

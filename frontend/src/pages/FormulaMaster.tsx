@@ -14,6 +14,10 @@ const FormulaMasterPage: React.FC = () => {
     const [testParams, setTestParams] = useState<string>('{"Production": 1000, "AvgPick": 50}');
     const [testResult, setTestResult] = useState<number | null>(null);
 
+    const [isCustomName, setIsCustomName] = useState(false);
+    const [isEditingAll, setIsEditingAll] = useState(false);
+    const [editedFormulas, setEditedFormulas] = useState<Record<number, FormulaMaster>>({});
+
     // Hardcoded scopes for now, or fetch from API if we want dynamic list
     const availableScopes = ["", "Group-wise", "E-Shed", "Summary", "Shift-wise"];
 
@@ -78,6 +82,43 @@ const FormulaMasterPage: React.FC = () => {
         }
     };
 
+    const handleEditAll = () => {
+        setIsEditingAll(true);
+        const editingObj: Record<number, FormulaMaster> = {};
+        formulas.forEach(f => {
+            editingObj[f.id] = { ...f, effectiveFrom: f.effectiveFrom.split('T')[0] };
+        });
+        setEditedFormulas(editingObj);
+    };
+
+    const handleSaveAll = async () => {
+        try {
+            const updatedList = Object.values(editedFormulas).map(f => ({
+                ...f,
+                scope: f.scope === "" ? undefined : f.scope
+            }));
+            await formulaService.bulkUpdate(updatedList as FormulaMaster[]);
+            alert("All formulas updated successfully!");
+            setIsEditingAll(false);
+            fetchFormulas();
+        } catch (error) {
+            console.error("Bulk update error:", error);
+            alert("Failed to save changes");
+        }
+    };
+
+    const cancelEditAll = () => {
+        setIsEditingAll(false);
+        setEditedFormulas({});
+    };
+
+    const handleFormulaChange = (id: number, field: keyof FormulaMaster, value: string) => {
+        setEditedFormulas(prev => ({
+            ...prev,
+            [id]: { ...prev[id], [field]: value }
+        }));
+    };
+
     // Group by Name for easy viewing
     const distinctNames = Array.from(new Set(formulas.map(f => f.name)));
 
@@ -92,17 +133,45 @@ const FormulaMasterPage: React.FC = () => {
                     <form onSubmit={handleCreate} className="space-y-4">
                         <div>
                             <label className="block text-sm font-medium">Formula Name</label>
-                            <input
-                                type="text"
-                                className="w-full border p-2 rounded"
-                                value={newFormula.name}
-                                onChange={e => setNewFormula({ ...newFormula, name: e.target.value })}
-                                placeholder="e.g. TotalPick"
-                                list="formula-names"
-                            />
-                            <datalist id="formula-names">
-                                {distinctNames.map(name => <option key={name} value={name} />)}
-                            </datalist>
+                            <div className="flex gap-2">
+                                <select
+                                    className="w-full border p-2 rounded flex-1"
+                                    value={isCustomName ? 'custom' : newFormula.name}
+                                    onChange={e => {
+                                        const val = e.target.value;
+                                        if (val === 'custom') {
+                                            setIsCustomName(true);
+                                            setNewFormula({ ...newFormula, name: '' });
+                                        } else if (val === '') {
+                                            setIsCustomName(false);
+                                            setNewFormula({ ...newFormula, name: '' });
+                                        } else {
+                                            setIsCustomName(false);
+                                            const latest = formulas.find(f => f.name === val);
+                                            setNewFormula({
+                                                ...newFormula,
+                                                name: val,
+                                                expression: latest?.expression || '',
+                                                scope: latest?.scope || '',
+                                                description: latest?.description || ''
+                                            });
+                                        }
+                                    }}
+                                >
+                                    <option value="">-- Select Formula --</option>
+                                    {distinctNames.map(name => <option key={name} value={name}>{name}</option>)}
+                                    <option value="custom">-- Create New Formula Name --</option>
+                                </select>
+                                {(isCustomName || distinctNames.length === 0) && (
+                                    <input
+                                        type="text"
+                                        className="w-full border p-2 rounded flex-1"
+                                        value={newFormula.name}
+                                        onChange={e => setNewFormula({ ...newFormula, name: e.target.value })}
+                                        placeholder="e.g. TotalPick"
+                                    />
+                                )}
+                            </div>
                         </div>
 
                         <div>
@@ -190,46 +259,109 @@ const FormulaMasterPage: React.FC = () => {
                 </div>
 
                 {/* List View */}
-                <div className="bg-white p-4 rounded shadow">
-                    <h2 className="text-xl mb-4">Existing Formulas</h2>
+                <div className="bg-white p-4 rounded shadow flex flex-col h-full">
+                    <div className="flex justify-between items-center mb-4">
+                        <h2 className="text-xl">Existing Formulas</h2>
+                        <div className="flex gap-2">
+                            {isEditingAll ? (
+                                <>
+                                    <button onClick={cancelEditAll} className="bg-gray-500 text-white px-3 py-1 rounded text-sm hover:bg-gray-600">Cancel</button>
+                                    <button onClick={handleSaveAll} className="bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-700">Save All</button>
+                                </>
+                            ) : (
+                                <button onClick={handleEditAll} className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">Edit All</button>
+                            )}
+                        </div>
+                    </div>
                     {loading ? <p>Loading...</p> : (
                         <div className="space-y-4">
                             {distinctNames.map(name => (
                                 <div key={name} className="border rounded p-3">
                                     <h3 className="font-bold text-lg text-blue-800 flex justify-between items-center">
                                         {name}
-                                        <button
-                                            onClick={() => {
-                                                setNewFormula({
-                                                    ...newFormula,
-                                                    name: name,
-                                                    scope: '',
-                                                    expression: formulas.find(f => f.name === name)?.expression || ''
-                                                });
-                                            }}
-                                            className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded"
-                                        >
-                                            Edit New Version
-                                        </button>
+                                        {!isEditingAll && (
+                                            <button
+                                                onClick={() => {
+                                                    setNewFormula({
+                                                        ...newFormula,
+                                                        name: name,
+                                                        scope: '',
+                                                        expression: formulas.find(f => f.name === name)?.expression || ''
+                                                    });
+                                                    setIsCustomName(false);
+                                                }}
+                                                className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded"
+                                            >
+                                                Edit New Version
+                                            </button>
+                                        )}
                                     </h3>
                                     <div className="mt-2 space-y-2">
-                                        {formulas.filter(f => f.name === name).map(version => (
-                                            <div key={version.id} className="text-sm bg-gray-50 p-2 rounded flex justify-between items-start">
-                                                <div className="flex-1">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className={`px-1.5 py-0.5 rounded textxs text-white ${version.scope ? 'bg-purple-600' : 'bg-gray-500'}`}>
-                                                            {version.scope || 'Global'}
-                                                        </span>
-                                                        <span className="font-mono font-semibold">{version.expression}</span>
+                                        {formulas.filter(f => f.name === name).map(version => {
+                                            const isEditing = isEditingAll && editedFormulas[version.id];
+                                            const editData = editedFormulas[version.id];
+                                            return (
+                                                <div key={version.id} className="text-sm bg-gray-50 p-2 rounded flex justify-between items-start">
+                                                    <div className="flex-1 space-y-2 w-full">
+                                                        {isEditing ? (
+                                                            <div className="flex flex-col gap-2 pr-4">
+                                                                <div className="flex items-center gap-2">
+                                                                    <select
+                                                                        className="border p-1 rounded"
+                                                                        value={editData.scope || ''}
+                                                                        onChange={e => handleFormulaChange(version.id, 'scope', e.target.value)}
+                                                                    >
+                                                                        <option value="">Global</option>
+                                                                        {availableScopes.filter(s => s !== "").map(s => <option key={s} value={s}>{s}</option>)}
+                                                                        {editData.scope && !availableScopes.includes(editData.scope) && (
+                                                                            <option value={editData.scope}>Custom: {editData.scope}</option>
+                                                                        )}
+                                                                    </select>
+                                                                    <input
+                                                                        type="text"
+                                                                        className="w-full border p-1 rounded font-mono"
+                                                                        value={editData.expression}
+                                                                        onChange={e => handleFormulaChange(version.id, 'expression', e.target.value)}
+                                                                    />
+                                                                </div>
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className="text-gray-500 text-xs text-nowrap">Effective:</span>
+                                                                    <input
+                                                                        type="date"
+                                                                        className="border p-1 rounded text-xs"
+                                                                        value={editData.effectiveFrom}
+                                                                        onChange={e => handleFormulaChange(version.id, 'effectiveFrom', e.target.value)}
+                                                                    />
+                                                                    <input
+                                                                        type="text"
+                                                                        className="w-full border p-1 rounded text-xs"
+                                                                        placeholder="Description"
+                                                                        value={editData.description || ''}
+                                                                        onChange={e => handleFormulaChange(version.id, 'description', e.target.value)}
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <>
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className={`px-1.5 py-0.5 rounded text-xs text-white ${version.scope ? 'bg-purple-600' : 'bg-gray-500'}`}>
+                                                                        {version.scope || 'Global'}
+                                                                    </span>
+                                                                    <span className="font-mono font-semibold">{version.expression}</span>
+                                                                </div>
+                                                                <div className="text-gray-500 text-xs mt-1">
+                                                                    Effective: {new Date(version.effectiveFrom).toLocaleDateString()}
+                                                                </div>
+                                                                {version.description && <div className="text-gray-600 italic text-xs">{version.description}</div>}
+                                                            </>
+                                                        )}
                                                     </div>
-                                                    <div className="text-gray-500 text-xs mt-1">
-                                                        Effective: {new Date(version.effectiveFrom).toLocaleDateString()}
-                                                    </div>
-                                                    {version.description && <div className="text-gray-600 italic text-xs">{version.description}</div>}
+                                                    {!isEditingAll && (
+                                                        <button onClick={() => handleDelete(version.id)} className="text-red-500 text-xs hover:underline ml-2 pt-1.5">Delete</button>
+                                                    )}
                                                 </div>
-                                                <button onClick={() => handleDelete(version.id)} className="text-red-500 text-xs hover:underline ml-2">Delete</button>
-                                            </div>
-                                        ))}
+                                            )
+                                        })}
                                     </div>
                                 </div>
                             ))}

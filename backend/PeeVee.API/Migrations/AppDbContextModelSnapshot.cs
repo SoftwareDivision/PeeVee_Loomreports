@@ -62,10 +62,10 @@ namespace PeeVee.API.Migrations
 
                     b.Property<string>("LoomNo")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
-                    b.Property<DateTime>("ProductionDate")
-                        .HasColumnType("datetime2");
+                    b.Property<DateOnly>("ProductionDate")
+                        .HasColumnType("date");
 
                     b.Property<decimal?>("ProductionMeters")
                         .HasColumnType("decimal(18,2)");
@@ -81,15 +81,21 @@ namespace PeeVee.API.Migrations
 
                     b.Property<string>("ShiftName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("SortNo")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<decimal?>("StopMinutes")
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("ProductionId");
+
+                    b.HasIndex("ShiftName");
+
+                    b.HasIndex("SortNo");
+
+                    b.HasIndex("ProductionDate", "LoomNo", "ShiftName");
 
                     b.ToTable("DailyProduction");
                 });
@@ -114,8 +120,8 @@ namespace PeeVee.API.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateTime>("Date")
-                        .HasColumnType("datetime2");
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
 
                     b.Property<decimal?>("Electrical")
                         .HasColumnType("decimal(18, 2)");
@@ -256,8 +262,8 @@ namespace PeeVee.API.Migrations
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateTime>("Date")
-                        .HasColumnType("datetime2");
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
 
                     b.Property<bool>("IsManualEntry")
                         .HasColumnType("bit");
@@ -323,7 +329,7 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("LoomType")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("LoomWidth")
                         .HasColumnType("nvarchar(max)");
@@ -332,12 +338,16 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("WvgShed")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.HasKey("LoomId");
 
                     b.HasIndex("LoomNo")
                         .IsUnique();
+
+                    b.HasIndex("LoomType");
+
+                    b.HasIndex("WvgShed");
 
                     b.ToTable("LoomMaster");
                 });
@@ -350,8 +360,8 @@ namespace PeeVee.API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("Date")
-                        .HasColumnType("datetime2");
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
 
                     b.Property<bool>("IsManualEntry")
                         .HasColumnType("bit");
@@ -391,8 +401,8 @@ namespace PeeVee.API.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateTime>("Date")
-                        .HasColumnType("datetime2");
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
 
                     b.Property<int>("DetentionReasonId")
                         .HasColumnType("int");
@@ -429,8 +439,8 @@ namespace PeeVee.API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("Date")
-                        .HasColumnType("datetime2");
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
 
                     b.Property<decimal>("PlantUnitToday")
                         .HasColumnType("decimal(18,2)");

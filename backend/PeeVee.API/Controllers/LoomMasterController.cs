@@ -104,17 +104,22 @@ namespace PeeVee.API.Controllers
         
         // POST: api/LoomMaster/bulk
         [HttpPost("bulk")]
-        public async Task<ActionResult<IEnumerable<LoomMaster>>> PostBulkLoomMasters(List<LoomMaster> looms)
+        public async Task<ActionResult> PostBulkLoomMasters([FromBody] List<LoomMaster> looms)
         {
             if (looms == null || !looms.Any())
             {
-                return BadRequest("No data provided");
+                return BadRequest(new { message = "No data provided" });
             }
 
-            // Simple bulk insert, for production consider better strategies for updates/checks
-            // Check for existing LoomNos and skip or update?
-            // For now, let's assume valid new data or we handle duplicates by try/catch or simple check
-            
+            // Validate each loom entry
+            foreach (var loom in looms)
+            {
+                if (string.IsNullOrWhiteSpace(loom.LoomNo))
+                {
+                    return BadRequest(new { message = "LoomNo is required for each entry" });
+                }
+            }
+
             // Filter duplicates in the incoming list based on LoomNo
             looms = looms.GroupBy(l => l.LoomNo).Select(g => g.First()).ToList();
 
@@ -129,7 +134,8 @@ namespace PeeVee.API.Controllers
 
             if (newLooms.Any())
                 await _audit.LogAsync("Import", $"Bulk imported {newLooms.Count} looms");
-            return Ok(new { count = newLooms.Count, message = $"Imported {newLooms.Count} looms" });
+            
+            return Ok(new { count = newLooms.Count, message = $"Successfully imported {newLooms.Count} looms" });
         }
 
         private bool LoomMasterExists(int id)

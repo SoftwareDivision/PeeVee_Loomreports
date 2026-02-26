@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
     Users,
     UserPlus,
@@ -90,6 +90,23 @@ export default function UserManagement() {
     const [isEditMode, setIsEditMode] = useState(false);
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    const [isRefreshing, setIsRefreshing] = useState(false);
+
+    // Ref to track if component is mounted
+    const isMounted = useRef(true);
+
+    useEffect(() => {
+        // Cleanup function to set isMounted to false when component unmounts
+        return () => {
+            isMounted.current = false;
+        };
+    }, []);
+
+    const handleRefresh = async () => {
+        setIsRefreshing(true);
+        await fetchUsers();
+        setIsRefreshing(false);
+    };
 
     const { canEditPage, canDeletePage, isAdmin } = useAuth();
     const canEdit = canEditPage('/users');
@@ -130,17 +147,35 @@ export default function UserManagement() {
     });
 
     const fetchUsers = async () => {
+        // Don't fetch if component is unmounted
+        if (!isMounted.current) return;
+
+        console.log("Fetching users...");
         setIsLoading(true);
         try {
             const response = await api.get("/api/Users");
+            console.log("Users API response:", response);
             if (!response.ok) throw new Error("Failed to fetch users");
             const data = await response.json();
-            setUsers(data);
+            console.log("Users data:", data);
+
+            // Only update state if component is still mounted
+            if (isMounted.current) {
+                setUsers(data);
+                console.log("Users state updated:", data);
+            }
         } catch (error) {
             console.error("Error fetching users:", error);
             toast.error("Error fetching users");
+            // Ensure users state is still set to empty array on error to prevent blank page
+            if (isMounted.current) {
+                setUsers([]);
+            }
         } finally {
-            setIsLoading(false);
+            if (isMounted.current) {
+                setIsLoading(false);
+                console.log("Loading state set to false");
+            }
         }
     };
 
@@ -164,6 +199,16 @@ export default function UserManagement() {
         fetchUsers();
         fetchRoles();
     }, []);
+
+    // Refresh user list when dialog closes to ensure data consistency
+    useEffect(() => {
+        if (!isDialogOpen) {
+            const timer = setTimeout(() => {
+                fetchUsers();
+            }, 300);
+            return () => clearTimeout(timer);
+        }
+    }, [isDialogOpen]);
 
     const validateForm = () => {
         const errors = {
@@ -225,10 +270,14 @@ export default function UserManagement() {
                 throw new Error(errorData || "Failed to create user");
             }
 
+            if (!isMounted.current) return;
+
             toast.success("User created successfully");
             setIsDialogOpen(false);
             resetForm();
-            fetchUsers();
+            setSearchTerm("");
+
+            // fetchUsers() will be automatically triggered by the isDialogOpen useEffect
         } catch (error: any) {
             console.error("Error creating user:", error);
             toast.error(error.message || "Failed to create user");
@@ -258,7 +307,21 @@ export default function UserManagement() {
             toast.success("User updated successfully");
             setIsDialogOpen(false);
             resetForm();
-            fetchUsers();
+            setSearchTerm("");
+
+            // Update the specific user in the list
+            setUsers(prevUsers =>
+                prevUsers.map(user =>
+                    user.id === selectedUser.id
+                        ? { ...user, ...formData, roleId: formData.roleId }
+                        : user
+                )
+            );
+
+            // Fetch fresh data to ensure consistency
+            setTimeout(() => {
+                fetchUsers();
+            }, 100);
         } catch (error) {
             console.error("Error updating user:", error);
             toast.error("Failed to update user");
@@ -275,7 +338,14 @@ export default function UserManagement() {
             if (!response.ok) throw new Error("Failed to delete user");
 
             toast.success("User deleted successfully");
-            fetchUsers();
+
+            // Remove the user from the list immediately
+            setUsers(prevUsers => prevUsers.filter(user => user.id !== id));
+
+            // Fetch fresh data to ensure consistency
+            setTimeout(() => {
+                fetchUsers();
+            }, 100);
         } catch (error) {
             console.error("Error deleting user:", error);
             toast.error("Failed to delete user");
@@ -532,15 +602,18 @@ export default function UserManagement() {
                                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                 <Input
                                     type="search"
+                                    id="searchQuery"
+                                    name="searchQuery"
+                                    autoComplete="new-password"
                                     placeholder="Search users by name, email, or role..."
                                     className="pl-8"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                 />
                             </div>
-                            <Button variant="outline" size="sm" className="h-9 gap-2" onClick={fetchUsers}>
-                                <RefreshCw className="h-3.5 w-3.5" />
-                                Refresh
+                            <Button variant="outline" size="sm" className="h-9 gap-2" onClick={handleRefresh} disabled={isRefreshing}>
+                                <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                                {isRefreshing ? 'Refreshing...' : 'Refresh'}
                             </Button>
                         </div>
                     </div>

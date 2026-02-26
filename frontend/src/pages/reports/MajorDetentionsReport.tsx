@@ -10,6 +10,7 @@ import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBa
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell, LabelList } from 'recharts';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { DateRange } from 'react-day-picker';
+import { handlePrintReport } from '@/utils/printUtils';
 
 interface MajorDetention {
     type: string;
@@ -86,7 +87,10 @@ export default function MajorDetentionsReport() {
         }
     };
 
-    const handlePrint = () => window.print();
+    const handlePrint = () => handlePrintReport({
+        title: 'Major Detentions Report',
+        dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'
+    });
 
     if (loading && !detentions.length) {
         return (

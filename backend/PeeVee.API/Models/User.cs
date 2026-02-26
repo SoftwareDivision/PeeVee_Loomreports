@@ -8,17 +8,17 @@ namespace PeeVee.API.Models
         public int Id { get; set; }
 
         [Required]
-        public string Name { get; set; }
+        public required string Name { get; set; }
 
         [Required]
         [EmailAddress]
-        public string Email { get; set; }
+        public required string Email { get; set; }
 
         [Required]
-        public string PasswordHash { get; set; }
+        public required string PasswordHash { get; set; }
 
         public int? RoleId { get; set; }
-        public Role Role { get; set; }
+        public required Role Role { get; set; }
 
         public string Status { get; set; } = "Active"; // "Active", "Inactive"
 

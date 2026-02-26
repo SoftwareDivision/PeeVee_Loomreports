@@ -83,7 +83,7 @@ namespace PeeVee.API.Controllers
                 UserId = user.Id,
                 Action = "Login",
                 Details = $"User '{user.Name}' logged in",
-                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "Unknown",
                 Timestamp = DateTime.UtcNow
             });
 
@@ -109,7 +109,7 @@ namespace PeeVee.API.Controllers
                 Name = user.Name,
                 Email = user.Email,
                 RoleId = user.RoleId,
-                RoleName = user.Role?.Name,
+                RoleName = user.Role?.Name ?? "User",
                 Status = user.Status,
                 LastActive = user.LastActive,
                 Token = CreateToken(user),
@@ -140,7 +140,7 @@ namespace PeeVee.API.Controllers
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = new ClaimsIdentity(claims),
-                Expires = DateTime.Now.AddDays(1),
+                Expires = DateTime.UtcNow.AddDays(1),
                 SigningCredentials = creds,
                 Issuer = _configuration["Jwt:Issuer"],
                 Audience = _configuration["Jwt:Audience"]

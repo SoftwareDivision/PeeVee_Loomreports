@@ -31,7 +31,7 @@ namespace PeeVee.API.DTOs
     public class ReedSpaceLoomDto
     {
         public int Id { get; set; }
-        public string LoomNo { get; set; }
+        public required string LoomNo { get; set; }
         public string SortNo { get; set; } = "";
         public decimal ReedSpace { get; set; }
         public decimal WidthInch { get; set; }
@@ -125,7 +125,7 @@ namespace PeeVee.API.DTOs
     public class CountLoomDetailDto
     {
         public int Id { get; set; }
-        public string LoomNo { get; set; }
+        public string LoomNo { get; set; } = null!;
         public string SortNo { get; set; } = "";
         public string GroupKey { get; set; } = "";
         public string Description { get; set; } = "";
@@ -194,7 +194,7 @@ namespace PeeVee.API.DTOs
 
     public class MonthlyLoomItemDto
     {
-        public string LoomNo { get; set; }
+        public required string LoomNo { get; set; }
         public List<DailyProductionSummary> DailyProduction { get; set; } = new();
         public decimal TotalProduction { get; set; }
         public decimal AverageEfficiency { get; set; }

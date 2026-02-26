@@ -38,6 +38,14 @@ namespace PeeVee.API.Data
             modelBuilder.Entity<SortMaster>().HasIndex(s => s.SortNo).IsUnique();
             modelBuilder.Entity<ShiftMaster>().HasIndex(s => s.ShiftName).IsUnique();
 
+            // Performance Indexes for Reports
+            modelBuilder.Entity<DailyProduction>().HasIndex(p => new { p.ProductionDate, p.LoomNo, p.ShiftName });
+            modelBuilder.Entity<DailyProduction>().HasIndex(p => p.SortNo);
+            modelBuilder.Entity<DailyProduction>().HasIndex(p => p.ShiftName);
+            
+            modelBuilder.Entity<LoomMaster>().HasIndex(l => l.LoomType);
+            modelBuilder.Entity<LoomMaster>().HasIndex(l => l.WvgShed);
+
             // Relationships
             modelBuilder.Entity<Users>()
                 .HasOne(u => u.Role)
@@ -100,6 +108,30 @@ namespace PeeVee.API.Data
 
             modelBuilder.Entity<UserLog>()
                 .HasIndex(ul => ul.Timestamp);
+
+            // Global UTC conversion for all DateTime properties
+            var dateTimeConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+                v => v.ToUniversalTime(),
+                v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+            var nullableDateTimeConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime?, DateTime?>(
+                v => v.HasValue ? v.Value.ToUniversalTime() : v,
+                v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                foreach (var property in entityType.GetProperties())
+                {
+                    if (property.ClrType == typeof(DateTime))
+                    {
+                        property.SetValueConverter(dateTimeConverter);
+                    }
+                    else if (property.ClrType == typeof(DateTime?))
+                    {
+                        property.SetValueConverter(nullableDateTimeConverter);
+                    }
+                }
+            }
         }
     }
 }

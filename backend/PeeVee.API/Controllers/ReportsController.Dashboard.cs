@@ -20,35 +20,35 @@ namespace PeeVee.API.Controllers
         [HttpGet("dashboard")]
         [PeeVee.API.Attributes.PagePermission("Dashboard")]
         public async Task<ActionResult<DashboardStatsDto>> GetDashboardStats(
-            [FromQuery] DateTime? date,
+            [FromQuery] DateOnly? date,
             [FromQuery] string? shift)
         {
-            var today = date ?? DateTime.UtcNow.Date;
-            var monthStart = new DateTime(today.Year, today.Month, 1);
+            var today = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var monthStart = new DateOnly(today.Year, today.Month, 1);
             var sevenDaysAgo = today.AddDays(-6); // Include today = 7 days
 
             // 1. Today's Stats
             var todayDataQuery = _context.DailyProduction.AsNoTracking()
-                .Where(p => p.ProductionDate.Date == today);
+                .Where(p => p.ProductionDate == today);
             
             if (!string.IsNullOrEmpty(shift))
                 todayDataQuery = todayDataQuery.Where(p => p.ShiftName == shift);
 
             var mtdDataQuery = _context.DailyProduction.AsNoTracking()
-                .Where(p => p.ProductionDate.Date >= monthStart && p.ProductionDate.Date <= today);
+                .Where(p => p.ProductionDate >= monthStart && p.ProductionDate <= today);
 
             if (!string.IsNullOrEmpty(shift))
                 mtdDataQuery = mtdDataQuery.Where(p => p.ShiftName == shift);
 
             // 3. Trend Data (Last 7 Days)
             var trendQuery = _context.DailyProduction.AsNoTracking()
-                .Where(p => p.ProductionDate.Date >= sevenDaysAgo && p.ProductionDate.Date <= today);
+                .Where(p => p.ProductionDate >= sevenDaysAgo && p.ProductionDate <= today);
 
             if (!string.IsNullOrEmpty(shift))
                 trendQuery = trendQuery.Where(p => p.ShiftName == shift);
 
             var trendData = await trendQuery
-                .GroupBy(p => p.ProductionDate.Date)
+                .GroupBy(p => p.ProductionDate)
                 .Select(g => new
                 {
                     Date = g.Key,
@@ -60,13 +60,13 @@ namespace PeeVee.API.Controllers
 
             // 4. Major Detentions (Grouped by Reason columns)
             var todayDetQuery = _context.DetentionData.AsNoTracking()
-                .Where(d => d.Date.Date == today);
+                .Where(d => d.Date == today);
             
             if (!string.IsNullOrEmpty(shift))
                 todayDetQuery = todayDetQuery.Where(d => d.Shift == shift);
 
             var mtdDetQuery = _context.DetentionData.AsNoTracking()
-                .Where(d => d.Date.Date >= monthStart && d.Date.Date <= today);
+                .Where(d => d.Date >= monthStart && d.Date <= today);
 
             if (!string.IsNullOrEmpty(shift))
                 mtdDetQuery = mtdDetQuery.Where(d => d.Shift == shift);

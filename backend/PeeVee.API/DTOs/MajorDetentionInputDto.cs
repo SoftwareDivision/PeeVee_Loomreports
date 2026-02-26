@@ -2,8 +2,8 @@ namespace PeeVee.API.DTOs
 {
     public class MajorDetentionInputDto
     {
-        public DateTime Date { get; set; }
-        public string Shift { get; set; }
+        public DateOnly Date { get; set; }
+        public required string Shift { get; set; }
         public List<GroupDetentionEntryDto> Entries { get; set; } = new();
     }
 

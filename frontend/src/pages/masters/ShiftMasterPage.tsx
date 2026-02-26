@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Plus, Edit, Trash2, Download, Upload, Clock, Printer, Search } from 'lucide-react';
 import { format } from 'date-fns';
+import { getUtcNow } from '@/utils/dateUtils';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { Button } from '@/components/ui/button';
@@ -189,13 +190,13 @@ export default function ShiftMasterPage() {
                 { key: 'endTime', header: 'End Time' },
                 { key: 'endUnit', header: 'End Unit' },
             ],
-            filename: `shift-master-${format(new Date(), 'yyyy-MM-dd')}`,
+            filename: `shift-master-${format(getUtcNow(), 'yyyy-MM-dd')}`,
         });
     };
 
     const handlePrint = () => handlePrintReport({
         title: 'Shift Master List',
-        dateLabel: format(new Date(), 'MMM d, yyyy'),
+        dateLabel: format(getUtcNow(), 'MMM d, yyyy'),
     });
 
     const handleItemsPerPageChange = (newItemsPerPage: number) => {

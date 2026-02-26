@@ -410,7 +410,10 @@ export async function parseGenericExcelFile(file: File, expectedColumns: string[
               val = `${yyyy}-${mm}-${dd}`;
             } else if (typeof val === 'number') {
               const d = new Date(Math.round((val - 25569) * 86400 * 1000));
-              val = d.toISOString().split('T')[0];
+              const yyyy = d.getFullYear();
+              const mm = String(d.getMonth() + 1).padStart(2, '0');
+              const dd = String(d.getDate()).padStart(2, '0');
+              val = `${yyyy}-${mm}-${dd}`;
             } else if (typeof val === 'string') {
               if (val.includes('/')) {
                 const parts = val.split('/');

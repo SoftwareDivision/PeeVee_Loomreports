@@ -1,53 +1,81 @@
 /**
  * Print utility for reports.
- * 
+ *
  * Triggers browser print dialog with a clean report layout.
  * The print CSS rules (in index.css) handle hiding sidebar, buttons, and non-report elements.
  * This utility adds a temporary header showing report title and active filters.
  */
 
+export type ReportTitle =
+  | 'Sort Production Report'
+  | 'Monthly Loom Production Report'
+  | 'Loom Production Report (Group-wise)'
+  | 'Detention Report'
+  | 'Knotting & Gaitting Report'
+  | 'Shift Wise Production Report'
+  | 'E-Shed Jacquard Report'
+  | 'Machine Wise Report'
+  | 'Major Detentions Report'
+  | 'Summary Report'
+  | 'Technical Report'
+  | 'Average Report'
+  | 'Count Report'
+  | 'Reed Space Report'
+  | 'Loom Details Report'
+  | 'Shed Wise Summary Report'
+  | 'Shift Efficiency Report'
+  | 'Sort RPM Report'
+  | string;
+
 interface PrintOptions {
-    title: string;
-    dateLabel: string;
-    filters?: Record<string, string>; // e.g. { Shift: 'A', Shed: 'Shed-1' }
+  title: ReportTitle;
+  dateLabel: string;
+  filters?: Record<string, string>; // e.g. { Shift: 'A', Shed: 'Shed-1' }
 }
 
+/**
+ * Standardized print header for Pee Vee Textiles reports.
+ * Format:
+ * - Company: "Pee Vee Textiles Ltd. JAMB"
+ * - Division: "Weaving Division"
+ * - Report Title
+ * - Date
+ */
 export function handlePrintReport({ title, dateLabel, filters }: PrintOptions): void {
-    // Create temporary print header
-    const header = document.createElement('div');
-    header.className = 'print-header';
-    header.id = '__print-header__';
+  // Create temporary print header
+  const header = document.createElement('div');
+  header.className = 'print-header';
+  header.id = '__print-header__';
 
-    let filterHtml = '';
-    if (filters && Object.keys(filters).length > 0) {
-        const filterEntries = Object.entries(filters)
-            .filter(([, val]) => val && val !== 'All')
-            .map(([key, val]) => `<span style="margin-right:16px"><strong>${key}:</strong> ${val}</span>`);
-        if (filterEntries.length > 0) {
-            filterHtml = `<p style="margin:4px 0;font-size:12px;color:#666">${filterEntries.join('')}</p>`;
-        }
+  // Build filter display string
+  let filterText = '';
+  if (filters && Object.keys(filters).length > 0) {
+    const filterEntries = Object.entries(filters)
+      .filter(([, val]) => val && val !== 'All')
+      .map(([key, val]) => `${key}: ${val}`);
+    if (filterEntries.length > 0) {
+      filterText = ' | ' + filterEntries.join(' | ');
     }
+  }
 
-    header.innerHTML = `
-    <div style="text-align: center; border-bottom: 2px solid #333; padding-bottom: 12px; margin-bottom: 20px; font-family: 'Times New Roman', serif;">
-      <h2 style="margin: 0; font-size: 20px; font-weight: 700; text-transform: uppercase;">Pee Vee Textiles Ltd. JAMB</h2>
-      <h3 style="margin: 4px 0; font-size: 16px; font-weight: 600; text-transform: uppercase;">Weaving Division</h3>
-      <h1 style="margin: 8px 0; font-size: 22px; font-weight: 800; text-decoration: underline;">${title}</h1>
-      <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 10px;">
-        <p style="margin: 0; font-size: 14px; font-weight: 600;">Date: ${dateLabel}</p>
-        ${filterHtml ? `<div style="text-align: right;">${filterHtml}</div>` : ''}
-      </div>
+  // Standardized header format matching the legacy report style
+  header.innerHTML = `
+    <div class="print-company-header">
+      <div class="print-company-name">Pee Vee Textiles Ltd. JAMB</div>
+      <div class="print-division">Weaving Division</div>
+      <div class="print-report-title">${title}</div>
+      <div class="print-date-line">Date: ${dateLabel}${filterText}</div>
     </div>
   `;
-    document.body.prepend(header);
+  document.body.prepend(header);
 
-    // Use afterprint event to clean up
-    const cleanup = () => {
-        const el = document.getElementById('__print-header__');
-        if (el) el.remove();
-        window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
+  // Use afterprint event to clean up
+  const cleanup = () => {
+    const el = document.getElementById('__print-header__');
+    if (el) el.remove();
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup);
 
-    window.print();
+  window.print();
 }

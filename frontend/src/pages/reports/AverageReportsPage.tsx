@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { getUtcPayloadDateString } from '@/utils/dateUtils';
 import { Ruler, Scale, Calculator, Download, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
@@ -9,6 +10,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { getGLMData, getGSMData, getAVGCountData, ExternalReportResponse } from '@/services/reportService';
 import { DateRange } from 'react-day-picker';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { handlePrintReport } from '@/utils/printUtils';
 
 export default function AverageReportsPage() {
     const [glmData, setGlmData] = useState<ExternalReportResponse | null>(null);
@@ -83,7 +85,10 @@ export default function AverageReportsPage() {
         URL.revokeObjectURL(url);
     };
 
-    const handlePrint = () => window.print();
+    const handlePrint = () => handlePrintReport({
+        title: 'Average Report',
+        dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'
+    });
 
     // Chart Data Preparation
     const chartData = [

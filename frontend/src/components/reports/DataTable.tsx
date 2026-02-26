@@ -20,13 +20,7 @@ interface DataTableProps<T> {
   className?: string;
 }
 
-export function DataTable<T>({
-  data,
-  columns,
-  keyField,
-  pageSize: defaultPageSize = 10,
-  className
-}: DataTableProps<T>) {
+export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSize = 10, className }: DataTableProps<T>) {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(defaultPageSize);
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -79,7 +73,8 @@ export function DataTable<T>({
 
   return (
     <div className={cn("space-y-4", className)}>
-      <div className="table-glass overflow-x-auto">
+      {/* Web View - Paginated */}
+      <div className="table-glass overflow-x-auto print:hidden">
         <table className="w-full">
           <thead>
             <tr>
@@ -144,6 +139,59 @@ export function DataTable<T>({
             ) : (
               <tr>
                 <td colSpan={columns.length} className="px-4 py-8 text-center text-muted-foreground">
+                  No records found
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Print View - All Data with Maximum Density */}
+      <div className="hidden print:block print-max-density">
+        <table className="w-full border-collapse border border-black">
+          <thead>
+            <tr>
+              {columns.map((col) => (
+                <th
+                  key={String(col.key)}
+                  className={cn(
+                    'border border-black bg-gray-100 font-bold',
+                    col.align === 'right' && 'text-right',
+                    col.align === 'center' && 'text-center',
+                    col.align !== 'right' && col.align !== 'center' && 'text-left'
+                  )}
+                >
+                  {col.header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sortedData.length > 0 ? (
+              sortedData.map((row, idx) => (
+                <tr key={keyField ? String(row[keyField]) : idx}>
+                  {columns.map((col) => {
+                    const value = getValue(row, col.key);
+                    return (
+                      <td
+                        key={String(col.key)}
+                        className={cn(
+                          'border border-black',
+                          col.align === 'right' && 'text-right',
+                          col.align === 'center' && 'text-center',
+                          col.align !== 'right' && col.align !== 'center' && 'text-left'
+                        )}
+                      >
+                        {col.render ? col.render(value, row, idx) : String(value ?? '')}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={columns.length} className="border border-black text-center">
                   No records found
                 </td>
               </tr>

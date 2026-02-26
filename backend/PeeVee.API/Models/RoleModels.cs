@@ -8,11 +8,11 @@ namespace PeeVee.API.Models
         public int Id { get; set; }
 
         [Required]
-        public string Name { get; set; }
+        public required string Name { get; set; }
 
-        public string Description { get; set; }
+        public required string Description { get; set; }
 
-        public ICollection<RolePermission> Permissions { get; set; }
+        public ICollection<RolePermission> Permissions { get; set; } = new List<RolePermission>();
     }
 
     public class AppPage
@@ -21,10 +21,10 @@ namespace PeeVee.API.Models
         public int Id { get; set; }
 
         [Required]
-        public string Name { get; set; }
+        public required string Name { get; set; }
 
         [Required]
-        public string Route { get; set; } // e.g., "/reports/monthly-loom"
+        public required string Route { get; set; } // e.g., "/reports/monthly-loom"
     }
 
     public class RolePermission
@@ -33,10 +33,10 @@ namespace PeeVee.API.Models
         public int Id { get; set; }
 
         public int RoleId { get; set; }
-        public Role Role { get; set; }
+        public required Role Role { get; set; }
 
         public int AppPageId { get; set; }
-        public AppPage AppPage { get; set; }
+        public required AppPage AppPage { get; set; }
 
         public bool CanView { get; set; }
         public bool CanEdit { get; set; }

@@ -10,7 +10,7 @@ namespace PeeVee.API.DTOs
 
     public class ShedPerformanceDto
     {
-        public string ShedName { get; set; }
+        public required string ShedName { get; set; }
         public int LoomCount { get; set; }
         
         // Key Metrics

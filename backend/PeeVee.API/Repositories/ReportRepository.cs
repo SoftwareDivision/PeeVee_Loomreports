@@ -60,10 +60,10 @@ namespace PeeVee.API.Repositories
         private IQueryable<DailyProduction> ApplyFilters(IQueryable<DailyProduction> query, ReportFilterDto filter)
         {
             if (filter.FromDate.HasValue)
-                query = query.Where(p => p.ProductionDate.Date >= filter.FromDate.Value.Date);
+                query = query.Where(p => p.ProductionDate >= filter.FromDate.Value);
             
             if (filter.ToDate.HasValue)
-                query = query.Where(p => p.ProductionDate.Date <= filter.ToDate.Value.Date);
+                query = query.Where(p => p.ProductionDate <= filter.ToDate.Value);
                 
             if (!string.IsNullOrEmpty(filter.Shift))
                 query = query.Where(p => p.ShiftName == filter.Shift);

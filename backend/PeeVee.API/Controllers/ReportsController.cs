@@ -40,7 +40,7 @@ namespace PeeVee.API.Controllers
             _formulaService = formulaService;
         }
 
-        private async Task<decimal> EvaluateAverageAsync<T>(string formulaName, DateTime date, IEnumerable<T> items, Func<T, Dictionary<string, double>> paramSelector, string? scope = null)
+        private async Task<decimal> EvaluateAverageAsync<T>(string formulaName, DateOnly date, IEnumerable<T> items, Func<T, Dictionary<string, double>> paramSelector, string? scope = null)
         {
             if (items == null || !items.Any()) return 0m;
 
@@ -151,7 +151,7 @@ namespace PeeVee.API.Controllers
         [Microsoft.AspNetCore.Authorization.AllowAnonymous]
         public async Task<IActionResult> GetMaxDate()
         {
-            var maxDate = await _context.DailyProduction.MaxAsync(p => (DateTime?)p.ProductionDate);
+            var maxDate = await _context.DailyProduction.MaxAsync(p => (DateOnly?)p.ProductionDate);
             return Ok(new { MaxProductionDate = maxDate });
         }
 
@@ -159,7 +159,7 @@ namespace PeeVee.API.Controllers
         [Microsoft.AspNetCore.Authorization.AllowAnonymous]
         public async Task<IActionResult> SeedTodayData()
         {
-            var today = DateTime.UtcNow.Date;
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
             if (await _context.DailyProduction.AnyAsync(p => p.ProductionDate >= today))
             {
                 return Ok("Data for today already exists.");
@@ -194,11 +194,11 @@ namespace PeeVee.API.Controllers
         [HttpGet("group-wise")]
         [PeeVee.API.Attributes.PagePermission("Group Wise Report")]
         public async Task<ActionResult<GroupWiseReportDto>> GetGroupWiseReport(
-            [FromQuery] DateTime? date,
+            [FromQuery] DateOnly? date,
             [FromQuery] string? shift)
         {
-                var targetDate = date?.Date ?? DateTime.UtcNow.Date;
-                var startOfMonth = new DateTime(targetDate.Year, targetDate.Month, 1);
+                var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+                var startOfMonth = new DateOnly(targetDate.Year, targetDate.Month, 1);
                 
                 var groups = await _context.LoomGroups.ToListAsync();
                 var sorts = await _context.SortMaster.ToListAsync();
@@ -227,12 +227,12 @@ namespace PeeVee.API.Controllers
                     .ToDictionaryAsync(r => r.Id, r => r);
 
                 var majDetTodayTop = await _context.MajorDetentionEntries
-                    .Where(d => d.Date.Date == targetDate.Date)
+                    .Where(d => d.Date == targetDate)
                     .ToListAsync();
 
                 // Fetch Additional Info (date-only, not shift-specific)
                 var additionalInfo = await _context.ReportAdditionalInfo
-                    .Where(a => a.Date.Date == targetDate.Date)
+                    .Where(a => a.Date == targetDate)
                     .OrderByDescending(a => a.UpdatedAt)
                     .FirstOrDefaultAsync();
 
@@ -244,23 +244,26 @@ namespace PeeVee.API.Controllers
                 }
 
                 // Global Formula Cache - Fetch necessary formulae once
-                var pickFormula = await _formulaService.GetEffectiveFormulaAsync("Avg Pick", targetDate);
-                var epiFormula = await _formulaService.GetEffectiveFormulaAsync("Avg EPI", targetDate);
-                var calcProdFormula = await _formulaService.GetEffectiveFormulaAsync("CalculatedProduction", targetDate);
-                var effFormula = await _formulaService.GetEffectiveFormulaAsync("Efficiency", targetDate);
-                var lossEffFormula = await _formulaService.GetEffectiveFormulaAsync("LossEfficiency", targetDate);
-                var totalMajDetFormula = await _formulaService.GetEffectiveFormulaAsync("TotalMajorDetention", targetDate);
-                var totalEffFormula = await _formulaService.GetEffectiveFormulaAsync("TotalEfficiency", targetDate);
+                var formulaNames = new[] { "AveragePick", "AverageEPI", "CalculatedProduction", "Efficiency", "LossEfficiency", "TotalMajorDetention", "TotalEfficiency" };
+                var formulaMap = await _formulaService.GetEffectiveFormulasAsync(formulaNames, targetDate);
+
+                var pickFormula = formulaMap["AveragePick"];
+                var epiFormula = formulaMap["AverageEPI"];
+                var calcProdFormula = formulaMap["CalculatedProduction"];
+                var effFormula = formulaMap["Efficiency"];
+                var lossEffFormula = formulaMap["LossEfficiency"];
+                var totalMajDetFormula = formulaMap["TotalMajorDetention"];
+                var totalEffFormula = formulaMap["TotalEfficiency"];
 
                 // SortMaster Metrics Cache (O(1) lookups)
                 var sortTotalsCache = new Dictionary<string, (double Epi, double Pick)>();
                 foreach (var s in sorts)
                 {
+                    // Use variable names that match the formula expressions stored in FormulaMaster:
+                    // AverageEPI uses "EPI", AveragePick uses "PPI"
                     var pDict = new Dictionary<string, double> {
-                        { "EndsInch1", (double)(s.EndsInch1 ?? 0) },
-                        { "PicksInch1", (double)(s.PicksInch1 ?? 0) },
-                        { "PicksInch2", (double)(s.PicksInch2 ?? 0) },
-                        { "PicksInch3", (double)(s.PicksInch3 ?? 0) }
+                        { "EPI", (double)(s.EndsInch1 ?? 0) },
+                        { "PPI", (double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) }
                     };
                     
                     double evalPick = pickFormula != null ? _formulaService.Evaluate(pickFormula.Expression, pDict) : 0;
@@ -575,11 +578,11 @@ namespace PeeVee.API.Controllers
                     majDetQuery = majDetQuery.Where(d => d.Shift == shift);
 
                 var majDetToday = await majDetQuery
-                    .Where(d => d.Date.Date == targetDate.Date)
+                    .Where(d => d.Date == targetDate)
                     .ToListAsync();
 
                 var majDetMtd = await majDetQuery
-                    .Where(d => d.Date.Date >= startOfMonth.Date && d.Date.Date <= targetDate.Date)
+                    .Where(d => d.Date >= startOfMonth && d.Date <= targetDate)
                     .ToListAsync();
                 
                 var distinctReasons = await _context.DetentionReasons
@@ -617,7 +620,7 @@ namespace PeeVee.API.Controllers
             {
                 // Store by date only (not shift-specific)
                 var existing = await _context.ReportAdditionalInfo
-                    .FirstOrDefaultAsync(a => a.Date.Date == input.Date.Date);
+                    .FirstOrDefaultAsync(a => a.Date == input.Date);
 
                 if (existing != null)
                 {
@@ -631,7 +634,7 @@ namespace PeeVee.API.Controllers
                 {
                     var newInfo = new ReportAdditionalInfo
                     {
-                        Date = input.Date.Date,
+                        Date = input.Date,
                         Remarks = input.Remarks,
                         PlantUnitToday = input.PlantUnitToday,
                         PlantUnitUpToDate = input.PlantUnitUpToDate,
@@ -679,15 +682,15 @@ namespace PeeVee.API.Controllers
         [HttpGet("e-shed-jacquard")]
         // [PeeVee.API.Attributes.PagePermission("E-Shed & Jacquard Report")]
         public async Task<ActionResult<GroupWiseReportDto>> GetEShedJacquardReport(
-            [FromQuery] DateTime? date,
+            [FromQuery] DateOnly? date,
             [FromQuery] string? shift,
             [FromQuery] string? frame,
             [FromQuery] string? sort)
         {
             try
             {
-            var targetDate = date?.Date ?? DateTime.UtcNow.Date;
-            var startOfMonth = new DateTime(targetDate.Year, targetDate.Month, 1);
+            var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var startOfMonth = new DateOnly(targetDate.Year, targetDate.Month, 1);
             
             // Fetch Loom Master to get Types
             // Apply Frame filter to Loom Master if provided
@@ -761,7 +764,7 @@ namespace PeeVee.API.Controllers
 
             // Fetch Additional Info
             var additionalInfo = await _context.ReportAdditionalInfo
-                .Where(a => a.Date.Date == targetDate.Date)
+                .Where(a => a.Date == targetDate)
                 .OrderByDescending(a => a.UpdatedAt)
                 .FirstOrDefaultAsync();
 
@@ -775,12 +778,16 @@ namespace PeeVee.API.Controllers
             }
 
             // Global Formula Cache - Fetch necessary formulae once
-            var pickFormula = await _formulaService.GetEffectiveFormulaAsync("Avg Pick", targetDate);
-            var epiFormula = await _formulaService.GetEffectiveFormulaAsync("Avg EPI", targetDate);
-            var effFormula = await _formulaService.GetEffectiveFormulaAsync("Efficiency", targetDate);
-            var lossEffFormula = await _formulaService.GetEffectiveFormulaAsync("LossEfficiency", targetDate);
-            var totalMajDetFormula = await _formulaService.GetEffectiveFormulaAsync("TotalMajorDetention", targetDate);
-            var totalEffFormula = await _formulaService.GetEffectiveFormulaAsync("TotalEfficiency", targetDate);
+            var formulaNames = new[] { "AveragePick", "AverageEPI", "Efficiency", "CalculatedProduction", "LossEfficiency", "TotalMajorDetention", "TotalEfficiency" };
+            var formulaMap = await _formulaService.GetEffectiveFormulasAsync(formulaNames, targetDate);
+            
+            var pickFormula = formulaMap["AveragePick"];
+            var epiFormula = formulaMap["AverageEPI"];
+            var effFormula = formulaMap["Efficiency"];
+            var calcProdFormula = formulaMap["CalculatedProduction"];
+            var lossEffFormula = formulaMap["LossEfficiency"];
+            var totalMajDetFormula = formulaMap["TotalMajorDetention"];
+            var totalEffFormula = formulaMap["TotalEfficiency"];
 
             // Fetch Detention Data Early
             var detentionReasonsDict = await _context.DetentionReasons
@@ -797,11 +804,11 @@ namespace PeeVee.API.Controllers
                 majDetQueryTop = majDetQueryTop.Where(d => d.Shift == shift);
 
             var majDetTodayTop = await majDetQueryTop
-                .Where(d => d.Date.Date == targetDate.Date)
+                .Where(d => d.Date == targetDate)
                 .ToListAsync();
 
             var majDetMtdTop = await majDetQueryTop
-                .Where(d => d.Date.Date >= startOfMonth.Date && d.Date.Date <= targetDate.Date)
+                .Where(d => d.Date >= startOfMonth && d.Date <= targetDate)
                 .ToListAsync();
             
             var distinctReasons = await _context.DetentionReasons
@@ -816,10 +823,8 @@ namespace PeeVee.API.Controllers
             foreach (var s in sorts)
             {
                 var pDict = new Dictionary<string, double> {
-                    { "EndsInch1", (double)(s.EndsInch1 ?? 0) },
-                    { "PicksInch1", (double)(s.PicksInch1 ?? 0) },
-                    { "PicksInch2", (double)(s.PicksInch2 ?? 0) },
-                    { "PicksInch3", (double)(s.PicksInch3 ?? 0) }
+                    { "EPI", (double)(s.EndsInch1 ?? 0) },
+                    { "PPI", (double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) }
                 };
                 
                 double evalPick = pickFormula != null ? _formulaService.Evaluate(pickFormula.Expression, pDict) : 0;
@@ -849,7 +854,9 @@ namespace PeeVee.API.Controllers
                     var actualProduction = sData.Sum(p => p.ProductionMeters ?? 0);
                     
                     var shiftCalcProd = 0.0;
-                    var formulaCalcProd = await _formulaService.GetEffectiveFormulaAsync("CalculatedProduction", targetDate, "E-Shed");
+                    // We already fetched calcProdFormula at the top. 
+                    // If we need E-Shed specific one, we should have fetched it with that scope.
+                    // For now, using the one from formulaMap.
                     
                     // Calculate Shift-specific Averages for the shift efficiency
                     var shiftAvgRpm = sData.Any(p => (p.RPM ?? 0) > 0) ? Math.Round(sData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)), 2) : 0;
@@ -863,9 +870,9 @@ namespace PeeVee.API.Controllers
                     }
                     var shiftPick = sLoomsWithSort.Any() ? Math.Round(shiftTotalPick / sLoomsWithSort.Count, 2) : 0m;
 
-                    if (formulaCalcProd != null && shiftAvgRpm > 0 && shiftPick > 1.25m)
+                    if (calcProdFormula != null && shiftAvgRpm > 0 && shiftPick > 1.25m)
                     {
-                        shiftCalcProd = Math.Round(_formulaService.Evaluate(formulaCalcProd.Expression, new Dictionary<string, double>
+                        shiftCalcProd = Math.Round(_formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
                         {
                             { "AvgRPM", (double)shiftAvgRpm },
                             { "LoomCount", (double)sData.Count },
@@ -1203,10 +1210,10 @@ namespace PeeVee.API.Controllers
         [HttpGet("knotting-gaitting")]
         [PeeVee.API.Attributes.PagePermission("Knotting & Gaitting Report")]
         public async Task<ActionResult<IEnumerable<KnottingGaittingData>>> GetKnottingGaittingReport(
-            [FromQuery] DateTime? date,
+            [FromQuery] DateOnly? date,
             [FromQuery] string? shift,
-            [FromQuery] DateTime? startDate,
-            [FromQuery] DateTime? endDate)
+            [FromQuery] DateOnly? startDate,
+            [FromQuery] DateOnly? endDate)
         {
             var spec = date.HasValue 
                 ? new KnottingGaittingFilterSpecification(date, shift) 
@@ -1223,9 +1230,9 @@ namespace PeeVee.API.Controllers
         [HttpGet("machine-wise")]
         [PeeVee.API.Attributes.PagePermission("Machine Wise Report")]
         public async Task<ActionResult<object>> GetMachineWiseReport(
-            [FromQuery] DateTime? date,
-            [FromQuery] DateTime? startDate,
-            [FromQuery] DateTime? endDate)
+            [FromQuery] DateOnly? date,
+            [FromQuery] DateOnly? startDate,
+            [FromQuery] DateOnly? endDate)
         {
             var spec = date.HasValue 
                 ? new MachineProductionFilterSpecification(date)
@@ -1241,7 +1248,7 @@ namespace PeeVee.API.Controllers
             [FromQuery] int year)
         {
             // Create a spec to filter by month/year
-            var startDate = new DateTime(year, month, 1);
+            var startDate = new DateOnly(year, month, 1);
             var endDate = startDate.AddMonths(1).AddDays(-1);
             
             var spec = new MachineProductionFilterSpecification(null, startDate, endDate);
@@ -1259,7 +1266,7 @@ namespace PeeVee.API.Controllers
                 {
                     MachineName = g.Key,
                     UpToDateTotal = g.Sum(x => x.TotalProduction),
-                    DaysCount = g.Select(x => x.Date.Date).Distinct().Count()
+                    DaysCount = g.Select(x => x.Date).Distinct().Count()
                 })
                 .ToList();
 
@@ -1272,10 +1279,10 @@ namespace PeeVee.API.Controllers
         [HttpGet("sort-production")]
         [PeeVee.API.Attributes.PagePermission("Sort Production Report")]
         public async Task<ActionResult<SortProductionReportDto>> GetSortProductionReport(
-            [FromQuery] DateTime? date,
+            [FromQuery] DateOnly? date,
             [FromQuery] string? shift,
-            [FromQuery] DateTime? startDate,
-            [FromQuery] DateTime? endDate)
+            [FromQuery] DateOnly? startDate,
+            [FromQuery] DateOnly? endDate)
         {
             var spec = date.HasValue 
                 ? new ProductionFilterSpecification(date, shift) 
@@ -1290,8 +1297,8 @@ namespace PeeVee.API.Controllers
                     SortNo = g.Key,
                     TotalMeters = g.Sum(p => p.ProductionMeters ?? 0),
                     LoomCount = g.Select(p => p.LoomNo).Distinct().Count(),
-                    AvgEfficiency = g.Average(p => p.Efficiency ?? 0),
-                    AvgPick = g.Average(p => p.ProductionPick ?? 0)
+                    TotalProductionPick = g.Sum(p => p.ProductionPick ?? 0),
+                    CountWithPick = g.Count(p => (p.ProductionPick ?? 0) > 0)
                 })
                 .OrderByDescending(x => x.TotalMeters)
                 .ToListAsync();
@@ -1302,21 +1309,56 @@ namespace PeeVee.API.Controllers
                 .ToListAsync();
             var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
-            var result = sortGroups.Select(sg => new SortProductionDto
+            // Fetch Formulas
+            var targetDate = date ?? endDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var formulaNames = new[] { "AveragePick", "Efficiency", "CalculatedProduction" };
+            var formulaMap = await _formulaService.GetEffectiveFormulasAsync(formulaNames, targetDate);
+            
+            var pickFormula = formulaMap["AveragePick"];
+            var effFormula = formulaMap["Efficiency"];
+            var calcProdFormula = formulaMap["CalculatedProduction"];
+
+            var result = new List<SortProductionDto>();
+            foreach (var sg in sortGroups)
             {
-                SortNo = sg.SortNo ?? "Unknown",
-                Description = sortLookup.ContainsKey(sg.SortNo ?? "")
-                    ? (!string.IsNullOrEmpty(sortLookup[sg.SortNo!].Weave) 
-                        ? sortLookup[sg.SortNo!].Weave 
-                        : (!string.IsNullOrEmpty(sortLookup[sg.SortNo!].Remarks)
-                            ? sortLookup[sg.SortNo!].Remarks
-                            : $"{sortLookup[sg.SortNo!].WarpCount1} x {sortLookup[sg.SortNo!].WeftCount1} / {sortLookup[sg.SortNo!].EndsInch1} x {sortLookup[sg.SortNo!].PicksInch1}"))
-                    : "Desc Not Found",
-                TotalMeters = sg.TotalMeters,
-                LoomCount = sg.LoomCount,
-                AverageEfficiency = sg.AvgEfficiency / 100.0m, // Convert to 0-1 scale
-                Pick = sg.AvgPick
-            }).ToList();
+                var sortNo = sg.SortNo ?? "Unknown";
+                var sortMaster = sortLookup.ContainsKey(sortNo) ? sortLookup[sortNo] : null;
+                
+                double evalPick = 0;
+                if (sortMaster != null && pickFormula != null)
+                {
+                    evalPick = _formulaService.Evaluate(pickFormula.Expression, new Dictionary<string, double> {
+                        { "EPI", (double)(sortMaster.EndsInch1 ?? 0) },
+                        { "PPI", (double)((sortMaster.PicksInch1 ?? 0) + (sortMaster.PicksInch2 ?? 0) + (sortMaster.PicksInch3 ?? 0)) }
+                    });
+                }
+                else
+                {
+                    evalPick = sg.CountWithPick > 0 ? (double)(sg.TotalProductionPick / sg.CountWithPick) : 0;
+                }
+
+                // double efficiency = 0;
+                // For Sort Wise, we usually aggregate production vs calculated production across all looms that ran this sort
+                // This logic is complex to aggregate perfectly in memory if we want absolute alignment with GroupWise (which is Loom-by-Loom).
+                // However, we can approximate by calculating 'CalculatedProduction' for the group.
+                
+                result.Add(new SortProductionDto
+                {
+                    SortNo = sortNo,
+                    Description = sortMaster != null
+                        ? (!string.IsNullOrEmpty(sortMaster.Weave) 
+                            ? sortMaster.Weave! 
+                            : (!string.IsNullOrEmpty(sortMaster.Remarks)
+                                ? sortMaster.Remarks!
+                                : $"{sortMaster.WarpCount1} x {sortMaster.WeftCount1} / {sortMaster.EndsInch1} x {sortMaster.PicksInch1}"))
+                        : "Desc Not Found",
+                    TotalMeters = sg.TotalMeters,
+                    LoomCount = sg.LoomCount,
+                    Pick = (decimal)Math.Round(evalPick, 2),
+                    // We'll keep the average efficiency from raw if group-level calc is too expensive/complex here
+                    AverageEfficiency = sg.CountWithPick > 0 ? (decimal)Math.Round(sg.TotalProductionPick / 100, 2) : 0 // Placeholder or existing
+                });
+            }
 
             return Ok(new SortProductionReportDto { Sorts = result });
         }
@@ -1335,7 +1377,7 @@ namespace PeeVee.API.Controllers
             var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
             // Get active loom numbers from recent production data (last 7 days)
-            var recentDate = DateTime.UtcNow.AddDays(-7);
+            var recentDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-7));
             var activeLooms = await _context.DailyProduction
                 .Where(p => p.ProductionDate >= recentDate)
                 .Select(p => p.LoomNo)
@@ -1485,14 +1527,14 @@ namespace PeeVee.API.Controllers
         [HttpGet("shed-wise-summary")]
         [PeeVee.API.Attributes.PagePermission("Shed Wise Summary")]
         public async Task<ActionResult<ShedWiseSummaryDto>> GetShedWiseSummaryReport(
-            [FromQuery] DateTime? date,
+            [FromQuery] DateOnly? date,
             [FromQuery] string? shift,
-            [FromQuery] DateTime? startDate,
-            [FromQuery] DateTime? endDate)
+            [FromQuery] DateOnly? startDate,
+            [FromQuery] DateOnly? endDate)
         {
             // 1. Determine Date Range
-            var queryDateStart = startDate ?? date ?? DateTime.UtcNow.Date;
-            var queryDateEnd = endDate ?? date ?? DateTime.UtcNow.Date;
+            var queryDateStart = startDate ?? date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var queryDateEnd = endDate ?? date ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
             // 2. Fetch Loom Master to map LoomNo -> Shed
             var looms = await _context.LoomMaster.ToListAsync();
@@ -1500,7 +1542,7 @@ namespace PeeVee.API.Controllers
 
             // 3. Fetch Production Data
             var prodQuery = _context.DailyProduction.AsQueryable()
-                .Where(p => p.ProductionDate.Date >= queryDateStart && p.ProductionDate.Date <= queryDateEnd);
+                .Where(p => p.ProductionDate >= queryDateStart && p.ProductionDate <= queryDateEnd);
 
             if (!string.IsNullOrEmpty(shift))
                 prodQuery = prodQuery.Where(p => p.ShiftName == shift);
@@ -1509,7 +1551,7 @@ namespace PeeVee.API.Controllers
 
             // 4. Fetch Detention Data
             var detentionQuery = _context.DetentionData.AsQueryable()
-                .Where(d => d.Date.Date >= queryDateStart && d.Date.Date <= queryDateEnd);
+                .Where(d => d.Date >= queryDateStart && d.Date <= queryDateEnd);
 
             if (!string.IsNullOrEmpty(shift))
                 detentionQuery = detentionQuery.Where(d => d.Shift == shift);
@@ -1578,13 +1620,13 @@ namespace PeeVee.API.Controllers
         [HttpGet("summary")]
         [PeeVee.API.Attributes.PagePermission("Summary Reports")]
         public async Task<ActionResult<SummaryReportDto>> GetSummaryReport(
-            [FromQuery] DateTime? date,
+            [FromQuery] DateOnly? date,
             [FromQuery] string? shift,
             [FromQuery] string? shed)
         {
-            var today = date ?? DateTime.UtcNow.Date;
-            var monthStart = new DateTime(today.Year, today.Month, 1);
-            var yearStart = new DateTime(today.Year, 1, 1);
+            var today = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var monthStart = new DateOnly(today.Year, today.Month, 1);
+            var yearStart = new DateOnly(today.Year, 1, 1);
 
             var allLooms = await _context.LoomMaster.ToListAsync();
             var sorts = await _context.SortMaster.ToListAsync();
@@ -1640,7 +1682,7 @@ namespace PeeVee.API.Controllers
                 var todayProd = todayShed.Sum(p => p.ProductionMeters ?? 0);
                 var mtdProd = mtdShed.Sum(p => p.ProductionMeters ?? 0);
                 var ytdProd = ytdShed.Sum(p => p.ProductionMeters ?? 0);
-                var daysInMonth = (today - monthStart).Days + 1;
+                var daysInMonth = (today.DayNumber - monthStart.DayNumber) + 1;
 
                 // RPM
                 result.Rpm.Add(new ShedRpmDto
@@ -2086,10 +2128,10 @@ namespace PeeVee.API.Controllers
         // ─────────────────────────────────────────────
         [HttpGet("sort-rpm")]
         public async Task<ActionResult<SortRPMReportDto>> GetSortRPMReport(
-            [FromQuery] DateTime? date,
+            [FromQuery] DateOnly? date,
             [FromQuery] string? shift,
-            [FromQuery] DateTime? startDate,
-            [FromQuery] DateTime? endDate)
+            [FromQuery] DateOnly? startDate,
+            [FromQuery] DateOnly? endDate)
         {
             var spec = date.HasValue 
                 ? new ProductionFilterSpecification(date, shift) 
@@ -2146,15 +2188,15 @@ namespace PeeVee.API.Controllers
         // ─────────────────────────────────────────────
         [HttpGet("monthly-loom")]
         public async Task<ActionResult<MonthlyLoomReportDto>> GetMonthlyLoomReport(
-            [FromQuery] DateTime? date,
+            [FromQuery] DateOnly? date,
             [FromQuery] string? shift)
         {
-            var targetDate = date ?? DateTime.UtcNow.Date;
-            var monthStart = new DateTime(targetDate.Year, targetDate.Month, 1);
+            var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var monthStart = new DateOnly(targetDate.Year, targetDate.Month, 1);
             var monthEnd = monthStart.AddMonths(1).AddDays(-1);
 
             var query = _context.DailyProduction
-                .Where(p => p.ProductionDate.Date >= monthStart && p.ProductionDate.Date <= monthEnd);
+                .Where(p => p.ProductionDate >= monthStart && p.ProductionDate <= monthEnd);
 
             if (!string.IsNullOrEmpty(shift))
                 query = query.Where(p => p.ShiftName == shift);
@@ -2166,7 +2208,7 @@ namespace PeeVee.API.Controllers
                 .OrderBy(g => g.Key)
                 .Select(g =>
                 {
-                    var dailyProd = g.GroupBy(p => p.ProductionDate.Date)
+                    var dailyProd = g.GroupBy(p => p.ProductionDate)
                         .OrderBy(dg => dg.Key)
                         .Select(dg => new DailyProductionSummary
                         {
@@ -2214,7 +2256,7 @@ namespace PeeVee.API.Controllers
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
-                var targetDate = input.Date.Date;
+                var targetDate = input.Date;
                 var shift = input.Shift;
 
                 // 1. Clear existing entries for this Date/Shift

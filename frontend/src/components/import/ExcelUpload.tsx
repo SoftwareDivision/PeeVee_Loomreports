@@ -6,12 +6,12 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { parseExcelFile } from '@/utils/excelParser';
 import { parseCSVFile } from '@/utils/csvParser';
-import { uploadProductionData } from '@/services/productionService';
+import { uploadBulkProductionData } from '@/services/productionService';
 import type { ExcelImportResult } from '@/types';
 import { toast } from 'sonner';
 
 interface ExcelUploadProps {
-  onImportComplete?: (result: ExcelImportResult) => void;
+  onImportComplete?: (results: ExcelImportResult[]) => void;
   validationRules?: string[];
 }
 
@@ -19,7 +19,7 @@ export function ExcelUpload({ onImportComplete, validationRules }: ExcelUploadPr
   const [isDragActive, setIsDragActive] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [result, setResult] = useState<ExcelImportResult | null>(null);
+  const [results, setResults] = useState<ExcelImportResult[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
@@ -39,43 +39,48 @@ export function ExcelUpload({ onImportComplete, validationRules }: ExcelUploadPr
     e.stopPropagation();
   }, []);
 
-  const processFile = async (file: File) => {
-    const isCSV = file.name.endsWith('.csv');
-    const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
-
-    if (!isCSV && !isExcel) {
-      setResult({
-        success: false,
-        filename: file.name,
-        parsedDate: '',
-        parsedShift: 'A',
-        rowsImported: 0,
-        errors: [{ row: 0, message: 'Please upload a CSV or Excel file (.csv, .xlsx, or .xls)' }],
-        preview: [],
-      });
-      return;
-    }
-
+  const processFiles = async (files: FileList | File[]) => {
     setIsProcessing(true);
-    try {
-      const importResult = isCSV
-        ? await parseCSVFile(file)
-        : await parseExcelFile(file);
-      setResult(importResult);
-      onImportComplete?.(importResult);
-    } catch (err) {
-      setResult({
-        success: false,
-        filename: file.name,
-        parsedDate: '',
-        parsedShift: 'A',
-        rowsImported: 0,
-        errors: [{ row: 0, message: 'Failed to process file' }],
-        preview: [],
-      });
-    } finally {
-      setIsProcessing(false);
+    const newResults: ExcelImportResult[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const isCSV = file.name.endsWith('.csv');
+      const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
+
+      if (!isCSV && !isExcel) {
+        newResults.push({
+          success: false,
+          filename: file.name,
+          parsedDate: '',
+          parsedShift: 'A',
+          rowsImported: 0,
+          errors: [{ row: 0, message: 'Please upload a CSV or Excel file (.csv, .xlsx, or .xls)' }],
+          preview: [],
+        });
+        continue;
+      }
+
+      try {
+        const importResult = isCSV
+          ? await parseCSVFile(file)
+          : await parseExcelFile(file);
+        newResults.push(importResult);
+      } catch (err) {
+        newResults.push({
+          success: false,
+          filename: file.name,
+          parsedDate: '',
+          parsedShift: 'A',
+          rowsImported: 0,
+          errors: [{ row: 0, message: 'Failed to process file' }],
+          preview: [],
+        });
+      }
     }
+
+    setResults(prev => [...prev, ...newResults]);
+    setIsProcessing(false);
   };
 
   const handleDrop = useCallback((e: React.DragEvent) => {
@@ -83,41 +88,50 @@ export function ExcelUpload({ onImportComplete, validationRules }: ExcelUploadPr
     e.stopPropagation();
     setIsDragActive(false);
 
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      processFile(file);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      processFiles(e.dataTransfer.files);
     }
   }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      processFile(file);
+    if (e.target.files && e.target.files.length > 0) {
+      processFiles(e.target.files);
     }
   };
 
   const handleClear = () => {
-    setResult(null);
+    setResults([]);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveFile = (index: number) => {
+    setResults(prev => prev.filter((_, i) => i !== index));
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
 
   const handleConfirmImport = async () => {
-    if (!result || !result.success || result.preview.length === 0) {
-      return;
-    }
+    const validResults = results.filter(r => r.success && r.preview.length > 0);
+    if (validResults.length === 0) return;
 
     setIsUploading(true);
+
     try {
-      const response = await uploadProductionData(result.filename, result.preview);
-      toast.success('Data uploaded successfully!', {
-        description: `${response.count} records saved to database`,
-      });
+      const payload = validResults.map(r => ({
+        fileName: r.filename,
+        data: r.preview
+      }));
+
+      await uploadBulkProductionData(payload);
+
+      onImportComplete?.(results);
       handleClear();
     } catch (error: any) {
-      toast.error('Upload failed', {
-        description: error.message || 'Failed to save data to database',
+      toast.error(`Bulk upload failed`, {
+        description: error.message || 'Database constraints or validation failed',
       });
     } finally {
       setIsUploading(false);
@@ -133,7 +147,7 @@ export function ExcelUpload({ onImportComplete, validationRules }: ExcelUploadPr
       <GlassCard className="p-6">
         <h3 className="text-lg font-semibold text-foreground mb-4">Import Production Data</h3>
 
-        {!result && (
+        {results.length === 0 && (
           <div
             className={cn(
               'dropzone',
@@ -148,6 +162,7 @@ export function ExcelUpload({ onImportComplete, validationRules }: ExcelUploadPr
             <input
               ref={fileInputRef}
               type="file"
+              multiple
               accept=".xlsx,.xls,.csv"
               className="hidden"
               onChange={handleFileChange}
@@ -156,13 +171,13 @@ export function ExcelUpload({ onImportComplete, validationRules }: ExcelUploadPr
             {isProcessing ? (
               <div className="flex flex-col items-center gap-3">
                 <div className="animate-spin h-10 w-10 border-4 border-primary border-t-transparent rounded-full" />
-                <p className="text-sm text-muted-foreground">Processing file...</p>
+                <p className="text-sm text-muted-foreground">Processing files...</p>
               </div>
             ) : (
               <>
                 <Upload className="h-12 w-12 text-primary/60 mx-auto mb-4" />
                 <p className="text-lg font-medium text-foreground mb-2">
-                  Drop your CSV or Excel file here
+                  Drop your CSV or Excel files here
                 </p>
                 <p className="text-sm text-muted-foreground mb-4">
                   or click to browse
@@ -176,113 +191,103 @@ export function ExcelUpload({ onImportComplete, validationRules }: ExcelUploadPr
           </div>
         )}
 
-        {result && (
+        {results.length > 0 && (
           <div className="space-y-4">
-            {/* File Info */}
-            <div className={cn(
-              'flex items-center gap-4 p-4 rounded-xl',
-              result.success ? 'bg-success/10' : 'bg-destructive/10'
-            )}>
-              <FileSpreadsheet className={cn(
-                'h-10 w-10',
-                result.success ? 'text-success' : 'text-destructive'
-              )} />
-              <div className="flex-1">
-                <p className="font-medium text-foreground">{result.filename}</p>
-                <p className="text-sm text-muted-foreground">
-                  {result.parsedDate && `Date: ${result.parsedDate} • Shift: ${result.parsedShift}`}
-                </p>
-              </div>
-              <Button variant="ghost" size="icon" onClick={handleClear}>
-                <X className="h-5 w-5" />
+            <div className="flex justify-between items-center bg-accent/30 p-2 rounded-lg mb-2">
+              <span className="text-sm font-medium">{results.length} File(s) Selected</span>
+              <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                Add More Files
               </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={handleFileChange}
+              />
             </div>
 
-            {/* Status */}
-            <div className={cn(
-              'flex items-center gap-2 p-3 rounded-lg',
-              result.success ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'
-            )}>
-              {result.success ? (
-                <>
-                  <CheckCircle2 className="h-5 w-5" />
-                  <span className="font-medium">
-                    Successfully imported {result.rowsImported} rows
-                  </span>
-                </>
-              ) : (
-                <>
-                  <AlertCircle className="h-5 w-5" />
-                  <span className="font-medium">Import failed</span>
-                </>
-              )}
-            </div>
-
-            {/* Errors */}
-            {result.errors.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-destructive">Errors:</p>
-                <div className="max-h-40 overflow-y-auto space-y-1">
-                  {result.errors.map((error, idx) => (
-                    <div
-                      key={idx}
-                      className="text-sm text-destructive bg-destructive/5 px-3 py-2 rounded-lg"
-                    >
-                      {error.row > 0 && <span className="font-medium">Row {error.row}: </span>}
-                      {error.message}
+            <div className="max-h-[400px] overflow-y-auto space-y-4 pr-2">
+              {results.map((result, index) => (
+                <div key={index} className="border border-border/50 rounded-lg p-4 bg-background/50">
+                  {/* File Info */}
+                  <div className={cn(
+                    'flex items-center gap-4 p-3 rounded-lg mb-3',
+                    result.success ? 'bg-success/10' : 'bg-destructive/10'
+                  )}>
+                    <FileSpreadsheet className={cn(
+                      'h-8 w-8',
+                      result.success ? 'text-success' : 'text-destructive'
+                    )} />
+                    <div className="flex-1">
+                      <p className="font-medium text-foreground break-all">{result.filename}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {result.parsedDate && `Date: ${result.parsedDate} • Shift: ${result.parsedShift}`}
+                      </p>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleRemoveFile(index)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
 
-            {/* Preview */}
-            {result.preview.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-foreground">Preview (first 5 rows):</p>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border">
-                        <th className="px-2 py-2 text-left text-muted-foreground">Loom</th>
-                        <th className="px-2 py-2 text-left text-muted-foreground">Sort</th>
-                        <th className="px-2 py-2 text-right text-muted-foreground">Meter</th>
-                        <th className="px-2 py-2 text-right text-muted-foreground">Efficiency</th>
-                        <th className="px-2 py-2 text-right text-muted-foreground">RPM</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {result.preview.slice(0, 5).map((row) => (
-                        <tr key={row.id} className="border-b border-border/50">
-                          <td className="px-2 py-2">{row.loomNo}</td>
-                          <td className="px-2 py-2">{row.sortNo}</td>
-                          <td className="px-2 py-2 text-right">{row.meter}</td>
-                          <td className="px-2 py-2 text-right">{(row.efficiency * 100).toFixed(1)}%</td>
-                          <td className="px-2 py-2 text-right">{row.rpmCalculated.toFixed(1)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  {/* Status */}
+                  <div className={cn(
+                    'flex items-center gap-2 text-sm',
+                    result.success ? 'text-success' : 'text-destructive'
+                  )}>
+                    {result.success ? (
+                      <>
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Successfully parsed {result.rowsImported} rows</span>
+                      </>
+                    ) : (
+                      <>
+                        <AlertCircle className="h-4 w-4" />
+                        <span>Parse failed</span>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Errors */}
+                  {result.errors.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      <p className="text-xs font-semibold text-destructive">Errors:</p>
+                      <div className="max-h-24 overflow-y-auto space-y-1">
+                        {result.errors.map((error, idx) => (
+                          <div
+                            key={idx}
+                            className="text-xs text-destructive bg-destructive/5 px-2 py-1 rounded"
+                          >
+                            {error.row > 0 && <span className="font-medium">Row {error.row}: </span>}
+                            {error.message}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              ))}
+            </div>
 
             {/* Actions */}
-            <div className="flex gap-3 pt-2">
+            <div className="flex gap-3 pt-4 border-t border-border">
               <Button variant="outline" onClick={handleClear} className="flex-1" disabled={isUploading}>
-                Upload Another
+                Clear All
               </Button>
-              {result.success && (
-                <Button className="flex-1" onClick={handleConfirmImport} disabled={isUploading}>
-                  {isUploading ? 'Uploading...' : 'Confirm Import'}
-                </Button>
-              )}
+              <Button
+                className="flex-1"
+                onClick={handleConfirmImport}
+                disabled={isUploading || !results.some(r => r.success)}
+              >
+                {isUploading ? 'Uploading...' : 'Confirm Upload Validation & Import'}
+              </Button>
             </div>
           </div>
         )}
 
         {validationRules && validationRules.length > 0 && (
-          <div className="bg-muted/30 border rounded-lg p-4 mt-4">
+          <div className="bg-muted/30 border rounded-lg p-4 mt-6">
             <h4 className="flex items-center gap-2 text-sm font-semibold mb-2 text-foreground">
               <AlertCircle className="h-4 w-4 text-primary" />
               Validation Rules

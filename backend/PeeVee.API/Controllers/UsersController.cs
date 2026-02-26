@@ -60,7 +60,7 @@ namespace PeeVee.API.Controllers
                 Name = user.Name,
                 Email = user.Email,
                 RoleId = user.RoleId,
-                RoleName = user.Role?.Name,
+                RoleName = user.Role?.Name ?? "No Role",
                 Status = user.Status,
                 LastActive = user.LastActive
             };

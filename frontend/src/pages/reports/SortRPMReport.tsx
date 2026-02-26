@@ -39,10 +39,10 @@ export default function SortRPMReport() {
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
+  const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: startOfMonth(new Date()),
-    to: endOfMonth(new Date())
+    from: startOfMonth(getUtcNow()),
+    to: endOfMonth(getUtcNow())
   });
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -62,7 +62,7 @@ export default function SortRPMReport() {
         const end = dateRange.to ? format(dateRange.to, 'yyyy-MM-dd') : start;
         queryParams = `startDate=${start}&endDate=${end}`;
       } else {
-        queryParams = `date=${format(new Date(), 'yyyy-MM-dd')}`;
+        queryParams = `date=${getUtcPayloadDateString(getUtcNow())}`;
       }
 
       const res = await api.get(`/api/Reports/sort-rpm?${queryParams}`);

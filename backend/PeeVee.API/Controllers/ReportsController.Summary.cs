@@ -17,22 +17,22 @@ namespace PeeVee.API.Controllers
         [HttpGet("averages")]
         [PeeVee.API.Attributes.PagePermission("Average Reports")]
         public async Task<ActionResult<AverageReportDto>> GetAverageReport(
-            [FromQuery] DateTime? date, 
+            [FromQuery] DateOnly? date, 
             [FromQuery] string? shift,
-            [FromQuery] DateTime? startDate,
-            [FromQuery] DateTime? endDate)
+            [FromQuery] DateOnly? startDate,
+            [FromQuery] DateOnly? endDate)
         {
             var query = _context.DailyProduction.AsQueryable();
 
             if (date.HasValue)
-                query = query.Where(p => p.ProductionDate.Date == date.Value.Date);
+                query = query.Where(p => p.ProductionDate == date.Value);
             else if (startDate.HasValue && endDate.HasValue)
-                query = query.Where(p => p.ProductionDate.Date >= startDate.Value.Date 
-                                      && p.ProductionDate.Date <= endDate.Value.Date);
+                query = query.Where(p => p.ProductionDate >= startDate.Value 
+                                      && p.ProductionDate <= endDate.Value);
             else if (startDate.HasValue)
-                query = query.Where(p => p.ProductionDate.Date >= startDate.Value.Date);
+                query = query.Where(p => p.ProductionDate >= startDate.Value);
             else if (endDate.HasValue)
-                query = query.Where(p => p.ProductionDate.Date <= endDate.Value.Date);
+                query = query.Where(p => p.ProductionDate <= endDate.Value);
 
             if (!string.IsNullOrEmpty(shift))
                 query = query.Where(p => p.ShiftName == shift);

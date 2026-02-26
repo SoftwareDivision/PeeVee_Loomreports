@@ -29,11 +29,53 @@ namespace PeeVee.API.Controllers
 
         // GET: api/Production
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<DailyProduction>>> GetProductions([FromQuery] DateTime? date, [FromQuery] string? shift)
+        public async Task<ActionResult<IEnumerable<DailyProduction>>> GetProductions([FromQuery] DateOnly? date, [FromQuery] string? shift)
         {
             var spec = new ProductionFilterSpecification(date, shift);
             var productions = await _productionRepo.ListAsync(spec);
             return Ok(productions);
+        }
+
+        // DEBUG: api/Production/debug-state
+        [HttpGet("debug-state")]
+        [AllowAnonymous]
+        public async Task<ActionResult> GetDebugState()
+        {
+            var importHistory = await _context.ImportHistories
+                .OrderByDescending(h => h.ImportedAt)
+                .ToListAsync();
+            
+            var productionCount = await _context.DailyProduction.CountAsync();
+            
+            var recentProductions = await _context.DailyProduction
+                .OrderByDescending(p => p.CreatedAt)
+                .Take(10)
+                .ToListAsync();
+
+            return Ok(new
+            {
+                importHistoryCount = importHistory.Count,
+                importHistory = importHistory.Select(h => new { h.FileName, h.ImportedAt }).ToList(),
+                productionCount = productionCount,
+                recentProductions = recentProductions.Select(p => new { 
+                    p.ProductionDate, 
+                    p.ShiftName, 
+                    p.LoomNo, 
+                    p.CreatedAt 
+                }).ToList()
+            });
+        }
+
+        // DEBUG: api/Production/clear-import-history
+        [HttpPost("clear-import-history")]
+        [AllowAnonymous]
+        public async Task<ActionResult> ClearImportHistory()
+        {
+            var count = await _context.ImportHistories.CountAsync();
+            _context.ImportHistories.RemoveRange(_context.ImportHistories);
+            await _context.SaveChangesAsync();
+            
+            return Ok(new { message = $"Cleared {count} import history records" });
         }
 
         // POST: api/Production/upload
@@ -60,16 +102,20 @@ namespace PeeVee.API.Controllers
 
             var uploadedSorts = productions
                 .Where(p => !string.IsNullOrWhiteSpace(p.SortNo))
-                .Select(p => p.SortNo.Trim())
+                .Select(p => p.SortNo!.Trim())
                 .Distinct()
                 .ToList();
 
-            var validSorts = await _context.SortMaster
-                .Where(s => uploadedSorts.Contains(s.SortNo))
+            var allDbSorts = await _context.SortMaster
                 .Select(s => s.SortNo)
                 .ToListAsync();
 
-            var invalidSorts = uploadedSorts.Except(validSorts, StringComparer.OrdinalIgnoreCase).ToList();
+            var validSortsCleaned = allDbSorts
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim())
+                .ToList();
+
+            var invalidSorts = uploadedSorts.Except(validSortsCleaned, StringComparer.OrdinalIgnoreCase).ToList();
             if (invalidSorts.Any())
             {
                 return BadRequest($"Sort No/Style not present in Sort Master: {string.Join(", ", invalidSorts)}");
@@ -97,7 +143,7 @@ namespace PeeVee.API.Controllers
                     // Validation: Cannot import data for the currently running shift
                     // We only check this if the data is being uploaded for TODAY.
                     // If uploading for past dates, it's allowed.
-                    if (date.Date == DateTime.Today)
+                    if (date == DateOnly.FromDateTime(DateTime.Today))
                     {
                         var shiftMaster = await _context.ShiftMaster.FirstOrDefaultAsync(s => s.ShiftName == shiftName);
                         if (shiftMaster != null && shiftMaster.StartTime.HasValue && shiftMaster.EndTime.HasValue)
@@ -146,7 +192,9 @@ namespace PeeVee.API.Controllers
 
                 await _context.SaveChangesAsync();
                 
-                // Log the import to prevent duplicate file uploads in the future
+                await transaction.CommitAsync();
+                
+                // Log the import to prevent duplicate file uploads in the future - only after successful commit
                 _context.ImportHistories.Add(new ImportHistory
                 {
                     FileName = request.FileName,
@@ -154,10 +202,134 @@ namespace PeeVee.API.Controllers
                 });
                 await _context.SaveChangesAsync();
 
-                await transaction.CommitAsync();
-                
                 await _audit.LogAsync("Import", $"Uploaded {productions.Count} production records for {groups.Count} shift(s)");
                 return Ok(new { count = productions.Count, message = "Production data uploaded successfully" });
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
+        }
+
+        // POST: api/Production/upload-bulk
+        [HttpPost("upload-bulk")]
+        public async Task<ActionResult> UploadBulkProduction(List<ProductionUploadRequestDto> requests)
+        {
+            if (requests == null || !requests.Any())
+            {
+                return BadRequest("No files provided");
+            }
+
+            var allProductions = new List<DailyProduction>();
+            var fileNamesToLog = new List<string>();
+
+            foreach (var req in requests)
+            {
+                if (req.Productions == null || !req.Productions.Any())
+                {
+                    return BadRequest($"No data provided in file {req.FileName}");
+                }
+                if (string.IsNullOrWhiteSpace(req.FileName))
+                {
+                    return BadRequest("A filename is missing.");
+                }
+
+                if (await _context.ImportHistories.AnyAsync(h => h.FileName == req.FileName))
+                {
+                    return BadRequest($"The file '{req.FileName}' has already been imported. Please do not upload duplicate files.");
+                }
+
+                allProductions.AddRange(req.Productions);
+                fileNamesToLog.Add(req.FileName);
+            }
+
+            var uploadedSorts = allProductions
+                .Where(p => !string.IsNullOrWhiteSpace(p.SortNo))
+                .Select(p => p.SortNo!.Trim())
+                .Distinct()
+                .ToList();
+
+            var allDbSorts = await _context.SortMaster
+                .Select(s => s.SortNo)
+                .ToListAsync();
+
+            var validSortsCleaned = allDbSorts
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim())
+                .ToList();
+
+            var invalidSorts = uploadedSorts.Except(validSortsCleaned, StringComparer.OrdinalIgnoreCase).ToList();
+            if (invalidSorts.Any())
+            {
+                return BadRequest($"Sort No/Style not present in Sort Master: {string.Join(", ", invalidSorts)}");
+            }
+
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try 
+            {
+                var groups = allProductions.GroupBy(p => new { p.ProductionDate, p.ShiftName }).ToList();
+                
+                foreach (var group in groups)
+                {
+                    var date = group.Key.ProductionDate;
+                    var shiftName = group.Key.ShiftName;
+
+                    if (date == DateOnly.FromDateTime(DateTime.Today))
+                    {
+                        var shiftMaster = await _context.ShiftMaster.FirstOrDefaultAsync(s => s.ShiftName == shiftName);
+                        if (shiftMaster != null && shiftMaster.StartTime.HasValue && shiftMaster.EndTime.HasValue)
+                        {
+                            var now = DateTime.Now.TimeOfDay;
+                            var start = shiftMaster.StartTime.Value;
+                            var end = shiftMaster.EndTime.Value;
+                            bool isRunning = false;
+
+                            if (start <= end)
+                            {
+                                if (now >= start && now <= end) isRunning = true;
+                            }
+                            else
+                            {
+                                if (now >= start || now <= end) isRunning = true;
+                            }
+
+                            if (isRunning)
+                            {
+                                return BadRequest($"Cannot import data for currently running shift: {shiftName}");
+                            }
+                        }
+                    }
+
+                    var existing = await _context.DailyProduction
+                        .Where(p => p.ProductionDate == date && p.ShiftName == shiftName)
+                        .ToListAsync();
+                    
+                    if (existing.Any())
+                    {
+                        _context.DailyProduction.RemoveRange(existing);
+                    }
+                    
+                    await _context.DailyProduction.AddRangeAsync(group.ToList());
+                }
+
+                await _context.SaveChangesAsync();
+                
+                await transaction.CommitAsync();
+                
+                // Log the import to prevent duplicate file uploads in the future - only after successful commit
+                foreach (var fileName in fileNamesToLog)
+                {
+                    _context.ImportHistories.Add(new ImportHistory
+                    {
+                        FileName = fileName,
+                        ImportedAt = DateTime.UtcNow
+                    });
+                }
+                await _context.SaveChangesAsync();
+                
+                await _audit.LogAsync("Import", $"Uploaded {allProductions.Count} production records for {groups.Count} shift(s) from {fileNamesToLog.Count} files");
+                return Ok(new { count = allProductions.Count, message = "Production data uploaded successfully" });
             }
             catch (Exception ex)
             {

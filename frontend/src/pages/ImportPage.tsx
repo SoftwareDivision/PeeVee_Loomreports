@@ -61,19 +61,16 @@ export default function ImportPage() {
     fetchProductions();
   }, [dateFilter, shiftFilter]);
 
-  const handleImportComplete = (result: ExcelImportResult) => {
-    if (result.success) {
-      toast.success(`Successfully imported ${result.rowsImported} production records`, {
-        description: `Date: ${result.parsedDate} • Shift: ${result.parsedShift}`,
-      });
-      // Refresh list if the imported date matches current filter
-      if (result.parsedDate.split('T')[0] === dateFilter) {
-        fetchProductions();
-      }
-    } else {
-      toast.error('Import failed', {
-        description: result.errors[0]?.message || 'Unknown error occurred',
-      });
+  const handleImportComplete = (results: ExcelImportResult[]) => {
+    const successCount = results.filter(r => r.success).length;
+    const failCount = results.length - successCount;
+
+    if (successCount > 0) {
+      toast.success(`Successfully imported data from ${successCount} file(s)`);
+      fetchProductions();
+    }
+    if (failCount > 0) {
+      toast.error(`Failed to import ${failCount} file(s)`);
     }
   };
 

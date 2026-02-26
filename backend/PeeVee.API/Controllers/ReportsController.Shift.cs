@@ -16,10 +16,10 @@ namespace PeeVee.API.Controllers
         // ─────────────────────────────────────────────
         [HttpGet("shift-wise")]
         [PeeVee.API.Attributes.PagePermission("Reports Dashboard")]
-        public async Task<ActionResult<ShiftWiseReportDto>> GetShiftWiseReport([FromQuery] DateTime? date)
+        public async Task<ActionResult<ShiftWiseReportDto>> GetShiftWiseReport([FromQuery] DateOnly? date)
         {
-            var today = date ?? DateTime.UtcNow.Date;
-            var monthStart = new DateTime(today.Year, today.Month, 1);
+            var today = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var monthStart = new DateOnly(today.Year, today.Month, 1);
             
             // Fetch all shifts
             var shifts = await _context.ShiftMaster
@@ -32,22 +32,25 @@ namespace PeeVee.API.Controllers
 
             // Fetch Today's raw data (only looms with ProductionMeters > 0)
             var todayRaw = await _context.DailyProduction
-                .Where(p => p.ProductionDate.Date == today && (p.ProductionMeters ?? 0) > 0)
+                .Where(p => p.ProductionDate == today && (p.ProductionMeters ?? 0) > 0)
                 .ToListAsync();
 
             // Fetch MTD raw data (only looms with ProductionMeters > 0)
             var mtdRaw = await _context.DailyProduction
-                .Where(p => p.ProductionDate.Date >= monthStart && p.ProductionDate.Date <= today && (p.ProductionMeters ?? 0) > 0)
+                .Where(p => p.ProductionDate >= monthStart && p.ProductionDate <= today && (p.ProductionMeters ?? 0) > 0)
                 .ToListAsync();
 
             // Global Formula Cache - Fetch necessary formulae once
-            var pickFormula = await _formulaService.GetEffectiveFormulaAsync("Avg Pick", today);
-            var epiFormula = await _formulaService.GetEffectiveFormulaAsync("Avg EPI", today);
-            var effFormula = await _formulaService.GetEffectiveFormulaAsync("Efficiency", today);
-            var calcProdFormula = await _formulaService.GetEffectiveFormulaAsync("CalculatedProduction", today);
-            var lossEffFormula = await _formulaService.GetEffectiveFormulaAsync("LossEfficiency", today);
-            var totalMajDetFormula = await _formulaService.GetEffectiveFormulaAsync("TotalMajorDetention", today);
-            var totalEffFormula = await _formulaService.GetEffectiveFormulaAsync("TotalEfficiency", today);
+            var formulaNames = new[] { "AveragePick", "AverageEPI", "Efficiency", "CalculatedProduction", "LossEfficiency", "TotalMajorDetention", "TotalEfficiency" };
+            var formulaMap = await _formulaService.GetEffectiveFormulasAsync(formulaNames, today);
+            
+            var pickFormula = formulaMap["AveragePick"];
+            var epiFormula = formulaMap["AverageEPI"];
+            var effFormula = formulaMap["Efficiency"];
+            var calcProdFormula = formulaMap["CalculatedProduction"];
+            var lossEffFormula = formulaMap["LossEfficiency"];
+            var totalMajDetFormula = formulaMap["TotalMajorDetention"];
+            var totalEffFormula = formulaMap["TotalEfficiency"];
 
             // Fetch Detention Data Early
             var detentionReasonsDict = await _context.DetentionReasons
@@ -55,22 +58,22 @@ namespace PeeVee.API.Controllers
                 .ToDictionaryAsync(r => r.Id, r => r);
 
             var majDetTodayTop = await _context.MajorDetentionEntries
-                .Where(d => d.Date.Date == today)
+                .Where(d => d.Date == today)
                 .ToListAsync();
 
             var majDetMtdTop = await _context.MajorDetentionEntries
-                .Where(d => d.Date.Date >= monthStart && d.Date.Date <= today)
+                .Where(d => d.Date >= monthStart && d.Date <= today)
                 .ToListAsync();
 
             // SortMaster Metrics Cache (O(1) lookups)
             var sortTotalsCache = new Dictionary<string, (double Epi, double Pick)>();
             foreach (var s in sortLookup.Values)
             {
+                // Use variable names matching formula expressions in FormulaMaster:
+                // AverageEPI uses "EPI", AveragePick uses "PPI"
                 var pDict = new Dictionary<string, double> {
-                    { "EndsInch1", (double)(s.EndsInch1 ?? 0) },
-                    { "PicksInch1", (double)(s.PicksInch1 ?? 0) },
-                    { "PicksInch2", (double)(s.PicksInch2 ?? 0) },
-                    { "PicksInch3", (double)(s.PicksInch3 ?? 0) }
+                    { "EPI", (double)(s.EndsInch1 ?? 0) },
+                    { "PPI", (double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) }
                 };
                 
                 double evalPick = pickFormula != null ? _formulaService.Evaluate(pickFormula.Expression, pDict) : 0;

@@ -9,16 +9,16 @@ namespace PeeVee.API.Models.Domain
         public int Id { get; set; }
 
         [Required]
-        public string Name { get; set; }
+        public required string Name { get; set; }
 
         [Required]
-        public string Email { get; set; }
+        public required string Email { get; set; }
 
         [Required]
-        public string PasswordHash { get; set; }
+        public required string PasswordHash { get; set; }
 
         [Required]
-        public string Status { get; set; }
+        public required string Status { get; set; }
 
         public DateTime LastActive { get; set; }
 
@@ -27,6 +27,6 @@ namespace PeeVee.API.Models.Domain
         public int? RoleId { get; set; }
 
         [ForeignKey("RoleId")]
-        public virtual Roles Role { get; set; }
+        public virtual Roles Role { get; set; } = null!;
     }
 }

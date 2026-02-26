@@ -9,7 +9,7 @@ namespace PeeVee.API.Models.Domain
 
         [Required]
         [MaxLength(100)]
-        public string ReasonName { get; set; }
+        public required string ReasonName { get; set; }
 
         public int Sequence { get; set; } // For column ordering
 

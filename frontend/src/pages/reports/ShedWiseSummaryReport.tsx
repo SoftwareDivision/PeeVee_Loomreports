@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
+import { getUtcPayloadDateString } from '@/utils/dateUtils';
 import { RefreshCw, Download, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';

@@ -19,35 +19,8 @@ interface Notification {
     type: 'info' | 'warning' | 'error' | 'success';
 }
 
-const MOCK_NOTIFICATIONS: Notification[] = [
-    {
-        id: '1',
-        title: 'Production Target Met',
-        description: 'Shift A has met the daily production target.',
-        time: new Date(Date.now() - 1000 * 60 * 30), // 30 mins ago
-        read: false,
-        type: 'success',
-    },
-    {
-        id: '2',
-        title: 'High Detention Warning',
-        description: 'Loom #45 has been stopped for over 2 hours.',
-        time: new Date(Date.now() - 1000 * 60 * 60 * 2), // 2 hours ago
-        read: false,
-        type: 'warning',
-    },
-    {
-        id: '3',
-        title: 'System Maintenance',
-        description: 'Scheduled maintenance tonight at 2:00 AM.',
-        time: new Date(Date.now() - 1000 * 60 * 60 * 5), // 5 hours ago
-        read: true,
-        type: 'info',
-    },
-];
-
 export function NotificationsPopover() {
-    const [notifications, setNotifications] = useState<Notification[]>(MOCK_NOTIFICATIONS);
+    const [notifications, setNotifications] = useState<Notification[]>([]);
     const [open, setOpen] = useState(false);
 
     const unreadCount = notifications.filter((n) => !n.read).length;

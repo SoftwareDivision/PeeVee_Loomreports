@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Plus, Search, Edit, Trash2, Download, Upload, Package, Layers, Printer, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
+import { getUtcNow } from '@/utils/dateUtils';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { Button } from '@/components/ui/button';
@@ -228,13 +229,13 @@ export default function SortMasterPage() {
                 { key: 'hsnCode', header: 'HSN' },
                 { key: 'remarks', header: 'Remarks' },
             ],
-            filename: `sort-master-${format(new Date(), 'yyyy-MM-dd')}`,
+            filename: `sort-master-${format(getUtcNow(), 'yyyy-MM-dd')}`,
         });
     };
 
     const handlePrint = () => handlePrintReport({
         title: 'Sort Master List',
-        dateLabel: format(new Date(), 'MMM d, yyyy'),
+        dateLabel: format(getUtcNow(), 'MMM d, yyyy'),
     });
 
     const handleItemsPerPageChange = (newItemsPerPage: number) => {

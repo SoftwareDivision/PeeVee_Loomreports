@@ -2,8 +2,8 @@ namespace PeeVee.API.Models.DTOs
 {
     public class ReportFilterDto
     {
-        public DateTime? FromDate { get; set; }
-        public DateTime? ToDate { get; set; }
+        public DateOnly? FromDate { get; set; }
+        public DateOnly? ToDate { get; set; }
         public string? Shift { get; set; }
         public List<string>? LoomIds { get; set; }
         public List<string>? SortNos { get; set; }

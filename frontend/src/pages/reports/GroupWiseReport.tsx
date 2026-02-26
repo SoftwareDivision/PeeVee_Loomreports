@@ -277,9 +277,9 @@ export default function GroupWiseReport() {
         </div>
       ) : (
         <>
-          {/* Chart Section with Horizontal Scroll */}
+          {/* Chart Section with Horizontal Scroll - Hidden in Print */}
           {data?.groups && data.groups.length > 0 && (
-            <div className="mb-4 w-full">
+            <div className="mb-4 w-full no-print">
               <GlassCard className="p-2 sm:p-3">
                 <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Production by Group & Shift</h3>
                 {/* Scrollable chart wrapper */}
@@ -341,10 +341,10 @@ export default function GroupWiseReport() {
             </div>
           )}
 
-          {/* Top KPI Dashboard Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
+          {/* Top KPI Dashboard Row - Hidden in Print */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6 no-print">
             {/* Shift Summary */}
-            <div className="lg:col-span-12 xl:col-span-5 border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col print-break-inside-avoid">
+            <div className="lg:col-span-12 xl:col-span-5 border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col">
               <div className="bg-gradient-to-r from-muted/50 to-muted/10 border-b border-border/50 px-3 py-2 flex justify-between items-center">
                 <span className="font-bold text-xs tracking-tight text-foreground uppercase">Shift Summary</span>
               </div>
@@ -382,7 +382,7 @@ export default function GroupWiseReport() {
             </div>
 
             {/* Plant Averages Table */}
-            <div className="lg:col-span-6 xl:col-span-4 border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col print-break-inside-avoid">
+            <div className="lg:col-span-6 xl:col-span-4 border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col">
               <div className="bg-gradient-to-r from-muted/50 to-muted/10 border-b border-border/50 px-3 py-2 flex justify-between items-center">
                 <span className="font-bold text-xs tracking-tight text-foreground uppercase">Plant Averages</span>
               </div>
@@ -549,8 +549,8 @@ export default function GroupWiseReport() {
             </div>
           </div>
 
-          {/* Main Content - Groups */}
-          <div className="w-full">
+          {/* Main Content - Groups - Hidden in Print */}
+          <div className="w-full no-print">
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               {data?.groups
                 .filter(group =>
@@ -651,7 +651,7 @@ export default function GroupWiseReport() {
                 ))}
             </div>
 
-            <div className="mt-4">
+            <div className="mt-4 no-print">
               {/* Remarks Table — click to edit */}
               <div className="border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300">
                 <table className="w-full text-sm">
@@ -697,20 +697,128 @@ export default function GroupWiseReport() {
             </div>
           </div>
 
-          <LoomGroupForm
-            isOpen={isAddOpen}
-            onClose={() => setIsAddOpen(false)}
-            onSubmit={handleAddGroup}
-          />
+          {/* PRINT VIEW - Compact Group Tables */}
+          <div className="hidden print:block">
+            {/* Shift Summary Table */}
+            <div className="mb-2">
+              <table className="w-full border-collapse border border-black text-[6pt]">
+                <thead>
+                  <tr className="bg-gray-200">
+                    <th className="border border-black px-1 py-0.5 text-left">Shift</th>
+                    <th className="border border-black px-1 py-0.5 text-right">Today's Production</th>
+                    <th className="border border-black px-1 py-0.5 text-right">UpTo Date Production</th>
+                    <th className="border border-black px-1 py-0.5 text-right">Today's Effi</th>
+                    <th className="border border-black px-1 py-0.5 text-right">UpTo Date Effi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data?.shiftSummary.map(s => (
+                    <tr key={s.shift}>
+                      <td className="border border-black px-1 py-0.5 font-bold">{s.shift}</td>
+                      <td className="border border-black px-1 py-0.5 text-right">{s.production.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                      <td className="border border-black px-1 py-0.5 text-right">{s.production.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                      <td className="border border-black px-1 py-0.5 text-right">{s.efficiency.today.toFixed(2)}</td>
+                      <td className="border border-black px-1 py-0.5 text-right">{s.efficiency.upToDate.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                  <tr className="bg-gray-100 font-bold">
+                    <td className="border border-black px-1 py-0.5">Total</td>
+                    <td className="border border-black px-1 py-0.5 text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.today, 0) || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                    <td className="border border-black px-1 py-0.5 text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.upToDate, 0) || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                    <td className="border border-black px-1 py-0.5 text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.efficiency.today, 0) / (data?.shiftSummary.length || 1) || 0).toFixed(2)}</td>
+                    <td className="border border-black px-1 py-0.5 text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.efficiency.upToDate, 0) / (data?.shiftSummary.length || 1) || 0).toFixed(2)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
-          <MajorDetentionForm
-            isOpen={isDetentionOpen}
-            onClose={() => setIsDetentionOpen(false)}
-            defaultDate={date}
-            onSuccess={fetchData}
-          />
+            {/* Group Tables - Compact Layout */}
+            <div className="grid grid-cols-2 gap-1">
+              {data?.groups.map((group, idx) => (
+                <div key={group.groupId || idx} className="break-inside-avoid">
+                  <table className="w-full border-collapse border border-black text-[5.5pt] mb-1">
+                    <thead>
+                      <tr className="bg-gray-200">
+                        <th colSpan={4} className="border border-black px-1 py-0.5 text-left font-bold">{group.groupName} ({group.loomRanges})</th>
+                      </tr>
+                      <tr>
+                        <th className="border border-black px-1 py-0.5"></th>
+                        <th className="border border-black px-1 py-0.5 text-center">A</th>
+                        <th className="border border-black px-1 py-0.5 text-center">B</th>
+                        <th className="border border-black px-1 py-0.5 text-center">C</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="border border-black px-1 py-0.5 font-medium bg-gray-50">Total Mtrs</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftA.production.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftB.production.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftC.production.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                      </tr>
+                      <tr>
+                        <td className="border border-black px-1 py-0.5 font-medium bg-gray-50">Efficiency</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftA.efficiency.toFixed(1)}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftB.efficiency.toFixed(1)}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftC.efficiency.toFixed(1)}</td>
+                      </tr>
+                      <tr>
+                        <td className="border border-black px-1 py-0.5 font-medium bg-gray-50">Loss Eff</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftA.lossEfficiency.toFixed(1)}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftB.lossEfficiency.toFixed(1)}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftC.lossEfficiency.toFixed(1)}</td>
+                      </tr>
+                      <tr className="bg-gray-100 font-bold">
+                        <td className="border border-black px-1 py-0.5">Total</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftA.totalEfficiency.toFixed(1)}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftB.totalEfficiency.toFixed(1)}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftC.totalEfficiency.toFixed(1)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </div>
+
+            {/* Major Detentions */}
+            {data?.majorDetentions && data.majorDetentions.length > 0 && (
+              <div className="mt-2">
+                <table className="w-full border-collapse border border-black text-[6pt]">
+                  <thead>
+                    <tr className="bg-gray-200">
+                      <th className="border border-black px-1 py-0.5 text-left">Major Detentions</th>
+                      <th className="border border-black px-1 py-0.5 text-right">Today</th>
+                      <th className="border border-black px-1 py-0.5 text-right">UpTo Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.majorDetentions.filter(m => !m.excludeFromTotal).map((m, i) => (
+                      <tr key={i}>
+                        <td className="border border-black px-1 py-0.5">{m.reason}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{m.today}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{m.upToDate}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
         </>
       )}
+
+      <LoomGroupForm
+        isOpen={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        onSubmit={handleAddGroup}
+      />
+
+      <MajorDetentionForm
+        isOpen={isDetentionOpen}
+        onClose={() => setIsDetentionOpen(false)}
+        defaultDate={date}
+        onSuccess={fetchData}
+      />
     </ReportContainer>
   );
 }

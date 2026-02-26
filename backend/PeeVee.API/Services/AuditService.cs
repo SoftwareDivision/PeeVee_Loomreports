@@ -36,7 +36,7 @@ namespace PeeVee.API.Services
                 UserId = userId,
                 Action = action,
                 Details = details,
-                IpAddress = httpContext.Connection.RemoteIpAddress?.ToString(),
+                IpAddress = httpContext.Connection.RemoteIpAddress?.ToString() ?? "Unknown",
                 Timestamp = DateTime.UtcNow
             });
 

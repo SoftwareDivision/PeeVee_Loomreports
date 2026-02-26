@@ -8,10 +8,10 @@ namespace PeeVee.API.Models.Domain
         public int GroupId { get; set; }
 
         [Required]
-        public string GroupName { get; set; }
+        public required string GroupName { get; set; }
 
         [Required]
-        public string LoomRanges { get; set; }
+        public required string LoomRanges { get; set; }
 
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }

@@ -6,11 +6,11 @@ namespace PeeVee.API.Specifications
 {
     public class MachineProductionFilterSpecification : BaseSpecification<MachineProductionData>
     {
-        public MachineProductionFilterSpecification(DateTime? date, DateTime? startDate = null, DateTime? endDate = null)
+        public MachineProductionFilterSpecification(DateOnly? date, DateOnly? startDate = null, DateOnly? endDate = null)
             : base(x =>
-                (!date.HasValue || x.Date.Date == date.Value.Date) &&
-                (!startDate.HasValue || x.Date.Date >= startDate.Value.Date) &&
-                (!endDate.HasValue || x.Date.Date <= endDate.Value.Date)
+                (!date.HasValue || x.Date == date.Value) &&
+                (!startDate.HasValue || x.Date >= startDate.Value) &&
+                (!endDate.HasValue || x.Date <= endDate.Value)
             )
         {
             AddOrderBy(x => x.MachineName);

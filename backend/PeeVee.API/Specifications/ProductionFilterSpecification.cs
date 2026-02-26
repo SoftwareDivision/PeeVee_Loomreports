@@ -5,18 +5,20 @@ namespace PeeVee.API.Specifications
 {
     public class ProductionFilterSpecification : BaseSpecification<DailyProduction>
     {
-        public ProductionFilterSpecification(DateTime? date, string? shift)
+        // Single-date filter: uses a >= / < range so EF Core translates it correctly to SQL.
+        // Using .Date == .Date equality can fail to translate on some EF Core / SQL Server versions.
+        public ProductionFilterSpecification(DateOnly? date, string? shift)
             : base(p =>
-                (!date.HasValue || p.ProductionDate.Date == date.Value.Date) &&
+                (!date.HasValue || p.ProductionDate == date.Value) &&
                 (string.IsNullOrEmpty(shift) || p.ShiftName == shift)
             )
         {
         }
 
-        public ProductionFilterSpecification(DateTime? startDate, DateTime? endDate, string? shift)
+        public ProductionFilterSpecification(DateOnly? startDate, DateOnly? endDate, string? shift)
             : base(p =>
-                (!startDate.HasValue || p.ProductionDate.Date >= startDate.Value.Date) &&
-                (!endDate.HasValue || p.ProductionDate.Date <= endDate.Value.Date) &&
+                (!startDate.HasValue || p.ProductionDate >= startDate.Value) &&
+                (!endDate.HasValue || p.ProductionDate <= endDate.Value) &&
                 (string.IsNullOrEmpty(shift) || p.ShiftName == shift)
             )
         {

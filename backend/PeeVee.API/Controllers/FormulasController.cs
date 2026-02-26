@@ -128,6 +128,43 @@ namespace PeeVee.API.Controllers
             await _audit.LogAsync("Delete", $"Deleted formula '{formula.Name}' (ID={id})");
             return NoContent();
         }
+
+        // PUT: api/Formulas/bulk
+        [HttpPut("bulk")]
+        public async Task<IActionResult> BulkUpdateFormulas([FromBody] List<FormulaMaster> updatedFormulas)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            var idsToUpdate = updatedFormulas.Select(f => f.Id).ToList();
+            var existingFormulas = await _context.FormulaMaster
+                .Where(f => idsToUpdate.Contains(f.Id))
+                .ToDictionaryAsync(f => f.Id);
+
+            int updateCount = 0;
+
+            foreach (var updated in updatedFormulas)
+            {
+                if (existingFormulas.TryGetValue(updated.Id, out var existing))
+                {
+                    existing.Expression = updated.Expression;
+                    existing.EffectiveFrom = updated.EffectiveFrom.Date;
+                    existing.Scope = updated.Scope;
+                    existing.Description = updated.Description;
+                    updateCount++;
+                }
+            }
+
+            if (updateCount > 0)
+            {
+                await _context.SaveChangesAsync();
+                await _audit.LogAsync("Update", $"Bulk updated {updateCount} formulas");
+            }
+
+            return Ok(new { Message = $"Successfully updated {updateCount} formulas" });
+        }
     }
 
     public class TestFormulaRequest

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Plus, Search, Edit, Trash2, Download, Upload, Server, Layers, Settings, Printer } from 'lucide-react';
 import { format } from 'date-fns';
+import { getUtcNow } from '@/utils/dateUtils';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { Button } from '@/components/ui/button';
@@ -231,13 +232,13 @@ export default function LoomMasterPage() {
                 { key: 'loomWidth', header: 'Width' },
                 { key: 'ags', header: 'AGS' },
             ],
-            filename: `loom-master-${format(new Date(), 'yyyy-MM-dd')}`,
+            filename: `loom-master-${format(getUtcNow(), 'yyyy-MM-dd')}`,
         });
     };
 
     const handlePrint = () => handlePrintReport({
         title: 'Loom Master List',
-        dateLabel: format(new Date(), 'MMM d, yyyy'),
+        dateLabel: format(getUtcNow(), 'MMM d, yyyy'),
     });
 
     return (

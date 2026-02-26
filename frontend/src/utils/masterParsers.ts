@@ -86,12 +86,11 @@ export async function parseLoomMaster(file: File): Promise<MasterImportResult<Lo
     };
 
     return parseMasterFile<LoomMaster>(file, columnMap, (row) => {
-        // Transform LoomNo - ensure it is an integer
+        // Transform LoomNo - ensure it is a string (to match backend expectation)
         if (row.loomNo !== undefined && row.loomNo !== null) {
             const val = String(row.loomNo).trim();
-            const num = parseInt(val, 10);
-            if (!isNaN(num)) {
-                (row as any).loomNo = num;
+            if (val) {
+                (row as any).loomNo = val;
             } else {
                 return `Invalid Loom No: ${val}`;
             }

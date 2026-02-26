@@ -8,7 +8,7 @@ namespace PeeVee.API.Models.Domain
         public int ShiftId { get; set; }
 
         [Required]
-        public string ShiftName { get; set; }
+        public required string ShiftName { get; set; }
 
         public TimeSpan? StartTime { get; set; }
         public string? StartUnit { get; set; }

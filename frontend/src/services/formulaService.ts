@@ -38,5 +38,11 @@ export const formulaService = {
     delete: async (id: number) => {
         const response = await api.delete(`/api/Formulas/${id}`);
         if (!response.ok) throw new Error('Failed to delete formula');
+    },
+
+    bulkUpdate: async (formulas: FormulaMaster[]) => {
+        const response = await api.put('/api/Formulas/bulk', formulas);
+        if (!response.ok) throw new Error('Failed to bulk update formulas');
+        return await response.json();
     }
 };
