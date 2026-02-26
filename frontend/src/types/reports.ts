@@ -28,6 +28,8 @@ export const CORE_REPORTS: ReportDefinition[] = [
   { id: 'detentions', title: 'Detention Report', shortTitle: 'Detentions', href: '/reports/detentions', icon: 'Timer', category: 'core', requiredPermission: 'view:detentions' },
   { id: 'monthly-loom', title: 'Monthly Loom Production', shortTitle: 'Monthly Loom', href: '/reports/monthly-loom', icon: 'Factory', category: 'core', requiredPermission: 'view:monthly-loom' },
   { id: 'sort-production', title: 'Sort Production Report', shortTitle: 'Sort Prod', href: '/reports/sort-production', icon: 'Package', category: 'core', requiredPermission: 'view:sort-production' },
+  { id: 'sort-wise-production', title: 'Sort Wise Production Report', shortTitle: 'Sort Wise', href: '/reports/sort-wise-production', icon: 'BarChart3', category: 'core', requiredPermission: 'view:sort-wise-production' },
+  { id: 'shift-wise-rpm', title: 'Shift-wise RPM Report', shortTitle: 'Shift RPM', href: '/reports/shift-wise-rpm', icon: 'Gauge', category: 'core', requiredPermission: 'view:shift-wise-rpm' },
   { id: 'shift-wise', title: 'Shift Wise Production', shortTitle: 'Shift Wise', href: '/reports/shift-wise', icon: 'Clock', category: 'core', requiredPermission: 'view:shift-wise' },
 ];
 

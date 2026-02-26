@@ -135,15 +135,25 @@ export default function KnottingGaittingReport() {
         validLooms = new Set(looms.map((l: any) => String(l.loomNo).trim()));
       }
 
-      const payload = importedData.map(d => ({
-        ...d,
-        date: typeof d.date === 'string' && d.date.includes('T') ? d.date.split('T')[0] :
-          d.date instanceof Date ? format(d.date, 'yyyy-MM-dd') : d.date,
-        loomNo: String(d.loomNo).trim(),
-        shift: String(d.shift || '').trim().toUpperCase(),
-        timeHours: Number(d.timeHours),
-        category: d.category || d.activityType || "General" // Handle generic mapping
-      }));
+      const payload = importedData.map(d => {
+        // Normalize date: avoid UTC timezone shift
+        let dateStr: string;
+        if (d.date instanceof Date) {
+          dateStr = format(d.date, 'yyyy-MM-dd'); // date-fns uses local time, safe for UI-bound dates
+        } else if (typeof d.date === 'string' && d.date.includes('T')) {
+          dateStr = d.date.split('T')[0];
+        } else {
+          dateStr = d.date || '';
+        }
+        return {
+          ...d,
+          date: dateStr,
+          loomNo: String(d.loomNo).trim(),
+          shift: String(d.shift || '').trim().toUpperCase(),
+          timeHours: Number(d.timeHours),
+          category: d.category || d.activityType || "General"
+        };
+      });
 
       // Validation Loop
       for (let i = 0; i < payload.length; i++) {
@@ -206,7 +216,7 @@ export default function KnottingGaittingReport() {
   ].filter(d => d.value > 0);
 
   const columns = [
-    { key: 'date' as const, header: 'Date', render: (val: unknown) => format(new Date(val as string), 'dd-MMM-yyyy') },
+    { key: 'date' as const, header: 'Date', render: (val: unknown) => format(new Date((val as string).includes('T') ? val as string : `${val}T00:00:00`), 'dd-MMM-yyyy') },
     { key: 'shift' as const, header: 'Shift' },
     { key: 'loomNo' as const, header: 'Loom No', sortable: true },
     {
@@ -229,6 +239,35 @@ export default function KnottingGaittingReport() {
       onExport={handleExport}
       onPrint={handlePrint}
     >
+      <div className="no-print mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <ReportFilterBar
+          filterMode={filterMode}
+          onFilterModeChange={setFilterMode}
+          date={date}
+          onDateChange={setDate}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          shift={shift}
+          onShiftChange={setShift}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          showSearch={true}
+          onRefresh={fetchData}
+          loading={loading}
+          showShift={true}
+          className="flex-1"
+        />
+
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
+            <Upload className="h-4 w-4 mr-2" /> Import Excel
+          </Button>
+          <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
+            <Plus className="h-4 w-4 mr-2" /> Add Entry
+          </Button>
+        </div>
+      </div>
+
       <div className="print-landscape">
         <div className="no-print">
           <div className="h-[350px] flex items-center justify-center">
@@ -295,7 +334,7 @@ export default function KnottingGaittingReport() {
                     <tbody>
                       {catData.map((row) => (
                         <tr key={row.id}>
-                          <td className="border border-gray-300">{format(new Date(row.date), 'dd-MMM-yyyy')}</td>
+                          <td className="border border-gray-300">{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yyyy')}</td>
                           <td className="border border-gray-300 text-center">{row.shift}</td>
                           <td className="border border-gray-300 text-center">{row.loomNo}</td>
                           <td className="border border-gray-300 text-right">{row.timeHours.toFixed(2)}</td>
@@ -320,34 +359,6 @@ export default function KnottingGaittingReport() {
               No data to display
             </div>
           )}
-        </div>
-      </div>
-      <div className="no-print mt-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <ReportFilterBar
-          filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
-          date={date}
-          onDateChange={setDate}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-          shift={shift}
-          onShiftChange={setShift}
-          searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
-          showSearch={true}
-          onRefresh={fetchData}
-          loading={loading}
-          showShift={true}
-          className="flex-1"
-        />
-
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
-            <Upload className="h-4 w-4 mr-2" /> Import Excel
-          </Button>
-          <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
-            <Plus className="h-4 w-4 mr-2" /> Add Entry
-          </Button>
         </div>
       </div>
       <ExcelImportModal

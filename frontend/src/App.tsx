@@ -24,6 +24,8 @@ import KnottingGaittingReport from "./pages/reports/KnottingGaittingReport";
 import MachineWiseReport from "./pages/reports/MachineWiseReport";
 import DetentionReport from "./pages/reports/DetentionReport";
 import SortProductionReport from "./pages/reports/SortProductionReport";
+import SortWiseProductionReport from "./pages/reports/SortWiseProductionReport";
+import ShiftWiseRPMReport from "./pages/reports/ShiftWiseRPMReport";
 import ShiftWiseReport from "./pages/reports/ShiftWiseReport";
 
 // Combined Report Pages
@@ -88,6 +90,8 @@ const App = () => (
                 <Route path="/reports/machine-wise" element={<MachineWiseReport />} />
                 <Route path="/reports/detentions" element={<DetentionReport />} />
                 <Route path="/reports/sort-production" element={<SortProductionReport />} />
+                <Route path="/reports/sort-wise-production" element={<SortWiseProductionReport />} />
+                <Route path="/reports/shift-wise-rpm" element={<ShiftWiseRPMReport />} />
                 <Route path="/reports/sort-rpm" element={<SortRPMReport />} />
                 <Route path="/reports/major-detentions" element={<MajorDetentionsReport />} />
                 <Route path="/reports/shift-efficiency" element={<ShiftEfficiencyReport />} />

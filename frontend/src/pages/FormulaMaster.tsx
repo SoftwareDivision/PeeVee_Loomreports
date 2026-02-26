@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { formulaService, FormulaMaster } from '../services/formulaService';
+import { format } from 'date-fns';
 
 const FormulaMasterPage: React.FC = () => {
     const [formulas, setFormulas] = useState<FormulaMaster[]>([]);
@@ -7,7 +8,7 @@ const FormulaMasterPage: React.FC = () => {
     const [newFormula, setNewFormula] = useState({
         name: '',
         expression: '',
-        effectiveFrom: new Date().toISOString().split('T')[0],
+        effectiveFrom: format(new Date(), 'yyyy-MM-dd'),
         description: '',
         scope: ''
     });
@@ -350,7 +351,7 @@ const FormulaMasterPage: React.FC = () => {
                                                                     <span className="font-mono font-semibold">{version.expression}</span>
                                                                 </div>
                                                                 <div className="text-gray-500 text-xs mt-1">
-                                                                    Effective: {new Date(version.effectiveFrom).toLocaleDateString()}
+                                                                    Effective: {format(new Date(version.effectiveFrom.includes('T') ? version.effectiveFrom : `${version.effectiveFrom}T00:00:00`), 'dd-MMM-yyyy')}
                                                                 </div>
                                                                 {version.description && <div className="text-gray-600 italic text-xs">{version.description}</div>}
                                                             </>

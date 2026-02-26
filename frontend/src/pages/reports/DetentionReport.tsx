@@ -142,23 +142,33 @@ export default function DetentionReport() {
         validLooms = new Set(looms.map((l: any) => String(l.loomNo).trim()));
       }
 
-      const payload = importedData.map(d => ({
-        ...d,
-        date: typeof d.date === 'string' && d.date.includes('T') ? d.date.split('T')[0] :
-          d.date instanceof Date ? format(d.date, 'yyyy-MM-dd') : d.date,
-        loomNo: String(d.loomNo).trim(),
-        shift: String(d.shift || '').trim().toUpperCase(),
-        beamKnotting: Number(d.beamKnotting || 0),
-        beamGaitting: Number(d.beamGaitting || 0),
-        electrical: Number(d.electrical || 0),
-        general: Number(d.general || 0),
-        powerFailure: Number(d.powerFailure || 0),
-        compressor: Number(d.compressor || 0),
-        labourShort: Number(d.labourShort || 0),
-        other: Number(d.other || 0),
-        remarks: d.remarks || "",
-        isManualEntry: false,
-      }));
+      const payload = importedData.map(d => {
+        // Normalize date: avoid UTC timezone shift
+        let dateStr: string;
+        if (d.date instanceof Date) {
+          dateStr = format(d.date, 'yyyy-MM-dd'); // date-fns uses local time
+        } else if (typeof d.date === 'string' && d.date.includes('T')) {
+          dateStr = d.date.split('T')[0];
+        } else {
+          dateStr = d.date || '';
+        }
+        return {
+          ...d,
+          date: dateStr,
+          loomNo: String(d.loomNo).trim(),
+          shift: String(d.shift || '').trim().toUpperCase(),
+          beamKnotting: Number(d.beamKnotting || 0),
+          beamGaitting: Number(d.beamGaitting || 0),
+          electrical: Number(d.electrical || 0),
+          general: Number(d.general || 0),
+          powerFailure: Number(d.powerFailure || 0),
+          compressor: Number(d.compressor || 0),
+          labourShort: Number(d.labourShort || 0),
+          other: Number(d.other || 0),
+          remarks: d.remarks || "",
+          isManualEntry: false,
+        };
+      });
 
       // Validation Loop
       for (let i = 0; i < payload.length; i++) {
@@ -230,7 +240,7 @@ export default function DetentionReport() {
   ].filter(d => d.value > 0);
 
   const columns = [
-    { key: 'date' as const, header: 'Date', render: (val: unknown) => format(new Date(val as string), 'dd-MMM-yyyy') },
+    { key: 'date' as const, header: 'Date', render: (val: unknown) => format(new Date((val as string).includes('T') ? val as string : `${val}T00:00:00`), 'dd-MMM-yyyy') },
     { key: 'shift' as const, header: 'Shift' },
     { key: 'loomNo' as const, header: 'Loom No', sortable: true },
     { key: 'beamKnotting' as const, header: 'Beam Knotting', align: 'right' as const },
@@ -311,7 +321,7 @@ export default function DetentionReport() {
               <tbody>
                 {filteredData.map((row, i) => (
                   <tr key={i}>
-                    <td className="border border-gray-300">{format(new Date(row.date), 'dd-MMM-yyyy')}</td>
+                    <td className="border border-gray-300">{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yyyy')}</td>
                     <td className="border border-gray-300 text-center">{row.shift}</td>
                     <td className="border border-gray-300 text-center">{row.loomNo}</td>
                     <td className="border border-gray-300 text-right">{row.beamKnotting}</td>

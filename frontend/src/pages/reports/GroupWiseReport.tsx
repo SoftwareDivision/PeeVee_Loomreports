@@ -598,9 +598,9 @@ export default function GroupWiseReport() {
                               </tr>
                               <tr className="bg-muted/10 font-semibold border-t-2 border-border/30">
                                 <td className="px-3 py-1.5 font-bold text-[11px] border-r border-border/20">Total</td>
-                                <td className="p-1.5 text-right font-mono border-r border-border/40 text-emerald-600 dark:text-emerald-500">{group.shiftA.totalEfficiency.toFixed(2)}</td>
-                                <td className="p-1.5 text-right font-mono border-r border-border/40 text-emerald-600 dark:text-emerald-500">{group.shiftB.totalEfficiency.toFixed(2)}</td>
-                                <td className="p-1.5 text-right font-mono text-emerald-600 dark:text-emerald-500">{group.shiftC.totalEfficiency.toFixed(2)}</td>
+                                <td className="p-1.5 text-right font-mono border-r border-border/40 text-emerald-600 dark:text-emerald-500">{(group.shiftA.totalEfficiency || 0).toFixed(2)}</td>
+                                <td className="p-1.5 text-right font-mono border-r border-border/40 text-emerald-600 dark:text-emerald-500">{(group.shiftB.totalEfficiency || 0).toFixed(2)}</td>
+                                <td className="p-1.5 text-right font-mono text-emerald-600 dark:text-emerald-500">{(group.shiftC.totalEfficiency || 0).toFixed(2)}</td>
                               </tr>
                             </tbody>
                           </table>
@@ -769,9 +769,9 @@ export default function GroupWiseReport() {
                       </tr>
                       <tr className="bg-gray-100 font-bold">
                         <td className="border border-black px-1 py-0.5">Total</td>
-                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftA.totalEfficiency.toFixed(1)}</td>
-                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftB.totalEfficiency.toFixed(1)}</td>
-                        <td className="border border-black px-1 py-0.5 text-right">{group.shiftC.totalEfficiency.toFixed(1)}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{(group.shiftA.totalEfficiency || 0).toFixed(1)}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{(group.shiftB.totalEfficiency || 0).toFixed(1)}</td>
+                        <td className="border border-black px-1 py-0.5 text-right">{(group.shiftC.totalEfficiency || 0).toFixed(1)}</td>
                       </tr>
                     </tbody>
                   </table>

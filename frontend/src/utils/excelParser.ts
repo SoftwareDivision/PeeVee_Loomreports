@@ -404,15 +404,16 @@ export async function parseGenericExcelFile(file: File, expectedColumns: string[
 
           if (col.toLowerCase() === 'date' && val !== undefined) {
             if (val instanceof Date) {
-              const yyyy = val.getFullYear();
-              const mm = String(val.getMonth() + 1).padStart(2, '0');
-              const dd = String(val.getDate()).padStart(2, '0');
+              const yyyy = val.getUTCFullYear();
+              const mm = String(val.getUTCMonth() + 1).padStart(2, '0');
+              const dd = String(val.getUTCDate()).padStart(2, '0');
               val = `${yyyy}-${mm}-${dd}`;
             } else if (typeof val === 'number') {
+              // Convert Excel serial to UTC Date
               const d = new Date(Math.round((val - 25569) * 86400 * 1000));
-              const yyyy = d.getFullYear();
-              const mm = String(d.getMonth() + 1).padStart(2, '0');
-              const dd = String(d.getDate()).padStart(2, '0');
+              const yyyy = d.getUTCFullYear();
+              const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+              const dd = String(d.getUTCDate()).padStart(2, '0');
               val = `${yyyy}-${mm}-${dd}`;
             } else if (typeof val === 'string') {
               if (val.includes('/')) {

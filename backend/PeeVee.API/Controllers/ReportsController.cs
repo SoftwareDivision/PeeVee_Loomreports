@@ -1346,11 +1346,7 @@ namespace PeeVee.API.Controllers
                 {
                     SortNo = sortNo,
                     Description = sortMaster != null
-                        ? (!string.IsNullOrEmpty(sortMaster.Weave) 
-                            ? sortMaster.Weave! 
-                            : (!string.IsNullOrEmpty(sortMaster.Remarks)
-                                ? sortMaster.Remarks!
-                                : $"{sortMaster.WarpCount1} x {sortMaster.WeftCount1} / {sortMaster.EndsInch1} x {sortMaster.PicksInch1}"))
+                        ? $"{sortMaster.EndsInch1} x {(sortMaster.PicksInch1 ?? 0) + (sortMaster.PicksInch2 ?? 0) + (sortMaster.PicksInch3 ?? 0)} / {sortMaster.ReedCount}"
                         : "Desc Not Found",
                     TotalMeters = sg.TotalMeters,
                     LoomCount = sg.LoomCount,
@@ -1362,8 +1358,264 @@ namespace PeeVee.API.Controllers
 
             return Ok(new SortProductionReportDto { Sorts = result });
         }
+        
+        //─────────────────────────────────────────────
+        //  7. Sort Wise Production Report
+        //  Groups production data by Sort with detailed metrics
+        //─────────────────────────────────────────────
+        [HttpGet("sort-wise-production")]
+        [PeeVee.API.Attributes.PagePermission("Sort Wise Production Report")]
+        public async Task<ActionResult<SortWiseProductionReportDto>> GetSortWiseProductionReport(
+            [FromQuery] DateOnly? date,
+            [FromQuery] string? shift,
+            [FromQuery] DateOnly? startDate,
+            [FromQuery] DateOnly? endDate)
+        {
+            try
+            {
+                var spec = date.HasValue 
+                    ? new ProductionFilterSpecification(date, shift) 
+                    : new ProductionFilterSpecification(startDate, endDate, shift);
+        
+                var query = SpecificationEvaluator<DailyProduction>.GetQuery(_context.DailyProduction.AsQueryable(), spec);
+                        
+                // Get today's data
+                var todayQuery = date.HasValue 
+                    ? SpecificationEvaluator<DailyProduction>.GetQuery(_context.DailyProduction.AsQueryable(), new ProductionFilterSpecification(date, shift))
+                    : SpecificationEvaluator<DailyProduction>.GetQuery(_context.DailyProduction.AsQueryable(), new ProductionFilterSpecification(date, shift));
+                        
+                // Get MTD data (from start of month to target date)
+                DateOnly targetDate = date ?? endDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+                DateOnly startOfMonth = new DateOnly(targetDate.Year, targetDate.Month, 1);
+                        
+                var mtdSpec = new ProductionFilterSpecification(startOfMonth, targetDate, shift);
+                var mtdQuery = SpecificationEvaluator<DailyProduction>.GetQuery(_context.DailyProduction.AsQueryable(), mtdSpec);
+        
+                // Get today's production data
+                var todayData = await todayQuery.ToListAsync();
+                        
+                // Get MTD production data
+                var mtdData = await mtdQuery.ToListAsync();
+                        
+                // Group by SortNo for today
+                var todayGroups = todayData
+                    .Where(p => !string.IsNullOrEmpty(p.SortNo))
+                    .GroupBy(p => p.SortNo!)
+                    .Select(g => new
+                    {
+                        SortNo = g.Key,
+                        TodayMeters = g.Sum(p => p.ProductionMeters ?? 0),
+                        AvgRPM = g.Any(p => (p.RPM ?? 0) > 0) ? g.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m
+                    })
+                    .ToList();
+        
+                // Group by SortNo for MTD
+                var mtdGroups = mtdData
+                    .Where(p => !string.IsNullOrEmpty(p.SortNo))
+                    .GroupBy(p => p.SortNo!)
+                    .Select(g => new
+                    {
+                        SortNo = g.Key,
+                        UpToDateMeters = g.Sum(p => p.ProductionMeters ?? 0)
+                    })
+                    .ToList();
+        
+                // Get sort master data for descriptions
+                var sortNos = todayGroups.Select(g => g.SortNo)
+                    .Concat(mtdGroups.Select(g => g.SortNo))
+                    .Distinct()
+                    .ToList();
+                        
+                var sortMasters = await _context.SortMaster
+                    .Where(s => sortNos.Contains(s.SortNo))
+                    .ToListAsync();
+                        
+                var sortLookup = sortMasters.ToDictionary(s => s.SortNo, s => s);
+        
+                // Combine the data
+                var result = new List<SortWiseProductionItemDto>();
+                        
+                foreach (var sortNo in sortNos.OrderBy(s => s))
+                {
+                    var todayGroup = todayGroups.FirstOrDefault(g => g.SortNo == sortNo);
+                    var mtdGroup = mtdGroups.FirstOrDefault(g => g.SortNo == sortNo);
+                    var sortMaster = sortLookup.ContainsKey(sortNo) ? sortLookup[sortNo] : null;
+                            
+                    var item = new SortWiseProductionItemDto
+                    {
+                        SortName = sortMaster != null 
+                            ? $"{sortNo} - {sortMaster.Weave ?? sortMaster.Remarks ?? ""}" 
+                            : sortNo,
+                        AvgSpeed = Math.Round(todayGroup?.AvgRPM ?? 0, 0),
+                        TodayMeters = Math.Round(todayGroup?.TodayMeters ?? 0, 1),
+                        UpToDateMeters = Math.Round(mtdGroup?.UpToDateMeters ?? 0, 1)
+                    };
+                            
+                    result.Add(item);
+                }
+        
+                // Calculate totals
+                var totalTodayMeters = result.Sum(r => r.TodayMeters);
+                var totalUpToDateMeters = result.Sum(r => r.UpToDateMeters);
+        
+                return Ok(new SortWiseProductionReportDto
+                {
+                    Data = result,
+                    TotalTodayMeters = Math.Round(totalTodayMeters, 1),
+                    TotalUpToDateMeters = Math.Round(totalUpToDateMeters, 1)
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
+        }
 
+        //─────────────────────────────────────────────
+        //  7b. Shift-wise RPM Report
+        //  Displays shift-wise production data with RPM and efficiency metrics
+        //─────────────────────────────────────────────
+        [HttpGet("shift-wise-rpm")]
+        [PeeVee.API.Attributes.PagePermission("Shift-wise RPM Report")]
+        public async Task<ActionResult<ShiftWiseRPMReportDto>> GetShiftWiseRPMReport(
+            [FromQuery] DateOnly? date,
+            [FromQuery] string? shift,
+            [FromQuery] DateOnly? startDate,
+            [FromQuery] DateOnly? endDate)
+        {
+            try
+            {
+                // Determine date range
+                DateOnly targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+                DateOnly startDateRange, endDateRange;
 
+                if (startDate.HasValue && endDate.HasValue)
+                {
+                    startDateRange = startDate.Value;
+                    endDateRange = endDate.Value;
+                }
+                else if (date.HasValue)
+                {
+                    startDateRange = date.Value;
+                    endDateRange = date.Value;
+                }
+                else
+                {
+                    // Default to current day
+                    startDateRange = targetDate;
+                    endDateRange = targetDate;
+                }
+
+                // Query production data for all shifts (ignore shift filter for shift-wise display)
+                var query = _context.DailyProduction
+                    .Where(p => p.ProductionDate >= startDateRange && p.ProductionDate <= endDateRange);
+
+                // Get production data grouped by LoomNo and Shift
+                var productionData = await query
+                    .GroupBy(p => new { p.LoomNo, p.ShiftName })
+                    .Select(g => new
+                    {
+                        LoomNo = g.Key.LoomNo,
+                        ShiftName = g.Key.ShiftName,
+                        TotalMeter = g.Sum(p => p.ProductionMeters ?? 0),
+                        AvgEff = g.Average(p => p.Efficiency ?? 0),
+                        LatestSortNo = g.OrderByDescending(p => p.ProductionDate).ThenByDescending(p => p.ProductionId).First().SortNo
+                    })
+                    .ToListAsync();
+
+                // Group by LoomNo to get all shifts per loom
+                var loomGroups = productionData
+                    .GroupBy(p => p.LoomNo)
+                    .Select(g => new
+                    {
+                        LoomNo = g.Key,
+                        ShiftA = g.FirstOrDefault(x => x.ShiftName == "A"),
+                        ShiftB = g.FirstOrDefault(x => x.ShiftName == "B"),
+                        ShiftC = g.FirstOrDefault(x => x.ShiftName == "C"),
+                        LatestSortNo = g.OrderByDescending(x => x.TotalMeter).First().LatestSortNo
+                    })
+                    .OrderBy(x => x.LoomNo)
+                    .ToList();
+
+                // Get sort master data for variety/pick information
+                var sortNos = loomGroups.Where(p => !string.IsNullOrEmpty(p.LatestSortNo)).Select(p => p.LatestSortNo).Distinct().ToList();
+                var sortMasters = await _context.SortMaster
+                    .Where(s => sortNos.Contains(s.SortNo))
+                    .ToListAsync();
+                var sortLookup = sortMasters.ToDictionary(s => s.SortNo, s => s);
+
+                // Build result
+                var result = new List<ShiftWiseRPMItemDto>();
+                decimal totalShiftAMeter = 0, totalShiftBMeter = 0, totalShiftCMeter = 0;
+                decimal totalShiftAEff = 0, totalShiftBEff = 0, totalShiftCEff = 0;
+                int countA = 0, countB = 0, countC = 0;
+
+                foreach (var item in loomGroups)
+                {
+                    var sortMaster = !string.IsNullOrEmpty(item.LatestSortNo) && sortLookup.ContainsKey(item.LatestSortNo) 
+                        ? sortLookup[item.LatestSortNo] 
+                        : null;
+
+                    // Format variety/pick as "EPI x PPI / ReedCount"
+                    string varietyPick = "";
+                    if (sortMaster != null)
+                    {
+                        var epi = sortMaster.EndsInch1?.ToString("0") ?? "";
+                        var ppi = ((sortMaster.PicksInch1 ?? 0) + (sortMaster.PicksInch2 ?? 0) + (sortMaster.PicksInch3 ?? 0)).ToString("0");
+                        var reed = sortMaster.ReedCount ?? "";
+                        varietyPick = $"{epi} x {ppi} / {reed}";
+                    }
+
+                    // Get shift values
+                    var shiftAMeter = item.ShiftA?.TotalMeter ?? 0;
+                    var shiftBMeter = item.ShiftB?.TotalMeter ?? 0;
+                    var shiftCMeter = item.ShiftC?.TotalMeter ?? 0;
+                    var shiftAEff = item.ShiftA?.AvgEff ?? 0;
+                    var shiftBEff = item.ShiftB?.AvgEff ?? 0;
+                    var shiftCEff = item.ShiftC?.AvgEff ?? 0;
+
+                    // Calculate averages for this loom
+                    var shiftCount = (item.ShiftA != null ? 1 : 0) + (item.ShiftB != null ? 1 : 0) + (item.ShiftC != null ? 1 : 0);
+                    var avgMeter = shiftCount > 0 ? (shiftAMeter + shiftBMeter + shiftCMeter) / shiftCount : 0;
+                    var avgEff = shiftCount > 0 ? (shiftAEff + shiftBEff + shiftCEff) / shiftCount : 0;
+
+                    // Accumulate totals
+                    if (item.ShiftA != null) { totalShiftAMeter += shiftAMeter; totalShiftAEff += shiftAEff; countA++; }
+                    if (item.ShiftB != null) { totalShiftBMeter += shiftBMeter; totalShiftBEff += shiftBEff; countB++; }
+                    if (item.ShiftC != null) { totalShiftCMeter += shiftCMeter; totalShiftCEff += shiftCEff; countC++; }
+
+                    result.Add(new ShiftWiseRPMItemDto
+                    {
+                        LoomNo = item.LoomNo,
+                        VarietyPick = varietyPick,
+                        ShiftAMeter = Math.Round(shiftAMeter, 2),
+                        ShiftBMeter = Math.Round(shiftBMeter, 2),
+                        ShiftCMeter = Math.Round(shiftCMeter, 2),
+                        ShiftAEff = Math.Round(shiftAEff, 2),
+                        ShiftBEff = Math.Round(shiftBEff, 2),
+                        ShiftCEff = Math.Round(shiftCEff, 2),
+                        AverageMeter = Math.Round(avgMeter, 2),
+                        AverageEfficiency = Math.Round(avgEff, 2)
+                    });
+                }
+
+                // Calculate overall averages
+                var overallAvgMeter = result.Any() ? result.Average(r => r.AverageMeter) : 0m;
+                var overallAvgEff = result.Any() ? result.Average(r => r.AverageEfficiency) : 0m;
+
+                return Ok(new ShiftWiseRPMReportDto
+                {
+                    Data = result,
+                    TotalAverageMeter = Math.Round(overallAvgMeter, 2),
+                    TotalAverageEfficiency = Math.Round(overallAvgEff, 2)
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
+        }
+        
         // ─────────────────────────────────────────────
         //  8. Reed Space Reports
         //  Groups loom data by reed space dimensions

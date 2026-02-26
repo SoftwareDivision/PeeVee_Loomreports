@@ -42,7 +42,7 @@ namespace PeeVee.API.Controllers
         {
             if (id != group.GroupId) return BadRequest();
 
-            group.UpdatedAt = DateTime.Now;
+            group.UpdatedAt = DateTime.UtcNow;
             _context.Entry(group).State = EntityState.Modified;
 
             try

@@ -168,4 +168,48 @@ namespace PeeVee.API.DTOs
         public decimal AverageEfficiency { get; set; }
         public decimal Pick { get; set; }
     }
+
+    //── Sort Wise Production Report──
+    public class SortWiseProductionReportDto
+    {
+        public List<SortWiseProductionItemDto> Data { get; set; } = new();
+        public decimal TotalTodayMeters { get; set; }
+        public decimal TotalUpToDateMeters { get; set; }
+    }
+
+    public class SortWiseProductionItemDto
+    {
+        public string SortName { get; set; } = string.Empty;
+        public decimal AvgSpeed { get; set; } // RPM
+        public decimal TodayMeters { get; set; }
+        public decimal UpToDateMeters { get; set; }
+    }
+
+    //── Shift-wise RPM Report──
+    public class ShiftWiseRPMReportDto
+    {
+        public List<ShiftWiseRPMItemDto> Data { get; set; } = new();
+        public decimal TotalAverageMeter { get; set; }
+        public decimal TotalAverageEfficiency { get; set; }
+    }
+
+    public class ShiftWiseRPMItemDto
+    {
+        public string LoomNo { get; set; } = string.Empty;
+        public string VarietyPick { get; set; } = string.Empty;
+        
+        // Shift-wise Meter columns
+        public decimal ShiftAMeter { get; set; }
+        public decimal ShiftBMeter { get; set; }
+        public decimal ShiftCMeter { get; set; }
+        
+        // Shift-wise Efficiency columns
+        public decimal ShiftAEff { get; set; }
+        public decimal ShiftBEff { get; set; }
+        public decimal ShiftCEff { get; set; }
+        
+        // Average columns
+        public decimal AverageMeter { get; set; }
+        public decimal AverageEfficiency { get; set; }
+    }
 }

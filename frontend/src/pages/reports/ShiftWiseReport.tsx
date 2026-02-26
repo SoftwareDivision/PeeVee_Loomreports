@@ -173,10 +173,8 @@ export default function ShiftWiseReport() {
                 />
             </div>
 
-            {error ? (
+            {error && (
                 <div className="text-destructive p-4 text-center">{error}</div>
-            ) : (
-                <DataTable data={filteredData} columns={columns} keyField="shift" />
             )}
         </ReportContainer>
     );

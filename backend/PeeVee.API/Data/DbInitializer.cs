@@ -78,6 +78,8 @@ namespace PeeVee.API.Data
                     ("Machine Wise Report", "/reports/machine-wise"),
                     ("Detention Report", "/reports/detentions"),
                     ("Sort Production Report", "/reports/sort-production"),
+                    ("Sort Wise Production Report", "/reports/sort-wise-production"),
+                    ("Shift-wise RPM Report", "/reports/shift-wise-rpm"),
                     ("Shift Wise Production Report", "/reports/shift-wise"),
                     ("Average Reports", "/reports/averages"),
                     ("Reed Space Reports", "/reports/reed-space"),

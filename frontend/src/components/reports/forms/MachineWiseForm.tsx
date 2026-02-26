@@ -1,6 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -27,7 +28,7 @@ export function MachineWiseForm({ isOpen, onClose, onSubmit }: MachineWiseFormPr
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
         defaultValues: {
-            date: new Date().toISOString().split('T')[0],
+            date: format(new Date(), 'yyyy-MM-dd'),
             machineName: "",
             shiftA: 0,
             shiftB: 0,
