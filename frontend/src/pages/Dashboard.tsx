@@ -9,15 +9,19 @@ import {
   Clock,
   Settings,
   MoreVertical,
-  Calendar,
-  Filter
+  Filter,
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, subDays } from 'date-fns';
 import { toast } from 'sonner';
 
 import { GlassCard } from '@/components/ui/glass-card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -125,13 +129,16 @@ function StatCard({
 
 
 export default function Dashboard() {
+  const [selectedDate, setSelectedDate] = useState<Date>(subDays(new Date(), 1));
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchStats = async () => {
+      setLoading(true);
       try {
-        const res = await api.get('/api/Reports/dashboard');
+        const formattedDate = format(selectedDate, 'yyyy-MM-dd');
+        const res = await api.get(`/api/Reports/dashboard?date=${formattedDate}`);
         if (res.ok) {
           const data = await res.json();
           setStats(data);
@@ -145,7 +152,7 @@ export default function Dashboard() {
     };
 
     fetchStats();
-  }, []);
+  }, [selectedDate]);
 
   if (loading) {
     return (
@@ -171,17 +178,61 @@ export default function Dashboard() {
             Dashboard
           </h1>
           <p className="text-muted-foreground mt-1">
-            Real-time production monitoring • {format(new Date(), 'EEEE, d MMMM yyyy')}
+            Real-time production monitoring • {format(selectedDate, 'EEEE, d MMMM yyyy')}
           </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9"
+            onClick={() => setSelectedDate(prev => subDays(prev, 1))}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className="h-9 min-w-[160px] justify-start text-left font-normal"
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {format(selectedDate, 'PPP')}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="end">
+              <Calendar
+                mode="single"
+                selected={selectedDate}
+                onSelect={(date) => date && setSelectedDate(date)}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9"
+            onClick={() => setSelectedDate(prev => {
+              const next = new Date(prev);
+              next.setDate(next.getDate() + 1);
+              return next;
+            })}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
         </div>
       </div>
 
       {/* KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
         <StatCard
-          title="Today's Production"
+          title="Production"
           value={`${(stats.todayProduction ?? 0).toLocaleString()} m`}
-          subtitle="Total output for current date"
+          subtitle={`Total output for ${format(selectedDate, 'MMM d')}`}
           icon={Factory}
           color="text-emerald-500"
           delay={0.1}
@@ -247,7 +298,9 @@ export default function Dashboard() {
       {/* Major Detentions - Quick Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 lg:gap-6">
         <GlassCard className="p-3 sm:p-4 lg:p-6">
-          <h3 className="text-base sm:text-lg font-semibold text-foreground mb-3 sm:mb-4">Major Detentions (Today - Top 10)</h3>
+          <h3 className="text-base sm:text-lg font-semibold text-foreground mb-3 sm:mb-4">
+            Major Detentions ({format(selectedDate, 'MMM d')} - Top 10)
+          </h3>
           <div className="space-y-4">
             {(stats.majorDetentions || []).map((item, i) => (
               <div key={i} className="flex justify-between items-center p-3 rounded-lg bg-card/50">
@@ -257,7 +310,7 @@ export default function Dashboard() {
                 </div>
                 <div className="text-right">
                   <span className="block font-bold text-destructive">{item.today} min</span>
-                  <span className="text-xs text-muted-foreground">Today</span>
+                  <span className="text-xs text-muted-foreground">{format(selectedDate, 'MMM d')}</span>
                 </div>
               </div>
             ))}
