@@ -566,7 +566,7 @@ export default function GroupWiseReport() {
 
                   {/* Right: Totals/Averages Summary */}
                   <div className="w-full sm:w-[240px] shrink-0 bg-muted/5">
-                    <table className="w-full text-[11px] sm:text-xs h-full">
+                    <table className="w-full text-[11px] sm:text-xs">
                       <thead>
                         <tr className="bg-muted/10 border-b border-border/40">
                           <th className="px-2 py-1.5 text-left text-[10px] font-bold uppercase text-muted-foreground tracking-wider bg-muted/20">Metric</th>
@@ -655,7 +655,16 @@ export default function GroupWiseReport() {
       </div>
 
       {/* PRINT VIEW - Compact Group Tables */}
-      <div className="hidden print:block mt-4">
+      <div className="hidden print:block mt-4 print:overflow-visible">
+        <style dangerouslySetInnerHTML={{
+          __html: `
+          @media print {
+            * { overflow: visible !important; }
+            body, html { height: auto !important; overflow: visible !important; }
+            .print\\:block { display: block !important; }
+            .break-inside-avoid { break-inside: avoid !important; }
+          }
+        `}} />
         {/* Shift Summary Table */}
         <div className="mb-2">
           <table className="w-full border-collapse border border-black text-[6pt]">
@@ -689,10 +698,67 @@ export default function GroupWiseReport() {
           </table>
         </div>
 
+        <div className="grid grid-cols-2 gap-4 mb-2">
+          {/* Plant Averages Table */}
+          <div>
+            <table className="w-full border-collapse border border-black text-[6pt]">
+              <thead>
+                <tr className="bg-gray-200">
+                  <th className="border border-black px-1 py-0.5 text-left">Plant Averages</th>
+                  <th className="border border-black px-1 py-0.5 text-right">Today</th>
+                  <th className="border border-black px-1 py-0.5 text-right">UpTo Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="border border-black px-1 py-0.5 font-medium">Avg Pick</td>
+                  <td className="border border-black px-1 py-0.5 text-right">{data?.plantAvg.avgPick.today.toFixed(2)}</td>
+                  <td className="border border-black px-1 py-0.5 text-right">{data?.plantAvg.avgPick.upToDate.toFixed(2)}</td>
+                </tr>
+                <tr>
+                  <td className="border border-black px-1 py-0.5 font-medium">Avg EPI</td>
+                  <td className="border border-black px-1 py-0.5 text-right">{data?.plantAvg.avgEPI.today.toFixed(2)}</td>
+                  <td className="border border-black px-1 py-0.5 text-right">{data?.plantAvg.avgEPI.upToDate.toFixed(2)}</td>
+                </tr>
+                <tr>
+                  <td className="border border-black px-1 py-0.5 font-medium">Avg RPM</td>
+                  <td className="border border-black px-1 py-0.5 text-right">{data?.plantAvg.avgRPM.today.toFixed(2)}</td>
+                  <td className="border border-black px-1 py-0.5 text-right">{data?.plantAvg.avgRPM.upToDate.toFixed(2)}</td>
+                </tr>
+                <tr className="bg-gray-100 font-bold">
+                  <td className="border border-black px-1 py-0.5">Total Pick</td>
+                  <td className="border border-black px-1 py-0.5 text-right">{data?.plantAvg.totalPick.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                  <td className="border border-black px-1 py-0.5 text-right">{data?.plantAvg.totalPick.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Plant Units Table */}
+          <div>
+            <table className="w-full border-collapse border border-black text-[6pt]">
+              <thead>
+                <tr className="bg-gray-200">
+                  <th className="border border-black px-1 py-0.5 text-left">UNITS</th>
+                  <th className="border border-black px-1 py-0.5 text-right">TDSY</th>
+                  <th className="border border-black px-1 py-0.5 text-right">UPDT</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="border border-black px-1 py-0.5 font-medium">WVG PLANT</td>
+                  <td className="border border-black px-1 py-0.5 text-right">{data?.plantUnitToday?.toLocaleString() || '0'}</td>
+                  <td className="border border-black px-1 py-0.5 text-right">{data?.plantUnitUpToDate?.toLocaleString() || '0'}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         {/* Group Tables - Compact Layout */}
         <div className="grid grid-cols-2 gap-1">
           {data?.groups.map((group, idx) => (
-            <div key={group.groupId || idx} className="break-inside-avoid">
+            <div key={group.groupId || idx} className="break-inside-avoid mb-1">
               <table className="w-full border-collapse border border-black text-[5.5pt] mb-1">
                 <thead>
                   <tr className="bg-gray-200">
@@ -732,13 +798,50 @@ export default function GroupWiseReport() {
                   </tr>
                 </tbody>
               </table>
+              {/* Group Summary Metrics in Print */}
+              <table className="w-full border-collapse border border-black text-[5.5pt] mb-2 mt-[-1px]">
+                <thead>
+                  <tr className="bg-gray-50">
+                    <th className="border border-black px-1 py-0.5 text-left w-[40%]">Metric</th>
+                    <th className="border border-black px-1 py-0.5 text-right">Today</th>
+                    <th className="border border-black px-1 py-0.5 text-right">MTD</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="border border-black px-1 py-0.5 font-medium">Total Mtr</td>
+                    <td className="border border-black px-1 py-0.5 text-right font-bold">{group.totalMeters.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                    <td className="border border-black px-1 py-0.5 text-right">{group.totalMeters.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-black px-1 py-0.5 font-medium">Avg Effi</td>
+                    <td className="border border-black px-1 py-0.5 text-right font-bold">{group.averageEfficiency.today.toFixed(2)}</td>
+                    <td className="border border-black px-1 py-0.5 text-right">{group.averageEfficiency.upToDate.toFixed(2)}</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-black px-1 py-0.5 font-medium">Avg EPI</td>
+                    <td className="border border-black px-1 py-0.5 text-right font-bold">{group.avgEPI.today.toFixed(2)}</td>
+                    <td className="border border-black px-1 py-0.5 text-right">{group.avgEPI.upToDate.toFixed(2)}</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-black px-1 py-0.5 font-medium">Avg Pick</td>
+                    <td className="border border-black px-1 py-0.5 text-right font-bold">{group.avgPick.today.toFixed(2)}</td>
+                    <td className="border border-black px-1 py-0.5 text-right">{group.avgPick.upToDate.toFixed(2)}</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-black px-1 py-0.5 font-medium">Avg RPM</td>
+                    <td className="border border-black px-1 py-0.5 text-right font-bold">{group.avgRPM.today.toFixed(0)}</td>
+                    <td className="border border-black px-1 py-0.5 text-right">{group.avgRPM.upToDate.toFixed(0)}</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           ))}
         </div>
 
         {/* Major Detentions */}
         {data?.majorDetentions && data.majorDetentions.length > 0 && (
-          <div className="mt-2">
+          <div className="mt-2 break-inside-avoid">
             <table className="w-full border-collapse border border-black text-[6pt]">
               <thead>
                 <tr className="bg-gray-200">
