@@ -2115,11 +2115,12 @@ namespace PeeVee.API.Controllers
                     foreach (var sort in sorts.OrderBy(s => s.SortNo))
                     {
                         var loomCount = looms.Count(l => loomSortLookup.ContainsKey(l.LoomNo) && loomSortLookup[l.LoomNo] == sort.SortNo);
+                        var ppi = (sort.PicksInch1 ?? 0) + (sort.PicksInch2 ?? 0) + (sort.PicksInch3 ?? 0);
                         result.Data.Add(new CountLoomDetailDto
                         {
                             Id = id++, SortNo = sort.SortNo,
-                            GroupKey = sort.Weave ?? "Unknown",
-                            Description = $"{sort.WarpCount1 ?? ""} / {sort.WeftCount1 ?? ""}",
+                            GroupKey = sort.SortNo,
+                            Description = $"EPI: {sort.EndsInch1 ?? 0}, PPI: {ppi}, Reed: {sort.ReedCount ?? "0"}",
                             Value1 = loomCount.ToString(), Value1Label = "Loom Count",
                             Value2 = (sort.UnsizedGlm ?? 0).ToString(), Value2Label = "GLM",
                             Value3 = (sort.UnsizedGsm ?? 0).ToString(), Value3Label = "GSM",
@@ -2185,16 +2186,23 @@ namespace PeeVee.API.Controllers
                     break;
 
                 case "name-selvedge":
-                    foreach (var loom in looms.OrderBy(l => l.LoomNo))
+                    var nsSorts = sorts.Where(s => s.SortNo.EndsWith("NS", StringComparison.OrdinalIgnoreCase)).ToList();
+                    foreach (var sort in nsSorts.OrderBy(s => s.SortNo))
                     {
-                        var sortNo = loomSortLookup.ContainsKey(loom.LoomNo) ? loomSortLookup[loom.LoomNo] : "";
+                        var groupedLooms = looms.Where(l => loomSortLookup.ContainsKey(l.LoomNo) && loomSortLookup[l.LoomNo] == sort.SortNo)
+                            .OrderBy(l => l.LoomNo)
+                            .Select(l => l.LoomNo)
+                            .ToList();
+
                         result.Data.Add(new CountLoomDetailDto
                         {
-                            Id = id++, LoomNo = loom.LoomNo, SortNo = sortNo,
-                            GroupKey = loom.LoomType ?? "Unknown",
-                            Description = loom.WvgShed ?? "N/A",
-                            Value1 = loom.LoomNo, Value1Label = "Loom No",
-                            Extra = loom.LoomWidth ?? ""
+                            Id = id++, 
+                            SortNo = sort.SortNo,
+                            GroupKey = sort.SortNo,
+                            Description = sort.Weave ?? "Name Selvedge",
+                            Value1 = groupedLooms.Count.ToString(), Value1Label = "Loom Count",
+                            Value3 = string.Join(", ", groupedLooms), Value3Label = "Loom Nos",
+                            Extra = sort.ReedSpace ?? ""
                         });
                     }
                     break;
@@ -2272,7 +2280,7 @@ namespace PeeVee.API.Controllers
             if (!ModelState.IsValid) return BadRequest(ModelState);
             
             data.IsManualEntry = true;
-            data.CreatedDate = DateTime.UtcNow;
+            data.CreatedDate = DateTime.Now; 
             data.CreatedBy = User.Identity?.Name ?? "System"; // Set CreatedBy
             _knottingRepo.Add(data);
             await _knottingRepo.SaveChangesAsync();
@@ -2289,11 +2297,13 @@ namespace PeeVee.API.Controllers
             var user = User.Identity?.Name ?? "System";
             foreach (var item in dataList)
             {
+                Console.WriteLine($"[API] Bulk Item - Date: {item.Date}, Loom: {item.LoomNo}");
                 item.IsManualEntry = true;
-                item.CreatedDate = DateTime.UtcNow;
+                item.CreatedDate = DateTime.Now;
                 item.CreatedBy = user; // Set CreatedBy
                 _knottingRepo.Add(item);
             }
+            Console.WriteLine($"[API] Bulk Save Complete. Count: {dataList.Count()}");
             await _knottingRepo.SaveChangesAsync();
 
             return Ok(new { Count = dataList.Count() });
@@ -2342,7 +2352,7 @@ namespace PeeVee.API.Controllers
             data.TotalDetention = (data.BeamKnotting ?? 0m) + (data.BeamGaitting ?? 0m) + (data.Electrical ?? 0m) + (data.General ?? 0m) + 
                                   (data.PowerFailure ?? 0m) + (data.Compressor ?? 0m) + (data.LabourShort ?? 0m) + (data.Other ?? 0m);
             
-            if (data.CreatedAt == default) data.CreatedAt = DateTime.UtcNow;
+            if (data.CreatedAt == default) data.CreatedAt = DateTime.Now;
             _detentionRepo.Add(data);
             await _detentionRepo.SaveChangesAsync();
 
@@ -2361,12 +2371,110 @@ namespace PeeVee.API.Controllers
                 item.TotalDetention = (item.BeamKnotting ?? 0m) + (item.BeamGaitting ?? 0m) + (item.Electrical ?? 0m) + (item.General ?? 0m) + 
                                       (item.PowerFailure ?? 0m) + (item.Compressor ?? 0m) + (item.LabourShort ?? 0m) + (item.Other ?? 0m);
 
-                if (item.CreatedAt == default) item.CreatedAt = DateTime.UtcNow;
+                if (item.CreatedAt == default) item.CreatedAt = DateTime.Now;
                 _detentionRepo.Add(item);
             }
             await _detentionRepo.SaveChangesAsync();
 
             return Ok(new { Count = dataList.Count() });
+        }
+
+        [HttpPut("knotting-gaitting/{id}")]
+        [PeeVee.API.Attributes.PagePermission("Knotting & Gaitting Report")]
+        public async Task<IActionResult> UpdateKnottingGaitting(int id, KnottingGaittingData data)
+        {
+            var existing = await _knottingRepo.GetByIdAsync(id);
+            if (existing == null) return NotFound();
+
+            existing.Date = data.Date;
+            existing.Shift = data.Shift;
+            existing.LoomNo = data.LoomNo;
+            existing.Category = data.Category;
+            existing.TimeHours = data.TimeHours;
+            existing.Remarks = data.Remarks;
+
+            await _knottingRepo.SaveChangesAsync();
+            return NoContent();
+        }
+
+        [HttpDelete("knotting-gaitting/{id}")]
+        [PeeVee.API.Attributes.PagePermission("Knotting & Gaitting Report")]
+        public async Task<IActionResult> DeleteKnottingGaitting(int id)
+        {
+            var existing = await _knottingRepo.GetByIdAsync(id);
+            if (existing == null) return NotFound();
+
+            _knottingRepo.Delete(existing);
+            await _knottingRepo.SaveChangesAsync();
+            return NoContent();
+        }
+
+        [HttpPut("machine-wise/{id}")]
+        [PeeVee.API.Attributes.PagePermission("Machine Wise Report")]
+        public async Task<IActionResult> UpdateMachineWise(int id, MachineProductionData data)
+        {
+            var existing = await _machineRepo.GetByIdAsync(id);
+            if (existing == null) return NotFound();
+
+            existing.Date = data.Date;
+            existing.MachineName = data.MachineName;
+            existing.ShiftA = data.ShiftA;
+            existing.ShiftB = data.ShiftB;
+            existing.ShiftC = data.ShiftC;
+            existing.TotalProduction = data.ShiftA + data.ShiftB + data.ShiftC;
+
+            await _machineRepo.SaveChangesAsync();
+            return NoContent();
+        }
+
+        [HttpDelete("machine-wise/{id}")]
+        [PeeVee.API.Attributes.PagePermission("Machine Wise Report")]
+        public async Task<IActionResult> DeleteMachineWise(int id)
+        {
+            var existing = await _machineRepo.GetByIdAsync(id);
+            if (existing == null) return NotFound();
+
+            _machineRepo.Delete(existing);
+            await _machineRepo.SaveChangesAsync();
+            return NoContent();
+        }
+
+        [HttpPut("detentions/{id}")]
+        [PeeVee.API.Attributes.PagePermission("Detention Report")]
+        public async Task<IActionResult> UpdateDetention(int id, DetentionData data)
+        {
+            var existing = await _detentionRepo.GetByIdAsync(id);
+            if (existing == null) return NotFound();
+
+            existing.Date = data.Date;
+            existing.Shift = data.Shift;
+            existing.LoomNo = data.LoomNo;
+            existing.BeamKnotting = data.BeamKnotting;
+            existing.BeamGaitting = data.BeamGaitting;
+            existing.Electrical = data.Electrical;
+            existing.General = data.General;
+            existing.PowerFailure = data.PowerFailure;
+            existing.Compressor = data.Compressor;
+            existing.LabourShort = data.LabourShort;
+            existing.Other = data.Other;
+            existing.Remarks = data.Remarks;
+            existing.TotalDetention = (data.BeamKnotting ?? 0m) + (data.BeamGaitting ?? 0m) + (data.Electrical ?? 0m) + (data.General ?? 0m) + 
+                                      (data.PowerFailure ?? 0m) + (data.Compressor ?? 0m) + (data.LabourShort ?? 0m) + (data.Other ?? 0m);
+
+            await _detentionRepo.SaveChangesAsync();
+            return NoContent();
+        }
+
+        [HttpDelete("detentions/{id}")]
+        [PeeVee.API.Attributes.PagePermission("Detention Report")]
+        public async Task<IActionResult> DeleteDetention(int id)
+        {
+            var existing = await _detentionRepo.GetByIdAsync(id);
+            if (existing == null) return NotFound();
+
+            _detentionRepo.Delete(existing);
+            await _detentionRepo.SaveChangesAsync();
+            return NoContent();
         }
 
         // ─────────────────────────────────────────────

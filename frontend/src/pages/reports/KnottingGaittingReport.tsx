@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { getUtcPayloadDateString } from '@/utils/dateUtils';
-import { RefreshCw, Filter, Plus, PieChart as PieChartIcon, Upload } from 'lucide-react';
+import { RefreshCw, Filter, Plus, PieChart as PieChartIcon, Upload, Edit, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
@@ -48,6 +48,9 @@ export default function KnottingGaittingReport() {
 
   const { canAccessReport } = useAuth();
   const canWrite = canAccessReport('write:knotting-gaitting') || true;
+
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<KnottingGaittingData | null>(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -183,7 +186,6 @@ export default function KnottingGaittingReport() {
 
 
   const handleAddEntry = async (entryData: any) => {
-    //...
     try {
       const payload = {
         ...entryData,
@@ -207,13 +209,62 @@ export default function KnottingGaittingReport() {
     }
   };
 
+  const handleUpdateEntry = async (entryData: any) => {
+    if (!editingEntry) return;
+    try {
+      const payload = {
+        ...entryData,
+        id: editingEntry.id,
+        date: entryData.date instanceof Date ? format(entryData.date, 'yyyy-MM-dd') :
+          (typeof entryData.date === 'string' && entryData.date.includes('T') ? entryData.date.split('T')[0] : entryData.date),
+        loomNo: String(entryData.loomNo),
+        timeHours: Number(entryData.timeHours),
+        category: entryData.category
+      };
 
-  // Chart Data (using filtered data)
-  const chartData = [
-    { name: 'Knotting & Gaitting', value: filteredData.filter(d => d.category === 'Knotting & Gaitting').length },
-    { name: 'Electricals', value: filteredData.filter(d => d.category === 'Electricals').length },
-    { name: 'General', value: filteredData.filter(d => d.category === 'General').length }
-  ].filter(d => d.value > 0);
+      const res = await api.put(`/api/Reports/knotting-gaitting/${editingEntry.id}`, payload);
+      if (res.ok) {
+        toast.success("Entry updated successfully");
+        fetchData();
+      } else {
+        toast.error("Failed to update entry");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to update entry");
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm("Are you sure you want to delete this entry?")) return;
+    try {
+      const res = await api.delete(`/api/Reports/knotting-gaitting/${id}`);
+      if (res.ok) {
+        toast.success("Entry deleted successfully");
+        fetchData();
+      } else {
+        toast.error("Failed to delete entry");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to delete entry");
+    }
+  };
+
+  const handleEdit = (entry: KnottingGaittingData) => {
+    setEditingEntry(entry);
+    setIsEditOpen(true);
+  };
+
+
+  // Chart Data (dynamically grouped by category)
+  const chartData = useMemo(() => {
+    const categories = Array.from(new Set(filteredData.map(d => d.category)));
+    return categories.map(cat => ({
+      name: cat,
+      value: filteredData.filter(d => d.category === cat).length
+    })).filter(d => d.value > 0);
+  }, [filteredData]);
 
   const columns = [
     { key: 'date' as const, header: 'Date', render: (val: unknown) => format(new Date((val as string).includes('T') ? val as string : `${val}T00:00:00`), 'dd-MMM-yyyy') },
@@ -230,7 +281,27 @@ export default function KnottingGaittingReport() {
     },
     { key: 'timeHours' as const, header: 'Time (Hrs)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(2) },
     { key: 'remarks' as const, header: 'Remarks' },
+    {
+      key: 'actions' as const,
+      header: 'Actions',
+      align: 'center' as const,
+      render: (_: unknown, row: any) => (
+        <div className="flex items-center justify-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => handleEdit(row as KnottingGaittingData)}>
+            <Edit className="h-4 w-4 text-blue-600" />
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => handleDelete((row as KnottingGaittingData).id)}>
+            <Trash2 className="h-4 w-4 text-red-600" />
+          </Button>
+        </div>
+      )
+    }
   ];
+
+  // Summary Stats
+  const totalHours = filteredData.reduce((acc, curr) => acc + (curr.timeHours || 0), 0);
+  const topCategory = [...chartData].sort((a, b) => b.value - a.value)[0]?.name || "N/A";
+  const recordCount = filteredData.length;
 
   return (
     <ReportContainer
@@ -238,76 +309,63 @@ export default function KnottingGaittingReport() {
       description={`Daily activity log • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
-    >
-      <div className="no-print mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <ReportFilterBar
-          filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
-          date={date}
-          onDateChange={setDate}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-          shift={shift}
-          onShiftChange={setShift}
-          searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
-          showSearch={true}
-          onRefresh={fetchData}
-          loading={loading}
-          showShift={true}
-          className="flex-1"
-        />
-
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
-            <Upload className="h-4 w-4 mr-2" /> Import Excel
-          </Button>
-          <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
-            <Plus className="h-4 w-4 mr-2" /> Add Entry
-          </Button>
+      chartView={
+        <div className="h-[400px] flex items-center justify-center p-4 bg-card rounded-xl border border-border/50">
+          {chartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={true}
+                  label={({ name, percent, value }) => `${name}: ${value} Records`}
+                  outerRadius={120}
+                  innerRadius={60}
+                  paddingAngle={5}
+                  fill="#8884d8"
+                  dataKey="value"
+                >
+                  {chartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <RechartsTooltip
+                  contentStyle={{
+                    backgroundColor: 'hsl(var(--card))',
+                    border: '1px solid hsl(var(--border))',
+                    borderRadius: 12,
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                  }}
+                />
+                <Legend verticalAlign="bottom" height={36} />
+              </PieChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="text-muted-foreground flex flex-col items-center">
+              <PieChartIcon className="h-12 w-12 mb-2 opacity-20" />
+              <span>No data to display in chart</span>
+            </div>
+          )}
         </div>
-      </div>
-
-      <div className="print-landscape">
-        <div className="no-print">
-          <div className="h-[350px] flex items-center justify-center">
-            {chartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={chartData}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={({ name, percent, value }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
-                    outerRadius={120}
-                    fill="#8884d8"
-                    dataKey="value"
-                  >
-                    {chartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <RechartsTooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="text-muted-foreground flex flex-col items-center">
-                <PieChartIcon className="h-12 w-12 mb-2 opacity-20" />
-                <span>No data to display</span>
-              </div>
-            )}
-          </div>
-        </div>
+      }
+      tableView={
         <div className="space-y-8">
           {Array.from(new Set(filteredData.map(d => d.category))).sort().map(cat => {
             const catData = filteredData.filter(d => d.category === cat);
-            const totalHours = catData.reduce((sum, row) => sum + (row.timeHours || 0), 0);
+            const catTotalHours = catData.reduce((sum, row) => sum + (row.timeHours || 0), 0);
 
             return (
               <div key={cat} className="space-y-4">
-                <h2 className="text-xl font-bold tracking-tight border-b pb-2 text-foreground print:text-black print:mb-2">{cat}</h2>
+                <div className="flex items-center gap-2">
+                  <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
+                  <h3 className="text-lg font-bold text-foreground print:text-black print:mb-2">
+                    {cat}
+                  </h3>
+                  <span className="text-sm text-muted-foreground ml-2 print:hidden">
+                    ({catData.length} Records)
+                  </span>
+                </div>
 
                 {/* Web View Table */}
                 <div className="print:hidden">
@@ -315,38 +373,38 @@ export default function KnottingGaittingReport() {
                     columns={columns}
                     data={catData}
                     keyField="id"
-                    className="print-compact"
+                    pageSize={50}
                   />
                 </div>
 
-                {/* Print View Table (Simple Formal Format - Only visible during printing) */}
+                {/* Print View Table */}
                 <div className="hidden print:block">
-                  <table className="w-full border-collapse border border-gray-300 print-compact-table">
+                  <table className="w-full border-collapse border border-gray-300 print-compact-table text-[11px]">
                     <thead>
                       <tr className="bg-gray-100">
-                        <th className="border border-gray-300 text-left" style={{ width: '15%' }}>Date</th>
-                        <th className="border border-gray-300 text-center" style={{ width: '10%' }}>Shift</th>
-                        <th className="border border-gray-300 text-center" style={{ width: '15%' }}>Loom No</th>
-                        <th className="border border-gray-300 text-right" style={{ width: '15%' }}>Time (Hrs)</th>
-                        <th className="border border-gray-300 text-left">Remarks</th>
+                        <th className="border border-gray-300 p-1 text-left">Date</th>
+                        <th className="border border-gray-300 p-1 text-center">Shift</th>
+                        <th className="border border-gray-300 p-1 text-center">Loom</th>
+                        <th className="border border-gray-300 p-1 text-right">Time (Hrs)</th>
+                        <th className="border border-gray-300 p-1 text-left">Remarks</th>
                       </tr>
                     </thead>
                     <tbody>
                       {catData.map((row) => (
                         <tr key={row.id}>
-                          <td className="border border-gray-300">{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yyyy')}</td>
-                          <td className="border border-gray-300 text-center">{row.shift}</td>
-                          <td className="border border-gray-300 text-center">{row.loomNo}</td>
-                          <td className="border border-gray-300 text-right">{row.timeHours.toFixed(2)}</td>
-                          <td className="border border-gray-300">{row.remarks}</td>
+                          <td className="border border-gray-300 p-1">{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
+                          <td className="border border-gray-300 p-1 text-center">{row.shift}</td>
+                          <td className="border border-gray-300 p-1 text-center">{row.loomNo}</td>
+                          <td className="border border-gray-300 p-1 text-right">{row.timeHours.toFixed(2)}</td>
+                          <td className="border border-gray-300 p-1">{row.remarks}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr className="bg-gray-50 font-bold">
-                        <td colSpan={3} className="border border-gray-300 px-2 py-1 text-right">Total Hours:</td>
-                        <td className="border border-gray-300 px-2 py-1 text-right">{totalHours.toFixed(2)}</td>
-                        <td className="border border-gray-300 px-2 py-1"></td>
+                        <td colSpan={3} className="border border-gray-300 p-1 text-right">Total Hours:</td>
+                        <td className="border border-gray-300 p-1 text-right">{catTotalHours.toFixed(2)}</td>
+                        <td className="border border-gray-300 p-1"></td>
                       </tr>
                     </tfoot>
                   </table>
@@ -356,11 +414,65 @@ export default function KnottingGaittingReport() {
           })}
           {filteredData.length === 0 && (
             <div className="text-center p-8 text-muted-foreground border rounded-lg border-dashed">
-              No data to display
+              No data to display in table
             </div>
           )}
         </div>
+      }
+    >
+      <div className="space-y-6 mb-6 print:hidden">
+        {/* Summary Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Total Time</span>
+            <span className="text-2xl font-bold font-mono text-blue-600">{totalHours.toFixed(2)} <span className="text-sm font-normal text-muted-foreground">Hrs</span></span>
+          </div>
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Top Category</span>
+            <span className="text-lg font-bold truncate text-primary">{topCategory}</span>
+          </div>
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Total Records</span>
+            <span className="text-2xl font-bold font-mono">{recordCount.toLocaleString()}</span>
+          </div>
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Avg per Record</span>
+            <span className="text-2xl font-bold font-mono text-amber-600">{recordCount > 0 ? (totalHours / recordCount).toFixed(2) : 0} <span className="text-sm font-normal text-muted-foreground">Hrs</span></span>
+          </div>
+        </div>
+
+        {/* Filters and Actions */}
+        <div className="flex flex-col xl:flex-row items-center justify-between gap-4 p-4 bg-muted/30 rounded-xl border border-border/50">
+          <ReportFilterBar
+            filterMode={filterMode}
+            onFilterModeChange={setFilterMode}
+            date={date}
+            onDateChange={setDate}
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+            shift={shift}
+            onShiftChange={setShift}
+            searchTerm={searchTerm}
+            onSearchChange={setSearchTerm}
+            showSearch={true}
+            onRefresh={fetchData}
+            loading={loading}
+            showShift={true}
+            className="flex-1 w-full"
+          />
+
+          <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
+            <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+              <Upload className="h-4 w-4 mr-2" /> Import Excel
+            </Button>
+            <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+              <Plus className="h-4 w-4 mr-2" /> Add Entry
+            </Button>
+          </div>
+        </div>
       </div>
+
+      {/* Modals */}
       <ExcelImportModal
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
@@ -382,6 +494,16 @@ export default function KnottingGaittingReport() {
         onSubmit={handleAddEntry}
       />
 
-    </ReportContainer >
+      <KnottingGaittingForm
+        isOpen={isEditOpen}
+        onClose={() => {
+          setIsEditOpen(false);
+          setEditingEntry(null);
+        }}
+        initialData={editingEntry}
+        onSubmit={handleUpdateEntry}
+      />
+    </ReportContainer>
   );
 }
+

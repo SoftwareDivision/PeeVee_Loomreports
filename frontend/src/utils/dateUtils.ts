@@ -32,11 +32,14 @@ export const parseDateOnly = (dateStr: string): Date =>
  * @deprecated Use formatDateParam instead.
  * Formats a Date payload to be sent to the backend using UTC methods.
  */
+// payload formatting.
 export const getUtcPayloadDateString = (dateInput: Date | string) => {
-    const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-    const year = d.getUTCFullYear();
-    const month = String(d.getUTCMonth() + 1).padStart(2, '0');
-    const day = String(d.getUTCDate()).padStart(2, '0');
+    const d = typeof dateInput === 'string' 
+        ? (dateInput.includes('T') ? new Date(dateInput) : new Date(`${dateInput}T00:00:00`)) 
+        : dateInput;
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
 };
 

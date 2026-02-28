@@ -143,12 +143,12 @@ namespace PeeVee.API.Controllers
                     // Validation: Cannot import data for the currently running shift
                     // We only check this if the data is being uploaded for TODAY.
                     // If uploading for past dates, it's allowed.
-                    if (date == DateOnly.FromDateTime(DateTime.UtcNow))
+                    if (date == DateOnly.FromDateTime(DateTime.Now))
                     {
                         var shiftMaster = await _context.ShiftMaster.FirstOrDefaultAsync(s => s.ShiftName == shiftName);
                         if (shiftMaster != null && shiftMaster.StartTime.HasValue && shiftMaster.EndTime.HasValue)
                         {
-                            var now = DateTime.UtcNow.TimeOfDay;
+                            var now = DateTime.Now.TimeOfDay;
                             var start = shiftMaster.StartTime.Value;
                             var end = shiftMaster.EndTime.Value;
                             bool isRunning = false;
@@ -198,7 +198,7 @@ namespace PeeVee.API.Controllers
                 _context.ImportHistories.Add(new ImportHistory
                 {
                     FileName = request.FileName,
-                    ImportedAt = DateTime.UtcNow
+                    ImportedAt = DateTime.Now
                 });
                 await _context.SaveChangesAsync();
 
@@ -275,12 +275,12 @@ namespace PeeVee.API.Controllers
                     var date = group.Key.ProductionDate;
                     var shiftName = group.Key.ShiftName;
 
-                    if (date == DateOnly.FromDateTime(DateTime.UtcNow))
+                    if (date == DateOnly.FromDateTime(DateTime.Now))
                     {
                         var shiftMaster = await _context.ShiftMaster.FirstOrDefaultAsync(s => s.ShiftName == shiftName);
                         if (shiftMaster != null && shiftMaster.StartTime.HasValue && shiftMaster.EndTime.HasValue)
                         {
-                            var now = DateTime.UtcNow.TimeOfDay;
+                            var now = DateTime.Now.TimeOfDay;
                             var start = shiftMaster.StartTime.Value;
                             var end = shiftMaster.EndTime.Value;
                             bool isRunning = false;
@@ -323,7 +323,7 @@ namespace PeeVee.API.Controllers
                     _context.ImportHistories.Add(new ImportHistory
                     {
                         FileName = fileName,
-                        ImportedAt = DateTime.UtcNow
+                        ImportedAt = DateTime.Now
                     });
                 }
                 await _context.SaveChangesAsync();

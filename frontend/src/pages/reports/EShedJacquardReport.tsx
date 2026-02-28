@@ -8,9 +8,20 @@ import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { GlassCard } from '@/components/ui/glass-card';
 import { DateRange } from 'react-day-picker';
-import { Loader2, ArrowLeft, ArrowRight, Plus } from 'lucide-react';
+import { Loader2, ArrowLeft, ArrowRight, Plus, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MajorDetentionForm } from '@/components/reports/forms/MajorDetentionForm';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  LabelList
+} from 'recharts';
 
 // --- Types ---
 interface MetricPair {
@@ -78,6 +89,8 @@ interface GroupWiseReportData {
   plantUnitUpToDate?: number;
 }
 
+
+const MIN_CHART_WIDTH = 800;
 
 export default function EShedJacquardReport() {
   const [data, setData] = useState<GroupWiseReportData | null>(null);

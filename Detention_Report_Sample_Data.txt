@@ -1,0 +1,20 @@
+Detention Report Sample Data (10 rows):
+
+date,shift,loomNo,beamKnotting,beamGaitting,electrical,general,powerFailure,compressor,labourShort,other,remarks
+2024-01-15,A,101,2.5,1.0,0,0,0,0,0,0,Beam change completed
+2024-01-15,A,102,0,0,1.5,0,0,0,0,0,Electrical fault in motor
+2024-01-15,B,103,3.0,1.5,0,0,0,0,0,0,New beam installation
+2024-01-15,B,104,0,0,0,2.0,0,0,0,0,General maintenance
+2024-01-15,C,105,0,0,0,0,1.0,0,0,0,Power failure 1 hour
+2024-01-15,C,106,2.0,0.5,0,0,0,1.5,0,0,Compressor issue
+2024-01-15,A,107,0,0,0,0,0,0,2.0,0,Labour shortage
+2024-01-15,B,108,1.5,1.0,0,0,0,0,0,0,0,Minor adjustment
+2024-01-15,C,109,0,0,2.0,0,0,0,0,0,0,Electrical inspection
+2024-01-15,A,110,0,0,0,0,0,0,0,3.0,Other: Yarn breakage
+
+Notes:
+- Time values are in hours
+- Only one category should typically have a value per row
+- Date format: YYYY-MM-DD
+- Shifts: A, B, C
+- Loom numbers: 101-110 (example range)

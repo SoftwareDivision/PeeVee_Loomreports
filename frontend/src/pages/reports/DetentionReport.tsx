@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { getUtcPayloadDateString } from '@/utils/dateUtils';
-import { RefreshCw, Filter, Plus, PieChart as PieChartIcon, Upload } from 'lucide-react';
+import { RefreshCw, Filter, Plus, PieChart as PieChartIcon, Upload, Edit, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
@@ -52,6 +52,9 @@ export default function DetentionReport() {
 
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
+
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<DetentionData | null>(null);
 
   const { canAccessReport } = useAuth();
   const canWrite = canAccessReport('write:detention') || true;
@@ -196,6 +199,59 @@ export default function DetentionReport() {
     }
   };
 
+  const handleUpdateEntry = async (entryData: any) => {
+    if (!editingEntry) return;
+    try {
+      const payload = {
+        ...entryData,
+        id: editingEntry.id,
+        date: entryData.date instanceof Date ? format(entryData.date, 'yyyy-MM-dd') :
+          (typeof entryData.date === 'string' && entryData.date.includes('T') ? entryData.date.split('T')[0] : entryData.date),
+        loomNo: String(entryData.loomNo),
+        beamKnotting: Number(entryData.beamKnotting || 0),
+        beamGaitting: Number(entryData.beamGaitting || 0),
+        electrical: Number(entryData.electrical || 0),
+        general: Number(entryData.general || 0),
+        powerFailure: Number(entryData.powerFailure || 0),
+        compressor: Number(entryData.compressor || 0),
+        labourShort: Number(entryData.labourShort || 0),
+        other: Number(entryData.other || 0),
+      };
+
+      const res = await api.put(`/api/Reports/detentions/${editingEntry.id}`, payload);
+      if (res.ok) {
+        toast.success("Entry updated successfully");
+        fetchData();
+      } else {
+        toast.error("Failed to update entry");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to update entry");
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm("Are you sure you want to delete this entry?")) return;
+    try {
+      const res = await api.delete(`/api/Reports/detentions/${id}`);
+      if (res.ok) {
+        toast.success("Entry deleted successfully");
+        fetchData();
+      } else {
+        toast.error("Failed to delete entry");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to delete entry");
+    }
+  };
+
+  const handleEdit = (entry: DetentionData) => {
+    setEditingEntry(entry);
+    setIsEditOpen(true);
+  };
+
   const handleAddEntry = async (entryData: any) => {
     try {
       const payload = {
@@ -253,7 +309,27 @@ export default function DetentionReport() {
     { key: 'other' as const, header: 'Other', align: 'right' as const },
     { key: 'totalDetention' as const, header: 'Total (Min)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(0) },
     { key: 'remarks' as const, header: 'Remarks' },
+    {
+      key: 'actions' as const,
+      header: 'Actions',
+      align: 'center' as const,
+      render: (_: unknown, row: any) => (
+        <div className="flex items-center justify-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => handleEdit(row as DetentionData)}>
+            <Edit className="h-4 w-4 text-blue-600" />
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => handleDelete((row as DetentionData).id)}>
+            <Trash2 className="h-4 w-4 text-red-600" />
+          </Button>
+        </div>
+      )
+    }
   ];
+
+  // Summary Stats
+  const totalMins = filteredData.reduce((acc, curr) => acc + (curr.totalDetention || 0), 0);
+  const topReason = [...chartData].sort((a, b) => b.value - a.value)[0]?.name || "N/A";
+  const totalRecords = filteredData.length;
 
   return (
     <ReportContainer
@@ -261,41 +337,48 @@ export default function DetentionReport() {
       description={`Daily activity log • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
-    >
-      <div className="print-landscape">
-        <div className="no-print">
-          <div className="h-[350px] flex items-center justify-center">
-            {chartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={chartData}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={({ name, percent, value }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
-                    outerRadius={120}
-                    fill="#8884d8"
-                    dataKey="value"
-                  >
-                    {chartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <RechartsTooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="text-muted-foreground flex flex-col items-center">
-                <PieChartIcon className="h-12 w-12 mb-2 opacity-20" />
-                <span>No data to display</span>
-              </div>
-            )}
-          </div>
+      chartView={
+        <div className="h-[400px] flex items-center justify-center p-4 bg-card rounded-xl border border-border/50">
+          {chartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={true}
+                  label={({ name, percent, value }) => `${name}: ${value}m`}
+                  outerRadius={120}
+                  innerRadius={60}
+                  paddingAngle={5}
+                  fill="#8884d8"
+                  dataKey="value"
+                >
+                  {chartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <RechartsTooltip
+                  contentStyle={{
+                    backgroundColor: 'hsl(var(--card))',
+                    border: '1px solid hsl(var(--border))',
+                    borderRadius: 12,
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                  }}
+                />
+                <Legend verticalAlign="bottom" height={36} />
+              </PieChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="text-muted-foreground flex flex-col items-center">
+              <PieChartIcon className="h-12 w-12 mb-2 opacity-20" />
+              <span>No data to display in chart</span>
+            </div>
+          )}
         </div>
-
-        <div className="print-break-inside-avoid">
+      }
+      tableView={
+        <div className="space-y-4">
           <div className="print:hidden">
             <DataTable data={filteredData} columns={columns} className="print-compact" />
           </div>
@@ -303,95 +386,141 @@ export default function DetentionReport() {
           <div className="hidden print:block">
             <table className="w-full border-collapse border border-gray-300 print-compact-table">
               <thead>
-                <tr className="bg-gray-100">
-                  <th className="border border-gray-300 text-left">Date</th>
-                  <th className="border border-gray-300 text-center">Shift</th>
-                  <th className="border border-gray-300 text-center">Loom No</th>
-                  <th className="border border-gray-300 text-right">Beam Knotting</th>
-                  <th className="border border-gray-300 text-right">Beam Gaitting</th>
-                  <th className="border border-gray-300 text-right">Electrical</th>
-                  <th className="border border-gray-300 text-right">General</th>
-                  <th className="border border-gray-300 text-right">Power Failure</th>
-                  <th className="border border-gray-300 text-right">Compressor</th>
-                  <th className="border border-gray-300 text-right">Labour Short</th>
-                  <th className="border border-gray-300 text-right">Other</th>
-                  <th className="border border-gray-300 text-left">Remarks</th>
+                <tr className="bg-gray-100 uppercase text-[10px] tracking-wider">
+                  <th className="border border-gray-300 p-1 text-left">Date</th>
+                  <th className="border border-gray-300 p-1 text-center">Shift</th>
+                  <th className="border border-gray-300 p-1 text-center">Loom</th>
+                  <th className="border border-gray-300 p-1 text-right">Knotting</th>
+                  <th className="border border-gray-300 p-1 text-right">Gaitting</th>
+                  <th className="border border-gray-300 p-1 text-right">Elec.</th>
+                  <th className="border border-gray-300 p-1 text-right">Gen.</th>
+                  <th className="border border-gray-300 p-1 text-right">Power</th>
+                  <th className="border border-gray-300 p-1 text-right">Comp.</th>
+                  <th className="border border-gray-300 p-1 text-right">Labour</th>
+                  <th className="border border-gray-300 p-1 text-right font-bold">Total</th>
+                  <th className="border border-gray-300 p-1 text-left">Remarks</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="text-[10px]">
                 {filteredData.map((row, i) => (
-                  <tr key={i}>
-                    <td className="border border-gray-300">{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yyyy')}</td>
-                    <td className="border border-gray-300 text-center">{row.shift}</td>
-                    <td className="border border-gray-300 text-center">{row.loomNo}</td>
-                    <td className="border border-gray-300 text-right">{row.beamKnotting}</td>
-                    <td className="border border-gray-300 text-right">{row.beamGaitting}</td>
-                    <td className="border border-gray-300 text-right">{row.electrical}</td>
-                    <td className="border border-gray-300 text-right">{row.general}</td>
-                    <td className="border border-gray-300 text-right">{row.powerFailure}</td>
-                    <td className="border border-gray-300 text-right">{row.compressor}</td>
-                    <td className="border border-gray-300 text-right">{row.labourShort}</td>
-                    <td className="border border-gray-300 text-right">{row.other}</td>
-                    <td className="border border-gray-300">{row.remarks}</td>
+                  <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                    <td className="border border-gray-300 p-1">{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
+                    <td className="border border-gray-300 p-1 text-center">{row.shift}</td>
+                    <td className="border border-gray-300 p-1 text-center">{row.loomNo}</td>
+                    <td className="border border-gray-300 p-1 text-right">{row.beamKnotting}</td>
+                    <td className="border border-gray-300 p-1 text-right">{row.beamGaitting}</td>
+                    <td className="border border-gray-300 p-1 text-right">{row.electrical}</td>
+                    <td className="border border-gray-300 p-1 text-right">{row.general}</td>
+                    <td className="border border-gray-300 p-1 text-right">{row.powerFailure}</td>
+                    <td className="border border-gray-300 p-1 text-right">{row.compressor}</td>
+                    <td className="border border-gray-300 p-1 text-right">{row.labourShort}</td>
+                    <td className="border border-gray-300 p-1 text-right font-bold">{row.totalDetention.toFixed(0)}</td>
+                    <td className="border border-gray-300 p-1 text-[9px]">{row.remarks}</td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr className="bg-gray-100 font-bold border-t-2 border-gray-400">
+                  <td colSpan={3} className="border border-gray-300 p-1 text-right">Total:</td>
+                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.beamKnotting, 0)}</td>
+                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.beamGaitting, 0)}</td>
+                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.electrical, 0)}</td>
+                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.general, 0)}</td>
+                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.powerFailure, 0)}</td>
+                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.compressor, 0)}</td>
+                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.labourShort, 0)}</td>
+                  <td className="border border-gray-300 p-1 text-right">{totalMins.toFixed(0)}</td>
+                  <td className="border border-gray-300 p-1"></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>
-
-        <div className="no-print">
-          <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <ReportFilterBar
-              filterMode={filterMode}
-              onFilterModeChange={setFilterMode}
-              date={date}
-              onDateChange={setDate}
-              dateRange={dateRange}
-              onDateRangeChange={setDateRange}
-              shift={shift}
-              onShiftChange={setShift}
-              searchTerm={searchTerm}
-              onSearchChange={setSearchTerm}
-              showSearch={true}
-              onRefresh={fetchData}
-              loading={loading}
-              showShift={true}
-              className="flex-1"
-            />
-
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
-                <Upload className="h-4 w-4 mr-2" /> Import Excel
-              </Button>
-              <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
-                <Plus className="h-4 w-4 mr-2" /> Add Entry
-              </Button>
-            </div>
+      }
+    >
+      <div className="space-y-6 mb-6 print:hidden">
+        {/* Summary Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Total Detention</span>
+            <span className="text-2xl font-bold font-mono text-amber-600">{totalMins.toLocaleString()} <span className="text-sm font-normal text-muted-foreground">Min</span></span>
           </div>
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Top Reason</span>
+            <span className="text-lg font-bold truncate text-primary">{topReason}</span>
+          </div>
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Record Count</span>
+            <span className="text-2xl font-bold font-mono">{totalRecords.toLocaleString()}</span>
+          </div>
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Avg per Record</span>
+            <span className="text-2xl font-bold font-mono text-blue-600">{totalRecords > 0 ? (totalMins / totalRecords).toFixed(1) : 0} <span className="text-sm font-normal text-muted-foreground">Min</span></span>
+          </div>
+        </div>
 
-          <ExcelImportModal
-            isOpen={isImportOpen}
-            onClose={() => setIsImportOpen(false)}
-            onUpload={handleImport}
-            title="Import Detention Data"
-            sampleFileLink="/templates/Detention_Report_Template.xlsx"
-            expectedColumns={['date', 'shift', 'loomNo', 'beamKnotting', 'beamGaitting', 'electrical', 'general', 'powerFailure', 'compressor', 'labourShort', 'other', 'remarks']}
-            validationRules={[
-              "File cannot be empty.",
-              "Loom numbers must be valid and exist in the system.",
-              "Shift must exclusively be 'A', 'B', or 'C'.",
-              "Breakdown categories (e.g. Beam Knotting, Electrical) require numerical values in Minutes."
-            ]}
+        {/* Filters and Actions */}
+        <div className="flex flex-col xl:flex-row items-center justify-between gap-4 p-4 bg-muted/30 rounded-xl border border-border/50">
+          <ReportFilterBar
+            filterMode={filterMode}
+            onFilterModeChange={setFilterMode}
+            date={date}
+            onDateChange={setDate}
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+            shift={shift}
+            onShiftChange={setShift}
+            searchTerm={searchTerm}
+            onSearchChange={setSearchTerm}
+            showSearch={true}
+            onRefresh={fetchData}
+            loading={loading}
+            showShift={true}
+            className="flex-1 w-full"
           />
 
-          <DetentionForm
-            isOpen={isAddOpen}
-            onClose={() => setIsAddOpen(false)}
-            onSubmit={handleAddEntry}
-          />
+          <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
+            <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+              <Upload className="h-4 w-4 mr-2" /> Import Excel
+            </Button>
+            <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+              <Plus className="h-4 w-4 mr-2" /> Add Entry
+            </Button>
+          </div>
         </div>
       </div>
+
+      {/* Modals are kept outside the tab content but inside ReportContainer */}
+      <ExcelImportModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        onUpload={handleImport}
+        title="Import Detention Data"
+        sampleFileLink="/templates/Detention_Report_Template.xlsx"
+        expectedColumns={['date', 'shift', 'loomNo', 'beamKnotting', 'beamGaitting', 'electrical', 'general', 'powerFailure', 'compressor', 'labourShort', 'other', 'remarks']}
+        validationRules={[
+          "File cannot be empty.",
+          "Loom numbers must be valid and exist in the system.",
+          "Shift must exclusively be 'A', 'B', or 'C'.",
+          "Breakdown categories (e.g. Beam Knotting, Electrical) require numerical values in Minutes."
+        ]}
+      />
+
+      <DetentionForm
+        isOpen={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        onSubmit={handleAddEntry}
+      />
+
+      <DetentionForm
+        isOpen={isEditOpen}
+        onClose={() => {
+          setIsEditOpen(false);
+          setEditingEntry(null);
+        }}
+        initialData={editingEntry}
+        onSubmit={handleUpdateEntry}
+      />
     </ReportContainer>
   );
 }

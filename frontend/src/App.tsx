@@ -111,6 +111,7 @@ const App = () => (
                 <Route path="/reports/loom-program" element={<LoomDetailsReportPage />} />
 
                 {/* Technical Reports */}
+                <Route path="/reports/technical" element={<TechnicalReports />} />
                 <Route path="/reports/sort-summary" element={<TechnicalReports />} />
                 <Route path="/reports/loom-type" element={<TechnicalReports />} />
                 <Route path="/reports/weave-wise" element={<TechnicalReports />} />

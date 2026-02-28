@@ -388,13 +388,13 @@ export async function parseGenericExcelFile(file: File, expectedColumns: string[
     // Map column names to indices
     const colIndex: Record<string, number> = {};
     expectedColumns.forEach(col => {
-      const idx = headers.findIndex(h => h.toLowerCase() === col.toLowerCase());
+      const idx = headers.findIndex(h => h && h.toLowerCase() === col.toLowerCase());
       if (idx !== -1) colIndex[col] = idx;
     });
 
     for (let i = 1; i < data.length; i++) {
-      const row = data[i];
-      if (!row || !Array.isArray(row) || row.length === 0) continue;
+      const row = data[i] as any[];
+      if (!row || row.length === 0) continue;
 
       try {
         const mappedObj: any = {};
@@ -402,39 +402,55 @@ export async function parseGenericExcelFile(file: File, expectedColumns: string[
           const idx = colIndex[col];
           let val = (idx !== undefined && idx < row.length) ? row[idx] : undefined;
 
-          if (col.toLowerCase() === 'date' && val !== undefined) {
-            if (val instanceof Date) {
-              const yyyy = val.getUTCFullYear();
-              const mm = String(val.getUTCMonth() + 1).padStart(2, '0');
-              const dd = String(val.getUTCDate()).padStart(2, '0');
+          // Normalize and clean value
+          if (val === undefined || val === null) {
+            val = '';
+          } else if (typeof val === 'string') {
+            val = val.trim();
+          }
+
+          // Special handling for date to ensure YYYY-MM-DD
+          if (col.toLowerCase() === 'date' && val) {
+            console.log('[ExcelParser] Raw value for Date:', val, 'Type:', typeof val);
+            if (typeof val === 'number') {
+              // Standard Excel serial date
+              val = XLSX.SSF.format('yyyy-mm-dd', val);
+              console.log('[ExcelParser] Formatted Numeric Date:', val);
+            } else if (val instanceof Date) {
+              // JS Date object from XLSX (usually UTC midnight, but can be slightly before due to precision)
+              // Adding 12 hours (43,200,000 ms) to round to the nearest day 
+              // This handles cases like 23:59:50 from Excel precision errors
+              const roundedDate = new Date(val.getTime() + 12 * 60 * 60 * 1000);
+
+              const yyyy = roundedDate.getUTCFullYear();
+              const mm = String(roundedDate.getUTCMonth() + 1).padStart(2, '0');
+              const dd = String(roundedDate.getUTCDate()).padStart(2, '0');
               val = `${yyyy}-${mm}-${dd}`;
-            } else if (typeof val === 'number') {
-              // Convert Excel serial to UTC Date
-              const d = new Date(Math.round((val - 25569) * 86400 * 1000));
-              const yyyy = d.getUTCFullYear();
-              const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
-              const dd = String(d.getUTCDate()).padStart(2, '0');
-              val = `${yyyy}-${mm}-${dd}`;
+              console.log('[ExcelParser] Formatted Date Object (Rounded):', val, 'Original Time:', val.toString());
             } else if (typeof val === 'string') {
-              if (val.includes('/')) {
-                const parts = val.split('/');
-                if (parts[2]?.length === 4) {
-                  val = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-                }
-              } else if (val.includes('-')) {
-                const parts = val.split('-');
-                if (parts[2]?.length === 4) {
-                  val = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+              // Handle common string formats if library didn't parse as date
+              console.log('[ExcelParser] Handling String Date:', val);
+              if (val.includes('/') || (val.includes('-') && val.split('-')[0].length !== 4)) {
+                const parts = val.split(/[/-]/);
+                if (parts.length === 3) {
+                  if (parts[2].length === 4) {
+                    // DD/MM/YYYY -> YYYY-MM-DD
+                    val = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+                  } else if (parts[0].length === 4) {
+                    // Already YYYY-MM-DD or YYYY-DD-MM (unlikely)
+                    val = `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+                  }
                 }
               }
+              console.log('[ExcelParser] Normalized String Date:', val);
             }
           }
 
-          mappedObj[col] = val !== undefined ? val : '';
+          mappedObj[col] = val;
         });
         preview.push(mappedObj);
       } catch (err) {
-        errors.push({ row: i + 1, message: 'Failed to map row data' });
+        errors.push({ row: i + 1, message: `Failed to parse row: ${err}` });
       }
     }
 

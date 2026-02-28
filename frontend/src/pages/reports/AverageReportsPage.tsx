@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { useState, useEffect, useMemo } from 'react';
+import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { getUtcPayloadDateString } from '@/utils/dateUtils';
 import { Ruler, Scale, Calculator, Download, Printer } from 'lucide-react';
 import { toast } from 'sonner';
@@ -20,11 +20,12 @@ export default function AverageReportsPage() {
 
     // Filter States
     const [filterMode, setFilterMode] = useState<FilterMode>('current');
-    const [date, setDate] = useState<Date>(new Date());
+    const [date, setDate] = useState<Date>(subDays(new Date(), 1));
     const [dateRange, setDateRange] = useState<DateRange | undefined>({
-        from: startOfMonth(new Date()),
-        to: endOfMonth(new Date())
+        from: startOfMonth(subDays(new Date(), 1)),
+        to: endOfMonth(subDays(new Date(), 1))
     });
+    const [searchTerm, setSearchTerm] = useState('');
 
     const fetchData = async () => {
         setLoading(true);
@@ -112,11 +113,20 @@ export default function AverageReportsPage() {
         }
     ];
 
-    const tableData = [
+    const tableData = useMemo(() => [
         { id: 1, metric: 'Average GLM', warp: glmData?.series[0] || 0, weft: glmData?.series[1] || 0, average: glmData?.series[2] || 0 },
         { id: 2, metric: 'Average GSM', warp: gsmData?.series[0] || 0, weft: gsmData?.series[1] || 0, average: gsmData?.series[2] || 0 },
         { id: 3, metric: 'Average Count', warp: countData?.series[0] || 0, weft: countData?.series[1] || 0, average: countData?.series[2] || 0 },
-    ];
+    ], [glmData, gsmData, countData]);
+
+    // Client-side filtering
+    const filteredTableData = useMemo(() => {
+        if (!searchTerm) return tableData;
+        const lower = searchTerm.toLowerCase();
+        return tableData.filter(item =>
+            item.metric.toLowerCase().includes(lower)
+        );
+    }, [tableData, searchTerm]);
 
     const columns = [
         { key: 'metric', header: 'Metric', sortable: true },
@@ -161,7 +171,7 @@ export default function AverageReportsPage() {
                     </ResponsiveContainer>
                 </div>
             }
-            tableView={<DataTable data={tableData} columns={columns} />}
+            tableView={<DataTable data={filteredTableData} columns={columns} keyField="id" />}
         >
             <div className="space-y-6">
                 {/* KPI Cards */}
@@ -217,7 +227,10 @@ export default function AverageReportsPage() {
                     onDateChange={setDate}
                     dateRange={dateRange}
                     onDateRangeChange={setDateRange}
-                    showSearch={false}
+                    showSearch={true}
+                    searchTerm={searchTerm}
+                    onSearchChange={setSearchTerm}
+                    searchPlaceholder="Search metric..."
                     onRefresh={fetchData}
                     loading={loading}
                     showShift={false}

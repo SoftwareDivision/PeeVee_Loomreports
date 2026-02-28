@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -30,9 +31,10 @@ interface DetentionFormProps {
     isOpen: boolean;
     onClose: () => void;
     onSubmit: (data: any) => Promise<void>;
+    initialData?: any;
 }
 
-export function DetentionForm({ isOpen, onClose, onSubmit }: DetentionFormProps) {
+export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: DetentionFormProps) {
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
         defaultValues: {
@@ -51,6 +53,41 @@ export function DetentionForm({ isOpen, onClose, onSubmit }: DetentionFormProps)
         },
     });
 
+    useEffect(() => {
+        if (isOpen) {
+            if (initialData) {
+                form.reset({
+                    ...initialData,
+                    date: initialData.date.includes('T') ? initialData.date.split('T')[0] : initialData.date,
+                    beamKnotting: String(initialData.beamKnotting),
+                    beamGaitting: String(initialData.beamGaitting),
+                    electrical: String(initialData.electrical),
+                    general: String(initialData.general),
+                    powerFailure: String(initialData.powerFailure),
+                    compressor: String(initialData.compressor),
+                    labourShort: String(initialData.labourShort),
+                    other: String(initialData.other),
+                    remarks: initialData.remarks || "",
+                });
+            } else {
+                form.reset({
+                    date: format(new Date(), 'yyyy-MM-dd'),
+                    shift: "A",
+                    loomNo: "",
+                    beamKnotting: 0,
+                    beamGaitting: 0,
+                    electrical: 0,
+                    general: 0,
+                    powerFailure: 0,
+                    compressor: 0,
+                    labourShort: 0,
+                    other: 0,
+                    remarks: "",
+                });
+            }
+        }
+    }, [isOpen, initialData, form]);
+
     const handleSubmit = async (data: FormValues) => {
         await onSubmit(data);
         form.reset();
@@ -61,7 +98,7 @@ export function DetentionForm({ isOpen, onClose, onSubmit }: DetentionFormProps)
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Add Detention Entry</DialogTitle>
+                    <DialogTitle>{initialData ? 'Edit Detention Entry' : 'Add Detention Entry'}</DialogTitle>
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
@@ -159,7 +196,7 @@ export function DetentionForm({ isOpen, onClose, onSubmit }: DetentionFormProps)
                         />
                         <div className="flex justify-end gap-2">
                             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-                            <Button type="submit">Submit</Button>
+                            <Button type="submit">{initialData ? 'Update' : 'Submit'}</Button>
                         </div>
                     </form>
                 </Form>

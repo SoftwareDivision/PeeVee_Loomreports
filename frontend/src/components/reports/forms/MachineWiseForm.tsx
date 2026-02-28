@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -22,9 +23,10 @@ interface MachineWiseFormProps {
     isOpen: boolean;
     onClose: () => void;
     onSubmit: (data: any) => Promise<void>;
+    initialData?: any;
 }
 
-export function MachineWiseForm({ isOpen, onClose, onSubmit }: MachineWiseFormProps) {
+export function MachineWiseForm({ isOpen, onClose, onSubmit, initialData }: MachineWiseFormProps) {
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
         defaultValues: {
@@ -37,6 +39,30 @@ export function MachineWiseForm({ isOpen, onClose, onSubmit }: MachineWiseFormPr
         },
     });
 
+    useEffect(() => {
+        if (isOpen) {
+            if (initialData) {
+                form.reset({
+                    ...initialData,
+                    date: initialData.date.includes('T') ? initialData.date.split('T')[0] : initialData.date,
+                    shiftA: String(initialData.shiftA),
+                    shiftB: String(initialData.shiftB),
+                    shiftC: String(initialData.shiftC),
+                    remarks: initialData.remarks || "",
+                });
+            } else {
+                form.reset({
+                    date: format(new Date(), 'yyyy-MM-dd'),
+                    machineName: "",
+                    shiftA: 0,
+                    shiftB: 0,
+                    shiftC: 0,
+                    remarks: "",
+                });
+            }
+        }
+    }, [isOpen, initialData, form]);
+
     const handleSubmit = async (data: FormValues) => {
         await onSubmit(data);
         form.reset();
@@ -47,7 +73,7 @@ export function MachineWiseForm({ isOpen, onClose, onSubmit }: MachineWiseFormPr
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                    <DialogTitle>Add Machine Production</DialogTitle>
+                    <DialogTitle>{initialData ? 'Edit Machine Production' : 'Add Machine Production'}</DialogTitle>
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
@@ -137,7 +163,7 @@ export function MachineWiseForm({ isOpen, onClose, onSubmit }: MachineWiseFormPr
 
                         <div className="flex justify-end gap-2">
                             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-                            <Button type="submit">Submit</Button>
+                            <Button type="submit">{initialData ? 'Update' : 'Submit'}</Button>
                         </div>
                     </form>
                 </Form>

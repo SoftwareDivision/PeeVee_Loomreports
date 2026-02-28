@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { getUtcNow, getUtcPayloadDateString } from '@/utils/dateUtils';
-import { RefreshCw, Filter, Printer, Download, Plus, Upload } from 'lucide-react';
+import { RefreshCw, Filter, Printer, Download, Plus, Upload, Edit, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
@@ -46,6 +46,8 @@ export default function MachineWiseReport() {
 
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<MachineProductionData | null>(null);
 
   const { canAccessReport } = useAuth();
   const canWrite = canAccessReport('write:machine-wise') || true;
@@ -159,7 +161,7 @@ export default function MachineWiseReport() {
 
       const payload = importedData.map(d => ({
         ...d,
-        loomNo: String(d.loomNo).trim(),
+        machineName: String(d.machineName || "").trim(),
         date: typeof d.date === 'string' && d.date.includes('T') ? d.date.split('T')[0] :
           d.date instanceof Date ? format(d.date, 'yyyy-MM-dd') : d.date,
         shiftA: Number(d.shiftA || 0),
@@ -171,8 +173,8 @@ export default function MachineWiseReport() {
       // Validation Loop
       for (let i = 0; i < payload.length; i++) {
         const row = payload[i];
-        if (!row.loomNo || !validLooms.has(row.loomNo)) {
-          toast.error(`Invalid Loom No '${row.loomNo}' at row ${i + 1}`);
+        if (!row.machineName) {
+          toast.error(`Machine Name is required at row ${i + 1}`);
           return;
         }
       }
@@ -214,12 +216,60 @@ export default function MachineWiseReport() {
     }
   };
 
-  // Chart Data: Summarize Production by Shift (using filtered data)
-  const chartData = [
-    { name: 'Shift A', Production: filteredData.reduce((acc, curr) => acc + (curr.shiftA || 0), 0) },
-    { name: 'Shift B', Production: filteredData.reduce((acc, curr) => acc + (curr.shiftB || 0), 0) },
-    { name: 'Shift C', Production: filteredData.reduce((acc, curr) => acc + (curr.shiftC || 0), 0) },
-  ];
+  const handleUpdateEntry = async (entryData: any) => {
+    if (!editingEntry) return;
+    try {
+      const payload = {
+        ...entryData,
+        id: editingEntry.id,
+        date: entryData.date instanceof Date ? format(entryData.date, 'yyyy-MM-dd') :
+          (typeof entryData.date === 'string' && entryData.date.includes('T') ? entryData.date.split('T')[0] : entryData.date),
+        shiftA: Number(entryData.shiftA || 0),
+        shiftB: Number(entryData.shiftB || 0),
+        shiftC: Number(entryData.shiftC || 0),
+      };
+
+      const res = await api.put(`/api/Reports/machine-wise/${editingEntry.id}`, payload);
+      if (res.ok) {
+        toast.success("Entry updated successfully");
+        fetchData();
+      } else {
+        toast.error("Failed to update entry");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to update entry");
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm("Are you sure you want to delete this entry?")) return;
+    try {
+      const res = await api.delete(`/api/Reports/machine-wise/${id}`);
+      if (res.ok) {
+        toast.success("Entry deleted successfully");
+        fetchData();
+      } else {
+        toast.error("Failed to delete entry");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to delete entry");
+    }
+  };
+
+  const handleEdit = (entry: MachineProductionData) => {
+    setEditingEntry(entry);
+    setIsEditOpen(true);
+  };
+
+  // Chart Data: Production by Machine (using filtered data)
+  const chartData = useMemo(() => {
+    return filteredData.map(item => ({
+      name: item.machineName,
+      Production: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
+    })).sort((a, b) => b.Production - a.Production);
+  }, [filteredData]);
 
   const columns = [
     { key: 'machineName' as const, header: 'Machine Name', sortable: true },
@@ -231,7 +281,27 @@ export default function MachineWiseReport() {
         (v as number || ((row.shiftA || 0) + (row.shiftB || 0) + (row.shiftC || 0))).toLocaleString()
     },
     { key: 'remarks' as const, header: 'Remarks' },
+    {
+      key: 'actions' as const,
+      header: 'Actions',
+      align: 'center' as const,
+      render: (_: unknown, row: any) => (
+        <div className="flex items-center justify-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => handleEdit(row as MachineProductionData)}>
+            <Edit className="h-4 w-4 text-blue-600" />
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => handleDelete((row as MachineProductionData).id)}>
+            <Trash2 className="h-4 w-4 text-red-600" />
+          </Button>
+        </div>
+      )
+    }
   ];
+
+  // Global Summary Stats
+  const totalProduction = filteredData.reduce((acc, curr) => acc + (curr.totalProduction || ((curr.shiftA || 0) + (curr.shiftB || 0) + (curr.shiftC || 0))), 0);
+  const highestProd = filteredData.length > 0 ? Math.max(...filteredData.map(d => d.totalProduction || ((d.shiftA || 0) + (d.shiftB || 0) + (d.shiftC || 0)))) : 0;
+  const avgProd = filteredData.length > 0 ? totalProduction / filteredData.length : 0;
 
   return (
     <ReportContainer
@@ -240,23 +310,36 @@ export default function MachineWiseReport() {
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
-        <div className="h-[350px]">
+        <div className="h-[450px] p-4 bg-card rounded-xl border border-border/50">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
               <XAxis
                 dataKey="name"
                 stroke="hsl(var(--muted-foreground))"
-                fontSize={12}
-                label={{ value: 'Shift', position: 'insideBottom', offset: -10 }}
-              /><YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <Tooltip
-                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
-                cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
+                fontSize={10}
+                tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                angle={-45}
+                textAnchor="end"
+                interval={0}
               />
-              <Legend />
-              <Bar dataKey="Production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={80} >
-                <LabelList dataKey="Production" position="top" />
+              <YAxis
+                stroke="hsl(var(--muted-foreground))"
+                fontSize={12}
+                tickFormatter={(value) => value.toLocaleString()}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'hsl(var(--card))',
+                  border: '1px solid hsl(var(--border))',
+                  borderRadius: 12,
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                }}
+                cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
+                formatter={(value: number) => [value.toLocaleString(), 'Production']}
+              />
+              <Bar dataKey="Production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={Math.max(10, 300 / (chartData.length || 1))} >
+                <LabelList dataKey="Production" position="top" fontSize={10} formatter={(v: number) => v > 0 ? v.toLocaleString() : ''} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -279,7 +362,7 @@ export default function MachineWiseReport() {
               <div key={remark} className="space-y-4">
                 <div className="flex items-center gap-2">
                   <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
-                  <h3 className="text-lg font-bold text-foreground print:text-black print:mb-2">
+                  <h3 className="text-lg font-bold text-foreground print:text-black print:mb-2 text-primary">
                     {remark}
                   </h3>
                   <span className="text-sm text-muted-foreground ml-2 print:hidden">
@@ -294,35 +377,45 @@ export default function MachineWiseReport() {
 
                 {/* Print View Table (Simple Formal Format) */}
                 <div className="hidden print:block">
-                  <table className="w-full border-collapse border border-gray-300 print-compact-table">
+                  <table className="w-full border-collapse border border-gray-300 print-compact-table text-[11px]">
                     <thead>
                       <tr className="bg-gray-100">
-                        <th className="border border-gray-300 text-left">Machine Name</th>
-                        <th className="border border-gray-300 text-right">Shift A</th>
-                        <th className="border border-gray-300 text-right">Shift B</th>
-                        <th className="border border-gray-300 text-right">Shift C</th>
-                        <th className="border border-gray-300 text-right font-bold">Total</th>
-                        <th className="border border-gray-300 text-left">Remarks</th>
+                        <th className="border border-gray-300 p-1 text-left">Machine Name</th>
+                        <th className="border border-gray-300 p-1 text-right">Shift A</th>
+                        <th className="border border-gray-300 p-1 text-right">Shift B</th>
+                        <th className="border border-gray-300 p-1 text-right">Shift C</th>
+                        <th className="border border-gray-300 p-1 text-right font-bold">Total</th>
+                        <th className="border border-gray-300 p-1 text-left">Remarks</th>
                       </tr>
                     </thead>
                     <tbody>
                       {groupItems.map((row, i) => (
                         <tr key={i}>
-                          <td className="border border-gray-300">{row.machineName}</td>
-                          <td className="border border-gray-300 text-right">{row.shiftA?.toLocaleString() || '0'}</td>
-                          <td className="border border-gray-300 text-right">{row.shiftB?.toLocaleString() || '0'}</td>
-                          <td className="border border-gray-300 text-right">{row.shiftC?.toLocaleString() || '0'}</td>
-                          <td className="border border-gray-300 text-right font-bold">
+                          <td className="border border-gray-300 p-1">{row.machineName}</td>
+                          <td className="border border-gray-300 p-1 text-right">{row.shiftA?.toLocaleString() || '0'}</td>
+                          <td className="border border-gray-300 p-1 text-right">{row.shiftB?.toLocaleString() || '0'}</td>
+                          <td className="border border-gray-300 p-1 text-right">{row.shiftC?.toLocaleString() || '0'}</td>
+                          <td className="border border-gray-300 p-1 text-right font-bold">
                             {(row.totalProduction || ((row.shiftA || 0) + (row.shiftB || 0) + (row.shiftC || 0))).toLocaleString()}
                           </td>
-                          <td className="border border-gray-300">{row.remarks}</td>
+                          <td className="border border-gray-300 p-1">{row.remarks}</td>
                         </tr>
                       ))}
                     </tbody>
+                    <tfoot>
+                      <tr className="bg-gray-50 font-bold border-t-2">
+                        <td className="border border-gray-300 p-1 text-right">Group Total:</td>
+                        <td className="border border-gray-300 p-1 text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftA || 0), 0).toLocaleString()}</td>
+                        <td className="border border-gray-300 p-1 text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftB || 0), 0).toLocaleString()}</td>
+                        <td className="border border-gray-300 p-1 text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftC || 0), 0).toLocaleString()}</td>
+                        <td className="border border-gray-300 p-1 text-right text-primary">{grandTotal.toLocaleString()}</td>
+                        <td className="border border-gray-300 p-1"></td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-muted/30 p-4 rounded-xl border border-border/50">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-muted/30 p-4 rounded-xl border border-border/50 print:hidden">
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Grand Total</Label>
                     <Input
@@ -354,33 +447,29 @@ export default function MachineWiseReport() {
         </div>
       }
     >
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {summary.length > 0 && (
-            <>
-              <div className="bg-card border rounded-lg p-4 shadow-sm">
-                <p className="text-sm font-medium text-muted-foreground">Highest Production</p>
-                <p className="text-2xl font-bold">
-                  {Math.max(...summary.map(s => s.upToDateTotal)).toLocaleString()}
-                </p>
-              </div>
-              <div className="bg-card border rounded-lg p-4 shadow-sm">
-                <p className="text-sm font-medium text-muted-foreground">Total Month Production</p>
-                <p className="text-2xl font-bold">
-                  {summary.reduce((acc, curr) => acc + curr.upToDateTotal, 0).toLocaleString()}
-                </p>
-              </div>
-              <div className="bg-card border rounded-lg p-4 shadow-sm">
-                <p className="text-sm font-medium text-muted-foreground">Avg Production / Day</p>
-                <p className="text-2xl font-bold">
-                  {(summary.reduce((acc, curr) => acc + curr.upToDateTotal, 0) / (summary[0]?.daysCount || 1)).toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                </p>
-              </div>
-            </>
-          )}
+      <div className="space-y-6 mb-6 print:hidden">
+        {/* Summary Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Total Production</span>
+            <span className="text-2xl font-bold font-mono text-primary">{totalProduction.toLocaleString()} <span className="text-sm font-normal text-muted-foreground">Mtr</span></span>
+          </div>
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Highest Prod</span>
+            <span className="text-2xl font-bold font-mono text-success">{highestProd.toLocaleString()}</span>
+          </div>
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Machines Reporting</span>
+            <span className="text-2xl font-bold font-mono">{filteredData.length}</span>
+          </div>
+          <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Avg Production</span>
+            <span className="text-2xl font-bold font-mono text-blue-600">{avgProd.toFixed(1)} <span className="text-sm font-normal text-muted-foreground">Avg</span></span>
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+        {/* Filters and Actions */}
+        <div className="flex flex-col xl:flex-row items-center justify-between gap-4 p-4 bg-muted/30 rounded-xl border border-border/50">
           <ReportFilterBar
             filterMode={filterMode}
             onFilterModeChange={setFilterMode}
@@ -394,14 +483,14 @@ export default function MachineWiseReport() {
             onRefresh={fetchData}
             loading={loading}
             showShift={false}
-            className="flex-1"
+            className="flex-1 w-full"
           />
 
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite}>
+          <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
+            <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
               <Upload className="h-4 w-4 mr-2" /> Import Excel
             </Button>
-            <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite}>
+            <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
               <Plus className="h-4 w-4 mr-2" /> Add Entry
             </Button>
           </div>
@@ -414,7 +503,7 @@ export default function MachineWiseReport() {
         onUpload={handleImport}
         title="Import Machine Production Data"
         sampleFileLink="/templates/Machine_Wise_Template.xlsx"
-        expectedColumns={['date', 'loomNo', 'shiftA', 'shiftB', 'shiftC', 'remarks']}
+        expectedColumns={['date', 'machineName', 'shiftA', 'shiftB', 'shiftC', 'remarks']}
         validationRules={[
           "File cannot be empty.",
           "Only valid Loom Numbers are accepted.",
@@ -427,6 +516,16 @@ export default function MachineWiseReport() {
         isOpen={isAddOpen}
         onClose={() => setIsAddOpen(false)}
         onSubmit={handleAddEntry}
+      />
+
+      <MachineWiseForm
+        isOpen={isEditOpen}
+        onClose={() => {
+          setIsEditOpen(false);
+          setEditingEntry(null);
+        }}
+        initialData={editingEntry}
+        onSubmit={handleUpdateEntry}
       />
     </ReportContainer>
   );

@@ -46,9 +46,10 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess, mo
     // Fetch initial data
     useEffect(() => {
         if (isOpen) {
+            if (defaultDate) setDate(defaultDate);
             fetchGroupsAndReasons();
         }
-    }, [isOpen]);
+    }, [isOpen, defaultDate]);
 
     // Fetch existing data when context changes
     useEffect(() => {

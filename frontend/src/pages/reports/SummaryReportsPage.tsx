@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Loader2, Filter } from 'lucide-react';
+import { exportToExcel } from '@/utils/excelExport';
 import {
   BarChart, Bar, LineChart, Line, ComposedChart, Area,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList
@@ -32,7 +33,6 @@ export default function SummaryReportsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('production');
-
   const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
@@ -40,7 +40,8 @@ export default function SummaryReportsPage() {
     to: endOfMonth(getUtcNow())
   });
   const [selectedShed, setSelectedShed] = useState<string>('All');
-
+  const [searchTerm, setSearchTerm] = useState('');
+  
   useEffect(() => { fetchData(); }, [date, filterMode, dateRange, selectedShed]);
 
   const fetchData = async () => {
@@ -163,11 +164,87 @@ export default function SummaryReportsPage() {
     filters: selectedShed !== 'All' ? { Shed: selectedShed } : undefined
   });
 
+  // Export handler
+  const handleExport = () => {
+    if (!data) return;
+    
+    let exportData: Record<string, unknown>[] = [];
+    let filename = `summary-report-${format(date, 'yyyy-MM-dd')}`;
+    
+    switch (activeTab) {
+      case 'production':
+        exportData = data.production.map(p => ({
+          Shed: p.shed,
+          'Today (m)': p.today,
+          'MTD (m)': p.mtd,
+          'YTD (m)': p.ytd,
+          'Avg Daily': p.avgDaily,
+        }));
+        break;
+      case 'rpm':
+        exportData = data.rpm.map(r => ({
+          Shed: r.shed,
+          'Avg RPM': r.avgRPM,
+          'Target RPM': r.targetRPM,
+          Variance: r.variance,
+          'Loom Count': r.loomCount,
+        }));
+        break;
+      case 'efficiency':
+        exportData = data.efficiency.map(e => ({
+          Shed: e.shed,
+          'Today %': e.today,
+          'MTD %': e.mtd,
+          'Target %': e.target,
+          Trend: e.trend,
+        }));
+        break;
+      case 'epi-ppi':
+        exportData = data.epiPpi.map(e => ({
+          Shed: e.shed,
+          'Avg EPI': e.avgEPI,
+          'Avg PPI': e.avgPPI,
+          'Avg Reed Count': e.avgReedCount,
+        }));
+        break;
+      case 'ktg-gtg':
+        exportData = data.ktgGtg.map(k => ({
+          Shed: k.shed,
+          'Knotting (hrs)': k.knotting,
+          'Gaitting (hrs)': k.gaitting,
+          'Reed Changes': k.reedChange,
+          'Total (hrs)': k.totalHours,
+        }));
+        break;
+      case 'overall':
+        exportData = data.overall.map(o => ({
+          Metric: o.metric,
+          Value: o.value,
+          Unit: o.unit,
+        }));
+        break;
+    }
+    
+    exportToExcel({
+      data: exportData,
+      columns: Object.keys(exportData[0] || {}).map(key => ({ key, header: key })),
+      filename: `${filename}-${activeTab}`,
+    });
+  };
+
+  // Client-side filtering for each tab
+  const filterData = <T extends { shed: string }>(items: T[]): T[] => {
+    if (!searchTerm) return items;
+    const lower = searchTerm.toLowerCase();
+    return items.filter(item => item.shed.toLowerCase().includes(lower));
+  };
+
   return (
     <ReportContainer
       title="Summary Reports"
-      description={`Shed-wise aggregated performance metrics • ${format(date, 'MMM d, yyyy')}`}
+      description={`Shed-wise aggregated performance metrics • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onPrint={handlePrint}
+      onExport={handleExport}
     >
       <div className="mb-4">
         <ReportFilterBar
@@ -177,6 +254,10 @@ export default function SummaryReportsPage() {
           onDateChange={setDate}
           dateRange={dateRange}
           onDateRangeChange={setDateRange}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          showSearch={true}
+          searchPlaceholder="Search shed..."
           onRefresh={fetchData}
           loading={loading}
         />
@@ -250,7 +331,7 @@ export default function SummaryReportsPage() {
                   </ResponsiveContainer>
                 </div>
               </div>
-              <DataTable data={data.production} columns={prodCols} keyField="shed" />
+              <DataTable data={filterData(data.production)} columns={prodCols} keyField="shed" />
             </TabsContent>
 
             <TabsContent value="rpm">
@@ -271,7 +352,7 @@ export default function SummaryReportsPage() {
                   </ResponsiveContainer>
                 </div>
               </div>
-              <DataTable data={data.rpm} columns={rpmCols} keyField="shed" />
+              <DataTable data={filterData(data.rpm)} columns={rpmCols} keyField="shed" />
             </TabsContent>
 
             <TabsContent value="efficiency">
@@ -295,7 +376,7 @@ export default function SummaryReportsPage() {
                   </ResponsiveContainer>
                 </div>
               </div>
-              <DataTable data={data.efficiency} columns={effCols} keyField="shed" />
+              <DataTable data={filterData(data.efficiency)} columns={effCols} keyField="shed" />
             </TabsContent>
 
             <TabsContent value="epi-ppi">
@@ -321,7 +402,7 @@ export default function SummaryReportsPage() {
                   </ResponsiveContainer>
                 </div>
               </div>
-              <DataTable data={data.epiPpi} columns={epiCols} keyField="shed" />
+              <DataTable data={filterData(data.epiPpi)} columns={epiCols} keyField="shed" />
             </TabsContent>
 
             <TabsContent value="ktg-gtg">
@@ -344,7 +425,7 @@ export default function SummaryReportsPage() {
                   </ResponsiveContainer>
                 </div>
               </div>
-              <DataTable data={data.ktgGtg} columns={ktgCols} keyField="shed" />
+              <DataTable data={filterData(data.ktgGtg)} columns={ktgCols} keyField="shed" />
             </TabsContent>
 
             <TabsContent value="overall">

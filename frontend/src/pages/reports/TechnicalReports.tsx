@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
@@ -19,11 +20,22 @@ const TABS = [
 ];
 
 export default function TechnicalReports() {
+    const location = useLocation();
+    const navigate = useNavigate();
     const [data, setData] = useState<Record<string, CountLoomData>>({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState('sort-summary');
     const [searchTerm, setSearchTerm] = useState('');
+
+    // Sync activeTab with URL
+    const activeTab = useMemo(() => {
+        const path = location.pathname.split('/').pop();
+        return TABS.some(t => t.key === path) ? path! : 'sort-summary';
+    }, [location.pathname]);
+
+    const handleTabChange = (value: string) => {
+        navigate(`/reports/${value}`);
+    };
 
     useEffect(() => { fetchData(); }, []);
 
@@ -49,7 +61,7 @@ export default function TechnicalReports() {
 
     const getCols = (tabKey: string) => {
         const base: { key: string; header: string; align?: 'left' | 'right' | 'center' }[] = [
-            { key: 'groupKey', header: tabKey === 'sort-summary' ? 'Sort No' : 'Category' },
+            { key: 'groupKey', header: tabKey === 'sort-summary' || tabKey === 'name-selvedge' ? 'Sort No' : 'Category' },
             { key: 'description', header: 'Description' },
         ];
         const current = data[tabKey];
@@ -127,7 +139,7 @@ export default function TechnicalReports() {
                     <button onClick={handleExport} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Export</button>
                     <button onClick={handlePrint} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Print</button>
                 </div>
-                <Tabs value={activeTab} onValueChange={setActiveTab}>
+                <Tabs value={activeTab} onValueChange={handleTabChange}>
                     <TabsList className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 mb-4">
                         {TABS.map(tab => (
                             <TabsTrigger key={tab.key} value={tab.key}>{tab.label}</TabsTrigger>
@@ -137,10 +149,10 @@ export default function TechnicalReports() {
                     {TABS.map(tab => (
                         <TabsContent key={tab.key} value={tab.key}>
                             {data[tab.key] ? (
-                                <>
+                                <div className="space-y-6">
                                     {/* Charts for specific tabs */}
                                     {tab.key === 'sort-summary' && data[tab.key].data.length > 0 && (
-                                        <div className="mb-6 h-[300px]">
+                                        <div className="h-[300px]">
                                             <h3 className="text-sm font-medium mb-2 text-muted-foreground">Top Sorts by Loom Count</h3>
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <BarChart data={data[tab.key].data.slice(0, 10)}>
@@ -159,8 +171,28 @@ export default function TechnicalReports() {
                                         </div>
                                     )}
 
+                                    {tab.key === 'name-selvedge' && data[tab.key].data.length > 0 && (
+                                        <div className="h-[300px]">
+                                            <h3 className="text-sm font-medium mb-2 text-muted-foreground">Name Selvedge Sort Distribution</h3>
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <BarChart data={data[tab.key].data}>
+                                                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Sort No', position: 'insideBottom', offset: -10 }} />
+                                                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Loom Count', angle: -90, position: 'insideLeft' }} />
+                                                    <Tooltip
+                                                        cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
+                                                        contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                                                    />
+                                                    <Bar dataKey="value1" name={data[tab.key].data[0].value1Label || "Value"} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40}>
+                                                        <LabelList dataKey="value1" position="top" />
+                                                    </Bar>
+                                                </BarChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                    )}
+
                                     {tab.key === 'frame-wise' && data[tab.key].data.length > 0 && (
-                                        <div className="mb-6 h-[300px]">
+                                        <div className="h-[300px]">
                                             <h3 className="text-sm font-medium mb-2 text-muted-foreground">Frame Distribution</h3>
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <BarChart data={data[tab.key].data}>
@@ -179,9 +211,20 @@ export default function TechnicalReports() {
                                         </div>
                                     )}
 
-                                    <p className="text-sm text-muted-foreground mb-4">Total Looms: {data[tab.key].totalLooms}</p>
-                                    <DataTable data={tab.key === activeTab ? filteredData : data[tab.key].data} columns={getCols(tab.key)} keyField="id" />
-                                </>
+                                    <div className="pt-2">
+                                        <div className="flex items-center justify-between mb-4">
+                                            <p className="text-sm text-muted-foreground font-medium">Total Looms: {data[tab.key].totalLooms}</p>
+                                        </div>
+                                        <div className="overflow-x-auto rounded-xl border border-border/50">
+                                            <DataTable
+                                                data={tab.key === activeTab ? filteredData : data[tab.key].data}
+                                                columns={getCols(tab.key)}
+                                                keyField="id"
+                                                pageSize={15}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
                             ) : (
                                 <p className="text-muted-foreground">No data available</p>
                             )}

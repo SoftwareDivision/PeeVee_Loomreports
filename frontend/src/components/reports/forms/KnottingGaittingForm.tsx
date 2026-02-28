@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -24,9 +25,10 @@ interface KnottingGaittingFormProps {
     isOpen: boolean;
     onClose: () => void;
     onSubmit: (data: any) => Promise<void>;
+    initialData?: any;
 }
 
-export function KnottingGaittingForm({ isOpen, onClose, onSubmit }: KnottingGaittingFormProps) {
+export function KnottingGaittingForm({ isOpen, onClose, onSubmit, initialData }: KnottingGaittingFormProps) {
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
         defaultValues: {
@@ -39,6 +41,27 @@ export function KnottingGaittingForm({ isOpen, onClose, onSubmit }: KnottingGait
         },
     });
 
+    useEffect(() => {
+        if (isOpen) {
+            if (initialData) {
+                form.reset({
+                    ...initialData,
+                    date: initialData.date.includes('T') ? initialData.date.split('T')[0] : initialData.date,
+                    timeHours: Number(initialData.timeHours),
+                });
+            } else {
+                form.reset({
+                    date: format(new Date(), 'yyyy-MM-dd'),
+                    shift: "A",
+                    loomNo: "",
+                    category: "Knotting & Gaitting",
+                    timeHours: 0,
+                    remarks: "",
+                });
+            }
+        }
+    }, [isOpen, initialData, form]);
+
     const handleSubmit = async (data: FormValues) => {
         await onSubmit(data);
         form.reset();
@@ -49,7 +72,7 @@ export function KnottingGaittingForm({ isOpen, onClose, onSubmit }: KnottingGait
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                    <DialogTitle>Add Knotting/Gaitting Entry</DialogTitle>
+                    <DialogTitle>{initialData ? 'Edit Knotting/Gaitting Entry' : 'Add Knotting/Gaitting Entry'}</DialogTitle>
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
@@ -158,7 +181,7 @@ export function KnottingGaittingForm({ isOpen, onClose, onSubmit }: KnottingGait
                         />
                         <div className="flex justify-end gap-2">
                             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-                            <Button type="submit">Submit</Button>
+                            <Button type="submit">{initialData ? 'Update' : 'Submit'}</Button>
                         </div>
                     </form>
                 </Form>
