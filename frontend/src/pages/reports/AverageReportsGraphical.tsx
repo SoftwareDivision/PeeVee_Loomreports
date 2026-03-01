@@ -159,14 +159,14 @@ export default function AverageReportsGraphical() {
                 <div className="h-[250px] sm:h-[300px] overflow-x-auto">
                     <div style={{ minWidth: Math.max(600, reportData.warpCount.length * 60) }} className="h-full">
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={reportData.warpCount} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                            <BarChart data={reportData.warpCount} margin={{ top: 20, right: 30, left: 20, bottom: 40 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                                <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                                <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} angle={-45} textAnchor="end" interval={0} height={60} />
                                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                                 <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
-                                <Legend />
+                                <Legend verticalAlign="top" height={36} />
                                 <Bar dataKey="loomCount" fill="#3b82f6" name="Loom Count" radius={[4, 4, 0, 0]}>
-                                    <LabelList dataKey="loomCount" position="top" />
+                                    <LabelList dataKey="loomCount" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
                                 </Bar>
                             </BarChart>
                         </ResponsiveContainer>
@@ -186,18 +186,18 @@ export default function AverageReportsGraphical() {
                                     warpCount: w.warpCount,
                                     weftCount: reportData.weftCount[i]?.weftCount || 0,
                                 }))}
-                                margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
+                                margin={{ top: 20, right: 30, left: 20, bottom: 40 }}
                             >
                                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                                <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                                <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} angle={-45} textAnchor="end" interval={0} height={60} />
                                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                                 <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
-                                <Legend />
+                                <Legend verticalAlign="top" height={36} />
                                 <Bar dataKey="warpCount" fill="#10b981" name="Warp Count" radius={[4, 4, 0, 0]}>
-                                    <LabelList dataKey="warpCount" position="top" />
+                                    <LabelList dataKey="warpCount" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
                                 </Bar>
                                 <Bar dataKey="weftCount" fill="#f59e0b" name="Weft Count" radius={[4, 4, 0, 0]}>
-                                    <LabelList dataKey="weftCount" position="top" />
+                                    <LabelList dataKey="weftCount" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
                                 </Bar>
                             </BarChart>
                         </ResponsiveContainer>
@@ -211,12 +211,12 @@ export default function AverageReportsGraphical() {
                 <div className="h-[250px] sm:h-[300px] overflow-x-auto">
                     <div style={{ minWidth: Math.max(600, reportData.glm.length * 60) }} className="h-full">
                         <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={reportData.glm} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                            <LineChart data={reportData.glm} margin={{ top: 20, right: 30, left: 20, bottom: 40 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                                <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                                <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} angle={-45} textAnchor="end" interval={0} height={60} />
                                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                                 <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
-                                <Legend />
+                                <Legend verticalAlign="top" height={36} />
                                 <Line type="monotone" dataKey="warpGlm" stroke="#3b82f6" name="Warp GLM" strokeWidth={2} dot={{ r: 4 }} />
                                 <Line type="monotone" dataKey="weftGlm" stroke="#10b981" name="Weft GLM" strokeWidth={2} dot={{ r: 4 }} />
                                 <Line type="monotone" dataKey="totalGlm" stroke="#8b5cf6" name="Total GLM" strokeWidth={2} dot={{ r: 4 }} />
@@ -232,12 +232,12 @@ export default function AverageReportsGraphical() {
                 <div className="h-[250px] sm:h-[300px] overflow-x-auto">
                     <div style={{ minWidth: Math.max(600, reportData.gsm.length * 60) }} className="h-full">
                         <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={reportData.gsm} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                            <LineChart data={reportData.gsm} margin={{ top: 20, right: 30, left: 20, bottom: 40 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                                <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                                <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} angle={-45} textAnchor="end" interval={0} height={60} />
                                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                                 <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
-                                <Legend />
+                                <Legend verticalAlign="top" height={36} />
                                 <Line type="monotone" dataKey="warpGsm" stroke="#ef4444" name="Warp GSM" strokeWidth={2} dot={{ r: 4 }} />
                                 <Line type="monotone" dataKey="weftGsm" stroke="#f59e0b" name="Weft GSM" strokeWidth={2} dot={{ r: 4 }} />
                                 <Line type="monotone" dataKey="totalGsm" stroke="#ec4899" name="Total GSM" strokeWidth={2} dot={{ r: 4 }} />

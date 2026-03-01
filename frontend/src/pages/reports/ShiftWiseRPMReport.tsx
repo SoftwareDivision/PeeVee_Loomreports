@@ -165,13 +165,13 @@ export default function ShiftWiseRPMReport() {
                 />
                 <Legend />
                 <Bar dataKey="shiftAMeter" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Shift A Meter">
-                  <LabelList dataKey="shiftAMeter" position="top" formatter={(value: number) => value.toLocaleString()} />
+                  <LabelList dataKey="shiftAMeter" position="top" formatter={(value: number) => value.toLocaleString()} angle={-90} offset={12} style={{ fontSize: '10px', fill: 'hsl(var(--foreground))' }} />
                 </Bar>
                 <Bar dataKey="shiftBMeter" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} name="Shift B Meter">
-                  <LabelList dataKey="shiftBMeter" position="top" formatter={(value: number) => value.toLocaleString()} />
+                  <LabelList dataKey="shiftBMeter" position="top" formatter={(value: number) => value.toLocaleString()} angle={-90} offset={12} style={{ fontSize: '10px', fill: 'hsl(var(--foreground))' }} />
                 </Bar>
                 <Bar dataKey="shiftCMeter" fill="#82ca9d" radius={[4, 4, 0, 0]} name="Shift C Meter">
-                  <LabelList dataKey="shiftCMeter" position="top" formatter={(value: number) => value.toLocaleString()} />
+                  <LabelList dataKey="shiftCMeter" position="top" formatter={(value: number) => value.toLocaleString()} angle={-90} offset={12} style={{ fontSize: '10px', fill: 'hsl(var(--foreground))' }} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>

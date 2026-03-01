@@ -32,17 +32,29 @@ export default function SummaryReportsPage() {
   const [data, setData] = useState<SummaryReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState('production');
+  const [selectedShed, setSelectedShed] = useState<string>('All');
+  const [searchTerm, setSearchTerm] = useState('');
   const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(getUtcNow()),
     to: endOfMonth(getUtcNow())
   });
-  const [selectedShed, setSelectedShed] = useState<string>('All');
-  const [searchTerm, setSearchTerm] = useState('');
-  
-  useEffect(() => { fetchData(); }, [date, filterMode, dateRange, selectedShed]);
+
+  // Sync activeTab with URL
+  const tabs = ['production', 'rpm', 'efficiency', 'epi-ppi', 'ktg-gtg', 'overall'];
+  const [activeTab, setActiveTab] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('view');
+    return tabs.includes(tab || '') ? tab! : 'production';
+  });
+
+  const handleTabChange = (val: string) => {
+    setActiveTab(val);
+    const params = new URLSearchParams(window.location.search);
+    params.set('view', val);
+    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -73,6 +85,8 @@ export default function SummaryReportsPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => { fetchData(); }, [date, filterMode, dateRange, selectedShed]);
 
   // Helper to find efficiency for a shed
   const getEfficiency = (shed: string) => {
@@ -167,10 +181,10 @@ export default function SummaryReportsPage() {
   // Export handler
   const handleExport = () => {
     if (!data) return;
-    
+
     let exportData: Record<string, unknown>[] = [];
     let filename = `summary-report-${format(date, 'yyyy-MM-dd')}`;
-    
+
     switch (activeTab) {
       case 'production':
         exportData = data.production.map(p => ({
@@ -224,7 +238,7 @@ export default function SummaryReportsPage() {
         }));
         break;
     }
-    
+
     exportToExcel({
       data: exportData,
       columns: Object.keys(exportData[0] || {}).map(key => ({ key, header: key })),
@@ -300,15 +314,17 @@ export default function SummaryReportsPage() {
         </div>
       ) : (
         <GlassCard className="p-3 sm:p-4 lg:p-6">
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 mb-4">
-              <TabsTrigger value="production">Production</TabsTrigger>
-              <TabsTrigger value="rpm">RPM</TabsTrigger>
-              <TabsTrigger value="efficiency">Efficiency</TabsTrigger>
-              <TabsTrigger value="epi-ppi">EPI/PPI</TabsTrigger>
-              <TabsTrigger value="ktg-gtg">KTG/GTG</TabsTrigger>
-              <TabsTrigger value="overall">Overall</TabsTrigger>
-            </TabsList>
+          <Tabs value={activeTab} onValueChange={handleTabChange}>
+            <div className="overflow-x-auto pb-2 scrollbar-none">
+              <TabsList className="flex w-max min-w-full md:grid md:w-full md:grid-cols-3 lg:grid-cols-6 mb-4">
+                <TabsTrigger value="production" className="px-4 whitespace-nowrap">Production</TabsTrigger>
+                <TabsTrigger value="rpm" className="px-4 whitespace-nowrap">RPM</TabsTrigger>
+                <TabsTrigger value="efficiency" className="px-4 whitespace-nowrap">Efficiency</TabsTrigger>
+                <TabsTrigger value="epi-ppi" className="px-4 whitespace-nowrap">EPI/PPI</TabsTrigger>
+                <TabsTrigger value="ktg-gtg" className="px-4 whitespace-nowrap">KTG/GTG</TabsTrigger>
+                <TabsTrigger value="overall" className="px-4 whitespace-nowrap">Overall</TabsTrigger>
+              </TabsList>
+            </div>
 
             {/* PRODUCTION TAB — with efficiency column embedded */}
             <TabsContent value="production">
@@ -317,13 +333,13 @@ export default function SummaryReportsPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={combinedProdData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                      <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={11} angle={-45} textAnchor="end" height={60} interval={0} />
                       <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Meters', angle: -90, position: 'insideLeft' }} />
                       <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={12} domain={[0, 100]} label={{ value: 'Efficiency %', angle: 90, position: 'insideRight' }} />
                       <Tooltip contentStyle={tooltipStyle} />
-                      <Legend />
+                      <Legend verticalAlign="top" height={36} />
                       <Bar yAxisId="left" dataKey="today" fill="hsl(142, 71%, 45%)" radius={[4, 4, 0, 0]} name="Today (m)">
-                        <LabelList dataKey="today" position="top" formatter={(val: number) => val > 0 ? val.toLocaleString() : ''} fontSize={10} />
+                        <LabelList dataKey="today" position="top" formatter={(val: number) => val > 0 ? val.toLocaleString() : ''} fontSize={10} angle={-90} offset={12} style={{ fill: 'hsl(var(--foreground))' }} />
                       </Bar>
                       <Bar yAxisId="left" dataKey="avgDaily" fill="hsl(262, 83%, 58%)" radius={[4, 4, 0, 0]} name="Avg Daily (m)" />
                       <Line yAxisId="right" type="monotone" dataKey="efficiency" stroke="#f59e0b" strokeWidth={2} dot={{ r: 4 }} name="Efficiency %" />

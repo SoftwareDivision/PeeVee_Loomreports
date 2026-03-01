@@ -184,126 +184,128 @@ export default function ImportPage() {
                 </div>
               </div>
 
-              <div className="rounded-md border border-border/50 overflow-hidden mb-4">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Loom</TableHead>
-                      <TableHead>Shift</TableHead>
-                      <TableHead>Sort</TableHead>
-                      <TableHead>RPM</TableHead>
-                      <TableHead>Eff (%)</TableHead>
-                      <TableHead>Prod (Mtr)</TableHead>
-                      <TableHead>Picks</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {loading ? (
+              <div className="rounded-md border border-border/50 overflow-hidden mb-4 overflow-x-auto">
+                <div className="min-w-[800px]">
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={8} className="h-24 text-center">
-                          <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
-                          <span className="text-xs text-muted-foreground mt-2 block">Loading data...</span>
-                        </TableCell>
+                        <TableHead>Loom</TableHead>
+                        <TableHead>Shift</TableHead>
+                        <TableHead>Sort</TableHead>
+                        <TableHead>RPM</TableHead>
+                        <TableHead>Eff (%)</TableHead>
+                        <TableHead>Prod (Mtr)</TableHead>
+                        <TableHead>Picks</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
-                    ) : productions.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
-                          No production data found for the selected date and shift.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      currentData.map((row) => (
-                        <TableRow key={row.productionId}>
-                          {editingId === row.productionId ? (
-                            <>
-                              <TableCell>
-                                <Input
-                                  value={editForm?.loomNo}
-                                  onChange={(e) => handleInputChange('loomNo', e.target.value)}
-                                  className="w-16 h-8"
-                                />
-                              </TableCell>
-                              <TableCell>{row.shiftName}</TableCell>
-                              <TableCell>
-                                <Input
-                                  value={editForm?.sortNo || ''}
-                                  onChange={(e) => handleInputChange('sortNo', e.target.value)}
-                                  className="w-20 h-8"
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <Input
-                                  type="number"
-                                  value={editForm?.rpm || 0}
-                                  onChange={(e) => handleInputChange('rpm', parseInt(e.target.value) || 0)}
-                                  className="w-16 h-8"
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <Input
-                                  type="number"
-                                  step="0.1"
-                                  value={editForm?.efficiency || 0}
-                                  onChange={(e) => handleInputChange('efficiency', parseFloat(e.target.value) || 0)}
-                                  className="w-20 h-8"
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <Input
-                                  type="number"
-                                  value={editForm?.productionMeters || 0}
-                                  onChange={(e) => handleInputChange('productionMeters', parseFloat(e.target.value) || 0)}
-                                  className="w-24 h-8"
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <Input
-                                  type="number"
-                                  value={editForm?.productionPick || 0}
-                                  onChange={(e) => handleInputChange('productionPick', parseFloat(e.target.value) || 0)}
-                                  className="w-24 h-8"
-                                />
-                              </TableCell>
-                              <TableCell className="text-right">
-                                <div className="flex justify-end gap-2">
-                                  <Button size="icon" variant="ghost" className="h-8 w-8 text-success" onClick={handleSaveEdit}>
-                                    <Save className="h-4 w-4" />
-                                  </Button>
-                                  <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={handleCancelEdit}>
-                                    <X className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                              </TableCell>
-                            </>
-                          ) : (
-                            <>
-                              <TableCell className="font-medium">{row.loomNo}</TableCell>
-                              <TableCell>{row.shiftName}</TableCell>
-                              <TableCell>{row.sortNo || '-'}</TableCell>
-                              <TableCell>{row.rpm}</TableCell>
-                              <TableCell>
-                                <span className={
-                                  (row.efficiency || 0) >= 90 ? "text-success" :
-                                    (row.efficiency || 0) >= 80 ? "text-warning" : "text-destructive"
-                                }>
-                                  {row.efficiency?.toFixed(2)}%
-                                </span>
-                              </TableCell>
-                              <TableCell>{row.productionMeters?.toFixed(2)}</TableCell>
-                              <TableCell>{row.productionPick?.toLocaleString()}</TableCell>
-                              <TableCell className="text-right">
-                                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEdit(row)}>
-                                  <Edit2 className="h-4 w-4" />
-                                </Button>
-                              </TableCell>
-                            </>
-                          )}
+                    </TableHeader>
+                    <TableBody>
+                      {loading ? (
+                        <TableRow>
+                          <TableCell colSpan={8} className="h-24 text-center">
+                            <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
+                            <span className="text-xs text-muted-foreground mt-2 block">Loading data...</span>
+                          </TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
+                      ) : productions.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                            No production data found for the selected date and shift.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        currentData.map((row) => (
+                          <TableRow key={row.productionId}>
+                            {editingId === row.productionId ? (
+                              <>
+                                <TableCell>
+                                  <Input
+                                    value={editForm?.loomNo}
+                                    onChange={(e) => handleInputChange('loomNo', e.target.value)}
+                                    className="w-16 h-8"
+                                  />
+                                </TableCell>
+                                <TableCell>{row.shiftName}</TableCell>
+                                <TableCell>
+                                  <Input
+                                    value={editForm?.sortNo || ''}
+                                    onChange={(e) => handleInputChange('sortNo', e.target.value)}
+                                    className="w-20 h-8"
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    value={editForm?.rpm || 0}
+                                    onChange={(e) => handleInputChange('rpm', parseInt(e.target.value) || 0)}
+                                    className="w-16 h-8"
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    step="0.1"
+                                    value={editForm?.efficiency || 0}
+                                    onChange={(e) => handleInputChange('efficiency', parseFloat(e.target.value) || 0)}
+                                    className="w-20 h-8"
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    value={editForm?.productionMeters || 0}
+                                    onChange={(e) => handleInputChange('productionMeters', parseFloat(e.target.value) || 0)}
+                                    className="w-24 h-8"
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    value={editForm?.productionPick || 0}
+                                    onChange={(e) => handleInputChange('productionPick', parseFloat(e.target.value) || 0)}
+                                    className="w-24 h-8"
+                                  />
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <div className="flex justify-end gap-2">
+                                    <Button size="icon" variant="ghost" className="h-8 w-8 text-success" onClick={handleSaveEdit}>
+                                      <Save className="h-4 w-4" />
+                                    </Button>
+                                    <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={handleCancelEdit}>
+                                      <X className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </>
+                            ) : (
+                              <>
+                                <TableCell className="font-medium">{row.loomNo}</TableCell>
+                                <TableCell>{row.shiftName}</TableCell>
+                                <TableCell>{row.sortNo || '-'}</TableCell>
+                                <TableCell>{row.rpm}</TableCell>
+                                <TableCell>
+                                  <span className={
+                                    (row.efficiency || 0) >= 90 ? "text-success" :
+                                      (row.efficiency || 0) >= 80 ? "text-warning" : "text-destructive"
+                                  }>
+                                    {row.efficiency?.toFixed(2)}%
+                                  </span>
+                                </TableCell>
+                                <TableCell>{row.productionMeters?.toFixed(2)}</TableCell>
+                                <TableCell>{row.productionPick?.toLocaleString()}</TableCell>
+                                <TableCell className="text-right">
+                                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEdit(row)}>
+                                    <Edit2 className="h-4 w-4" />
+                                  </Button>
+                                </TableCell>
+                              </>
+                            )}
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
               </div>
 
               {/* Pagination Controls */}

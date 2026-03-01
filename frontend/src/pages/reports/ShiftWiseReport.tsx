@@ -89,9 +89,10 @@ export default function ShiftWiseReport() {
             data: filteredData as unknown as Record<string, unknown>[],
             columns: [
                 { key: 'shift', header: 'Shift' },
-                { key: 'loomCount', header: 'Looms' },
-                { key: 'production', header: 'Production' },
-                { key: 'efficiency', header: 'Efficiency' },
+                { key: 'todayProduction', header: "Today's Production" },
+                { key: 'uptoDateProduction', header: 'Upto Date Production' },
+                { key: 'todayEfficiency', header: "Today's Efficiency (%)" },
+                { key: 'uptoDateEfficiency', header: 'Upto Date Efficiency (%)' },
             ],
             filename: `shift-wise-${format(date, 'yyyy-MM-dd')}`,
             sheetName: 'Shift Wise',
@@ -136,19 +137,19 @@ export default function ShiftWiseReport() {
             chartView={
                 <div className="h-[350px]">
                     <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                        <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 25 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                             <XAxis dataKey="shift" stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Shift', position: 'insideBottom', offset: -10 }} />
                             <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Production', angle: -90, position: 'insideLeft' }} />
                             <Tooltip
                                 contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
                             />
-                            <Legend />
+                            <Legend verticalAlign="top" height={36} />
                             <Bar yAxisId="left" dataKey="todayProduction" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Today's Production">
-                                <LabelList dataKey="todayProduction" position="top" />
+                                <LabelList dataKey="todayProduction" position="top" style={{ fontSize: '10px', fill: 'hsl(var(--foreground))' }} />
                             </Bar>
                             <Bar yAxisId="left" dataKey="uptoDateProduction" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} name="Upto Date Production">
-                                <LabelList dataKey="uptoDateProduction" position="top" />
+                                <LabelList dataKey="uptoDateProduction" position="top" style={{ fontSize: '10px', fill: 'hsl(var(--foreground))' }} />
                             </Bar>
                         </BarChart>
                     </ResponsiveContainer>

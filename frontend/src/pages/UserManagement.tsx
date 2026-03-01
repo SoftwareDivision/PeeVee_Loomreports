@@ -618,15 +618,15 @@ export default function UserManagement() {
                         </div>
                     </div>
 
-                    <ScrollArea className="h-[calc(100vh-20rem)]">
+                    <div className="flex-1 overflow-x-auto">
                         <Table>
                             <TableHeader className="bg-muted/30 sticky top-0 z-10">
                                 <TableRow>
                                     <TableHead className="w-[50px]"></TableHead>
-                                    <TableHead>User</TableHead>
-                                    <TableHead>Role</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Last Active</TableHead>
+                                    <TableHead className="min-w-[150px]">User</TableHead>
+                                    <TableHead className="min-w-[120px]">Role</TableHead>
+                                    <TableHead className="min-w-[100px]">Status</TableHead>
+                                    <TableHead className="min-w-[120px]">Last Active</TableHead>
                                     <TableHead className="text-right">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -724,7 +724,7 @@ export default function UserManagement() {
                                     )))}
                             </TableBody>
                         </Table>
-                    </ScrollArea>
+                    </div>
                 </CardContent>
             </Card>
             {/* Permission Alert Dialog */}

@@ -276,89 +276,91 @@ export default function UserLogsPage() {
                     </div>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden p-0">
-                    <ScrollArea className="h-[calc(100vh-26rem)]">
-                        <Table>
-                            <TableHeader className="bg-muted/30 sticky top-0 z-10">
-                                <TableRow>
-                                    <TableHead className="w-[180px]">
-                                        <div className="flex items-center gap-1.5">
-                                            <Clock className="h-3.5 w-3.5" />
-                                            Timestamp
-                                        </div>
-                                    </TableHead>
-                                    <TableHead>
-                                        <div className="flex items-center gap-1.5">
-                                            <UserIcon className="h-3.5 w-3.5" />
-                                            User
-                                        </div>
-                                    </TableHead>
-                                    <TableHead className="w-[120px]">
-                                        <div className="flex items-center gap-1.5">
-                                            <Activity className="h-3.5 w-3.5" />
-                                            Action
-                                        </div>
-                                    </TableHead>
-                                    <TableHead>Details</TableHead>
-                                    <TableHead className="w-[140px]">
-                                        <div className="flex items-center gap-1.5">
-                                            <Globe className="h-3.5 w-3.5" />
-                                            IP Address
-                                        </div>
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {isLoading ? (
+                    <div className="flex-1 overflow-x-auto">
+                        <div className="min-w-[800px]">
+                            <Table>
+                                <TableHeader className="bg-muted/30 sticky top-0 z-10">
                                     <TableRow>
-                                        <TableCell colSpan={5} className="h-32 text-center">
-                                            <div className="flex flex-col items-center gap-2">
-                                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                                                <p className="text-sm text-muted-foreground">Loading logs...</p>
+                                        <TableHead className="w-[180px]">
+                                            <div className="flex items-center gap-1.5">
+                                                <Clock className="h-3.5 w-3.5" />
+                                                Timestamp
                                             </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ) : logs.length === 0 ? (
-                                    <TableRow>
-                                        <TableCell colSpan={5} className="h-32 text-center">
-                                            <div className="flex flex-col items-center gap-2">
-                                                <ClipboardList className="h-12 w-12 text-muted-foreground/50" />
-                                                <p className="text-muted-foreground">
-                                                    {hasActiveFilters
-                                                        ? "No logs match the current filters."
-                                                        : "No log entries yet. User activity will appear here."}
-                                                </p>
+                                        </TableHead>
+                                        <TableHead>
+                                            <div className="flex items-center gap-1.5">
+                                                <UserIcon className="h-3.5 w-3.5" />
+                                                User
                                             </div>
-                                        </TableCell>
+                                        </TableHead>
+                                        <TableHead className="w-[120px]">
+                                            <div className="flex items-center gap-1.5">
+                                                <Activity className="h-3.5 w-3.5" />
+                                                Action
+                                            </div>
+                                        </TableHead>
+                                        <TableHead>Details</TableHead>
+                                        <TableHead className="w-[140px]">
+                                            <div className="flex items-center gap-1.5">
+                                                <Globe className="h-3.5 w-3.5" />
+                                                IP Address
+                                            </div>
+                                        </TableHead>
                                     </TableRow>
-                                ) : (
-                                    logs.map((log) => (
-                                        <TableRow key={log.id} className="hover:bg-muted/50">
-                                            <TableCell className="text-sm text-muted-foreground font-mono">
-                                                {formatTimestamp(log.timestamp)}
-                                            </TableCell>
-                                            <TableCell>
-                                                <span className="font-medium">{log.userName}</span>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge
-                                                    variant="outline"
-                                                    className={`font-normal ${getActionBadgeClass(log.action)}`}
-                                                >
-                                                    {log.action}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="text-sm text-muted-foreground max-w-[300px] truncate">
-                                                {log.details || "—"}
-                                            </TableCell>
-                                            <TableCell className="text-sm text-muted-foreground font-mono">
-                                                {log.ipAddress || "—"}
+                                </TableHeader>
+                                <TableBody>
+                                    {isLoading ? (
+                                        <TableRow>
+                                            <TableCell colSpan={5} className="h-32 text-center">
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                                    <p className="text-sm text-muted-foreground">Loading logs...</p>
+                                                </div>
                                             </TableCell>
                                         </TableRow>
-                                    ))
-                                )}
-                            </TableBody>
-                        </Table>
-                    </ScrollArea>
+                                    ) : logs.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={5} className="h-32 text-center">
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <ClipboardList className="h-12 w-12 text-muted-foreground/50" />
+                                                    <p className="text-muted-foreground">
+                                                        {hasActiveFilters
+                                                            ? "No logs match the current filters."
+                                                            : "No log entries yet. User activity will appear here."}
+                                                    </p>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : (
+                                        logs.map((log) => (
+                                            <TableRow key={log.id} className="hover:bg-muted/50">
+                                                <TableCell className="text-sm text-muted-foreground font-mono">
+                                                    {formatTimestamp(log.timestamp)}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <span className="font-medium">{log.userName}</span>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge
+                                                        variant="outline"
+                                                        className={`font-normal ${getActionBadgeClass(log.action)}`}
+                                                    >
+                                                        {log.action}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell className="text-sm text-muted-foreground max-w-[300px] truncate">
+                                                    {log.details || "—"}
+                                                </TableCell>
+                                                <TableCell className="text-sm text-muted-foreground font-mono">
+                                                    {log.ipAddress || "—"}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </div>
 
                     {/* Pagination */}
                     {totalPages > 1 && (

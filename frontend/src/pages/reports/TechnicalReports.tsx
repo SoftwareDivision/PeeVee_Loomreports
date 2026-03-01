@@ -13,6 +13,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 
 const TABS = [
     { key: 'sort-summary', label: 'Sort Summary' },
+    { key: 'loom-type', label: 'Loom Type' },
     { key: 'weave-wise', label: 'Weave Wise' },
     { key: 'frame-wise', label: 'Frame Wise' },
     { key: 'ags-details', label: 'AGS Details' },
@@ -140,11 +141,13 @@ export default function TechnicalReports() {
                     <button onClick={handlePrint} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Print</button>
                 </div>
                 <Tabs value={activeTab} onValueChange={handleTabChange}>
-                    <TabsList className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 mb-4">
-                        {TABS.map(tab => (
-                            <TabsTrigger key={tab.key} value={tab.key}>{tab.label}</TabsTrigger>
-                        ))}
-                    </TabsList>
+                    <div className="overflow-x-auto pb-2 scrollbar-none">
+                        <TabsList className="flex w-max min-w-full md:grid md:w-full md:grid-cols-3 lg:grid-cols-6 mb-4">
+                            {TABS.map(tab => (
+                                <TabsTrigger key={tab.key} value={tab.key} className="px-4 whitespace-nowrap">{tab.label}</TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </div>
 
                     {TABS.map(tab => (
                         <TabsContent key={tab.key} value={tab.key}>
@@ -157,14 +160,14 @@ export default function TechnicalReports() {
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <BarChart data={data[tab.key].data.slice(0, 10)}>
                                                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Sort No', position: 'insideBottom', offset: -10 }} />
+                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={11} angle={-45} textAnchor="end" height={60} interval={0} tickLine={false} axisLine={false} />
                                                     <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Loom Count', angle: -90, position: 'insideLeft' }} />
                                                     <Tooltip
                                                         cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
                                                         contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
                                                     />
                                                     <Bar dataKey="value1" name={data[tab.key].data[0].value1Label || "Value"} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40}>
-                                                        <LabelList dataKey="value1" position="top" />
+                                                        <LabelList dataKey="value1" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
                                                     </Bar>
                                                 </BarChart>
                                             </ResponsiveContainer>
@@ -177,14 +180,14 @@ export default function TechnicalReports() {
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <BarChart data={data[tab.key].data}>
                                                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Sort No', position: 'insideBottom', offset: -10 }} />
+                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={11} angle={-45} textAnchor="end" height={60} interval={0} tickLine={false} axisLine={false} />
                                                     <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Loom Count', angle: -90, position: 'insideLeft' }} />
                                                     <Tooltip
                                                         cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
                                                         contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
                                                     />
                                                     <Bar dataKey="value1" name={data[tab.key].data[0].value1Label || "Value"} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40}>
-                                                        <LabelList dataKey="value1" position="top" />
+                                                        <LabelList dataKey="value1" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
                                                     </Bar>
                                                 </BarChart>
                                             </ResponsiveContainer>
@@ -197,14 +200,14 @@ export default function TechnicalReports() {
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <BarChart data={data[tab.key].data}>
                                                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Frame', position: 'insideBottom', offset: -10 }} />
+                                                    <XAxis dataKey="groupKey" stroke="hsl(var(--muted-foreground))" fontSize={11} angle={-45} textAnchor="end" height={60} interval={0} tickLine={false} axisLine={false} />
                                                     <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} label={{ value: 'Count', angle: -90, position: 'insideLeft' }} />
                                                     <Tooltip
                                                         cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
                                                         contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
                                                     />
                                                     <Bar dataKey="value1" name={data[tab.key].data[0].value1Label || "Value"} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40}>
-                                                        <LabelList dataKey="value1" position="top" />
+                                                        <LabelList dataKey="value1" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
                                                     </Bar>
                                                 </BarChart>
                                             </ResponsiveContainer>

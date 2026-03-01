@@ -270,7 +270,7 @@ export default function ReedSpaceReportsPage() {
       {/* Graphical Representations */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Pie Chart: Distribution */}
-        <GlassCard className="p-6">
+        <GlassCard className="p-4 sm:p-6">
           <h3 className="text-lg font-semibold mb-4 text-center">Loom Type Distribution</h3>
           <div className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -280,10 +280,10 @@ export default function ReedSpaceReportsPage() {
                   cx="50%"
                   cy="50%"
                   innerRadius={60}
-                  outerRadius={100}
+                  outerRadius={window.innerWidth < 640 ? 70 : 90}
                   paddingAngle={5}
                   dataKey="value"
-                  label={({ name, value, percent }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
+                  label={({ name, value, percent }) => window.innerWidth < 640 ? `${value}` : `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
                 >
                   {distributionChartData.map((_, index) => (
                     <Cell key={`cell-${index}`} fill={index === 0 ? 'hsl(var(--primary))' : 'hsl(var(--secondary))'} />
@@ -381,11 +381,13 @@ export default function ReedSpaceReportsPage() {
           <button onClick={handlePrint} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Print</button>
         </div>
         <Tabs value={activeTab} onValueChange={handleTabChange}>
-          <TabsList className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 mb-4">
-            {Object.entries(TAB_MAP).map(([key, { label }]) => (
-              <TabsTrigger key={key} value={key}>{label}</TabsTrigger>
-            ))}
-          </TabsList>
+          <div className="overflow-x-auto pb-2 scrollbar-none">
+            <TabsList className="flex w-max min-w-full md:grid md:w-full md:grid-cols-3 lg:grid-cols-5 mb-4">
+              {Object.entries(TAB_MAP).map(([key, { label }]) => (
+                <TabsTrigger key={key} value={key} className="px-4 whitespace-nowrap">{label}</TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
 
           {Object.entries(TAB_MAP).map(([key]) => (
             <TabsContent key={key} value={key}>

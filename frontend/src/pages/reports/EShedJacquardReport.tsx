@@ -416,7 +416,17 @@ export default function EShedJacquardReport() {
                 </div>
               </div>
 
-              {/* Global Detentions removed, moved to drill-down cards */}
+              {/* Loom Wise Details Card */}
+              <div
+                className="group relative border border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10 rounded-xl p-4 cursor-pointer hover:border-primary/40 hover:shadow-lg transition-all"
+                onClick={() => window.location.href = '/reports/loom-program'}
+              >
+                <div className="flex justify-between items-center mb-2">
+                  <h3 className="font-bold text-sm text-primary group-hover:underline">Loom Wise Report</h3>
+                  <ArrowRight className="h-4 w-4 text-primary transform group-hover:translate-x-1 transition-transform" />
+                </div>
+                <p className="text-[10px] text-muted-foreground">Click to view detailed production status, RPM, and efficiency for every loom individually.</p>
+              </div>
             </div>
           </div>
         )}

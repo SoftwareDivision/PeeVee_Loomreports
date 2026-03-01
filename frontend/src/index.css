@@ -510,9 +510,13 @@
     display: table-row-group !important;
   }
 
-  .table-glass tbody tr {
+  .table-glass tfoot {
+    display: table-footer-group !important;
+  }
+
+  .table-glass tr {
     display: table-row !important;
-    page-break-inside: avoid;
+    page-break-inside: avoid !important;
   }
 
   /* ===== MAXIMUM DENSITY PRINT TABLES ===== */
@@ -577,8 +581,17 @@
   }
 
   /* Ensure tables don't overflow */
-  .overflow-x-auto {
+  .overflow-x-auto,
+  .overflow-y-auto,
+  [class*="overflow-"] {
     overflow: visible !important;
+    max-height: none !important;
+  }
+
+  /* Force display of hidden print elements */
+  .print-visible,
+  .print\:block {
+    display: block !important;
   }
 
   /* Compact report container */

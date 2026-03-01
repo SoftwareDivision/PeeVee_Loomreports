@@ -553,86 +553,88 @@ export default function RoleManagement() {
                                         </div>
                                     </div>
                                     <ScrollArea className="h-[calc(100vh-26rem)] md:h-[calc(100vh-22rem)]">
-                                        <div className="overflow-x-auto">
-                                            <Table>
-                                                <TableHeader className="bg-muted/30 sticky top-0 z-10">
-                                                    <TableRow>
-                                                        <TableHead className="min-w-[200px]">Page / Feature</TableHead>
-                                                        <TableHead className="w-[100px] text-center">
-                                                            <ToggleAllButton type="view" label="View" />
-                                                        </TableHead>
-                                                        <TableHead className="w-[100px] text-center">
-                                                            <ToggleAllButton type="edit" label="Edit" />
-                                                        </TableHead>
-                                                        <TableHead className="w-[100px] text-center">
-                                                            <ToggleAllButton type="delete" label="Delete" />
-                                                        </TableHead>
-                                                        <TableHead className="min-w-[150px] hidden md:table-cell">Route</TableHead>
-                                                    </TableRow>
-                                                </TableHeader>
-                                                <TableBody>
-                                                    {filteredPages.length === 0 ? (
+                                        <div className="flex-1 overflow-x-auto">
+                                            <div className="min-w-[600px]">
+                                                <Table>
+                                                    <TableHeader className="bg-muted/30 sticky top-0 z-10">
                                                         <TableRow>
-                                                            <TableCell colSpan={5} className="h-32 text-center">
-                                                                <div className="flex flex-col items-center gap-2">
-                                                                    <Info className="h-12 w-12 opacity-50 text-muted-foreground" />
-                                                                    <p className="text-sm text-muted-foreground">
-                                                                        {pageSearchTerm ? "No pages match your search" : "No pages found"}
-                                                                    </p>
-                                                                    {!pageSearchTerm && (
-                                                                        <Button variant="link" onClick={handleSyncPages}>
-                                                                            Sync pages from config
-                                                                        </Button>
-                                                                    )}
-                                                                </div>
-                                                            </TableCell>
+                                                            <TableHead className="min-w-[200px]">Page / Feature</TableHead>
+                                                            <TableHead className="w-[100px] text-center">
+                                                                <ToggleAllButton type="view" label="View" />
+                                                            </TableHead>
+                                                            <TableHead className="w-[100px] text-center">
+                                                                <ToggleAllButton type="edit" label="Edit" />
+                                                            </TableHead>
+                                                            <TableHead className="w-[100px] text-center">
+                                                                <ToggleAllButton type="delete" label="Delete" />
+                                                            </TableHead>
+                                                            <TableHead className="min-w-[150px] hidden md:table-cell">Route</TableHead>
                                                         </TableRow>
-                                                    ) : (
-                                                        filteredPages.map(page => {
-                                                            const perm = getPermission(page.id);
-                                                            const hasAccess = perm?.canView || perm?.canEdit || perm?.canDelete;
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {filteredPages.length === 0 ? (
+                                                            <TableRow>
+                                                                <TableCell colSpan={5} className="h-32 text-center">
+                                                                    <div className="flex flex-col items-center gap-2">
+                                                                        <Info className="h-12 w-12 opacity-50 text-muted-foreground" />
+                                                                        <p className="text-sm text-muted-foreground">
+                                                                            {pageSearchTerm ? "No pages match your search" : "No pages found"}
+                                                                        </p>
+                                                                        {!pageSearchTerm && (
+                                                                            <Button variant="link" onClick={handleSyncPages}>
+                                                                                Sync pages from config
+                                                                            </Button>
+                                                                        )}
+                                                                    </div>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        ) : (
+                                                            filteredPages.map(page => {
+                                                                const perm = getPermission(page.id);
+                                                                const hasAccess = perm?.canView || perm?.canEdit || perm?.canDelete;
 
-                                                            return (
-                                                                <TableRow key={page.id} className={hasAccess ? "bg-primary/5" : ""}>
-                                                                    <TableCell className="font-medium">
-                                                                        <div className="flex items-center gap-2">
-                                                                            <div className={`w-1 h-8 rounded-full ${hasAccess ? 'bg-primary' : 'bg-transparent'}`} />
-                                                                            {page.name}
-                                                                        </div>
-                                                                    </TableCell>
-                                                                    <TableCell className="text-center">
-                                                                        <div className="flex justify-center">
-                                                                            <Checkbox
-                                                                                checked={perm?.canView || false}
-                                                                                onCheckedChange={(c) => updatePermission(page.id, 'view', c as boolean)}
-                                                                            />
-                                                                        </div>
-                                                                    </TableCell>
-                                                                    <TableCell className="text-center">
-                                                                        <div className="flex justify-center">
-                                                                            <Checkbox
-                                                                                checked={perm?.canEdit || false}
-                                                                                onCheckedChange={(c) => updatePermission(page.id, 'edit', c as boolean)}
-                                                                            />
-                                                                        </div>
-                                                                    </TableCell>
-                                                                    <TableCell className="text-center">
-                                                                        <div className="flex justify-center">
-                                                                            <Checkbox
-                                                                                checked={perm?.canDelete || false}
-                                                                                onCheckedChange={(c) => updatePermission(page.id, 'delete', c as boolean)}
-                                                                            />
-                                                                        </div>
-                                                                    </TableCell>
-                                                                    <TableCell className="text-muted-foreground text-xs font-mono hidden md:table-cell">
-                                                                        {page.route}
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                            );
-                                                        })
-                                                    )}
-                                                </TableBody>
-                                            </Table>
+                                                                return (
+                                                                    <TableRow key={page.id} className={hasAccess ? "bg-primary/5" : ""}>
+                                                                        <TableCell className="font-medium">
+                                                                            <div className="flex items-center gap-2">
+                                                                                <div className={`w-1 h-8 rounded-full ${hasAccess ? 'bg-primary' : 'bg-transparent'}`} />
+                                                                                {page.name}
+                                                                            </div>
+                                                                        </TableCell>
+                                                                        <TableCell className="text-center">
+                                                                            <div className="flex justify-center">
+                                                                                <Checkbox
+                                                                                    checked={perm?.canView || false}
+                                                                                    onCheckedChange={(c) => updatePermission(page.id, 'view', c as boolean)}
+                                                                                />
+                                                                            </div>
+                                                                        </TableCell>
+                                                                        <TableCell className="text-center">
+                                                                            <div className="flex justify-center">
+                                                                                <Checkbox
+                                                                                    checked={perm?.canEdit || false}
+                                                                                    onCheckedChange={(c) => updatePermission(page.id, 'edit', c as boolean)}
+                                                                                />
+                                                                            </div>
+                                                                        </TableCell>
+                                                                        <TableCell className="text-center">
+                                                                            <div className="flex justify-center">
+                                                                                <Checkbox
+                                                                                    checked={perm?.canDelete || false}
+                                                                                    onCheckedChange={(c) => updatePermission(page.id, 'delete', c as boolean)}
+                                                                                />
+                                                                            </div>
+                                                                        </TableCell>
+                                                                        <TableCell className="text-muted-foreground text-xs font-mono hidden md:table-cell">
+                                                                            {page.route}
+                                                                        </TableCell>
+                                                                    </TableRow>
+                                                                );
+                                                            })
+                                                        )}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
                                         </div>
                                     </ScrollArea>
                                 </CardContent>
