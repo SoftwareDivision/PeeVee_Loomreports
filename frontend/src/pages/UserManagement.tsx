@@ -401,10 +401,10 @@ export default function UserManagement() {
     );
 
     return (
-        <div className="container mx-auto p-6 space-y-6 h-[calc(100vh-4rem)] flex flex-col">
+        <div className="container mx-auto p-4 md:p-6 space-y-4 md:space-y-6 h-[calc(100vh-4rem)] flex flex-col">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight flex items-center gap-2">
                         <Users className="h-8 w-8 text-primary" />
                         User Management
                     </h1>
@@ -414,7 +414,7 @@ export default function UserManagement() {
                 </div>
                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                     <DialogTrigger asChild>
-                        <Button onClick={() => checkPermission('edit', openCreateDialog)} className="shrink-0 gap-2">
+                        <Button onClick={() => checkPermission('edit', openCreateDialog)} className="w-full sm:w-auto shrink-0 gap-2">
                             <UserPlus className="h-4 w-4" />
                             Add User
                         </Button>
@@ -595,10 +595,10 @@ export default function UserManagement() {
                         </Badge>
                     </div>
                 </CardHeader>
-                <CardContent className="flex-1 overflow-hidden p-0">
+                <CardContent className="flex-1 flex flex-col overflow-hidden p-0">
                     <div className="p-4 border-b bg-background">
-                        <div className="flex items-center justify-between gap-4">
-                            <div className="relative flex-1 max-w-sm">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+                            <div className="relative w-full sm:flex-1 sm:max-w-sm">
                                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                 <Input
                                     type="search"
@@ -606,124 +606,126 @@ export default function UserManagement() {
                                     name="searchQuery"
                                     autoComplete="new-password"
                                     placeholder="Search users by name, email, or role..."
-                                    className="pl-8"
+                                    className="pl-8 w-full"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                 />
                             </div>
-                            <Button variant="outline" size="sm" className="h-9 gap-2" onClick={handleRefresh} disabled={isRefreshing}>
+                            <Button variant="outline" size="sm" className="w-full sm:w-auto h-9 gap-2" onClick={handleRefresh} disabled={isRefreshing}>
                                 <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
                                 {isRefreshing ? 'Refreshing...' : 'Refresh'}
                             </Button>
                         </div>
                     </div>
 
-                    <div className="flex-1 overflow-x-auto">
-                        <Table>
-                            <TableHeader className="bg-muted/30 sticky top-0 z-10">
-                                <TableRow>
-                                    <TableHead className="w-[50px]"></TableHead>
-                                    <TableHead className="min-w-[150px]">User</TableHead>
-                                    <TableHead className="min-w-[120px]">Role</TableHead>
-                                    <TableHead className="min-w-[100px]">Status</TableHead>
-                                    <TableHead className="min-w-[120px]">Last Active</TableHead>
-                                    <TableHead className="text-right">Actions</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {isLoading ? (
+                    <div className="flex-1 overflow-auto">
+                        <div className="min-w-[800px]">
+                            <Table>
+                                <TableHeader className="bg-muted/30 sticky top-0 z-10">
                                     <TableRow>
-                                        <TableCell colSpan={6} className="h-32 text-center">
-                                            <div className="flex flex-col items-center gap-2">
-                                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                                                <p className="text-sm text-muted-foreground">Loading users...</p>
-                                            </div>
-                                        </TableCell>
+                                        <TableHead className="w-[50px]"></TableHead>
+                                        <TableHead className="min-w-[150px]">User</TableHead>
+                                        <TableHead className="min-w-[120px]">Role</TableHead>
+                                        <TableHead className="min-w-[100px]">Status</TableHead>
+                                        <TableHead className="min-w-[120px]">Last Active</TableHead>
+                                        <TableHead className="text-right">Actions</TableHead>
                                     </TableRow>
-                                ) : filteredUsers.length === 0 ? (
-                                    <TableRow>
-                                        <TableCell colSpan={6} className="h-32 text-center">
-                                            <div className="flex flex-col items-center gap-2">
-                                                <Users className="h-12 w-12 text-muted-foreground/50" />
-                                                <p className="text-muted-foreground">
-                                                    {searchTerm ? "No users found matching your search." : "No users found. Create your first user to get started."}
-                                                </p>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ) : (
-                                    filteredUsers.map((user) => (
-                                        <TableRow key={user.id} className="hover:bg-muted/50">
-                                            <TableCell>
-                                                <Avatar className="h-9 w-9">
-                                                    <AvatarFallback className="bg-primary/10 text-primary font-medium">
-                                                        {user.name.charAt(0).toUpperCase()}
-                                                    </AvatarFallback>
-                                                </Avatar>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex flex-col">
-                                                    <span className="font-medium">{user.name}</span>
-                                                    <span className="text-xs text-muted-foreground">{user.email}</span>
+                                </TableHeader>
+                                <TableBody>
+                                    {isLoading ? (
+                                        <TableRow>
+                                            <TableCell colSpan={6} className="h-32 text-center">
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                                    <p className="text-sm text-muted-foreground">Loading users...</p>
                                                 </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    {user.roleName === 'Administrator' ? (
-                                                        <ShieldAlert className="h-4 w-4 text-primary" />
-                                                    ) : (
-                                                        <Shield className="h-4 w-4 text-muted-foreground" />
-                                                    )}
-                                                    <span className="font-medium">{user.roleName || 'No Role'}</span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge
-                                                    variant={user.status === 'Active' ? 'default' : 'secondary'}
-                                                    className="font-normal"
-                                                >
-                                                    {user.status === 'Active' ? (
-                                                        <CheckCircle2 className="h-3 w-3 mr-1" />
-                                                    ) : (
-                                                        <XCircle className="h-3 w-3 mr-1" />
-                                                    )}
-                                                    {user.status}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="text-muted-foreground text-sm">
-                                                {new Date(user.lastActive).toLocaleDateString('en-US', {
-                                                    year: 'numeric',
-                                                    month: 'short',
-                                                    day: 'numeric'
-                                                })}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                            <MoreHorizontal className="h-4 w-4" />
-                                                            <span className="sr-only">Actions</span>
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                        <DropdownMenuItem onClick={() => checkPermission('edit', () => openEditDialog(user))}>
-                                                            <Edit2 className="mr-2 h-4 w-4" /> Edit Details
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            className="text-destructive focus:text-destructive"
-                                                            onClick={() => checkPermission('delete', () => handleDeleteUser(user.id))}
-                                                        >
-                                                            <Trash2 className="mr-2 h-4 w-4" /> Delete User
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
                                             </TableCell>
                                         </TableRow>
-                                    )))}
-                            </TableBody>
-                        </Table>
+                                    ) : filteredUsers.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={6} className="h-32 text-center">
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <Users className="h-12 w-12 text-muted-foreground/50" />
+                                                    <p className="text-muted-foreground">
+                                                        {searchTerm ? "No users found matching your search." : "No users found. Create your first user to get started."}
+                                                    </p>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : (
+                                        filteredUsers.map((user) => (
+                                            <TableRow key={user.id} className="hover:bg-muted/50">
+                                                <TableCell>
+                                                    <Avatar className="h-9 w-9">
+                                                        <AvatarFallback className="bg-primary/10 text-primary font-medium">
+                                                            {user.name.charAt(0).toUpperCase()}
+                                                        </AvatarFallback>
+                                                    </Avatar>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex flex-col">
+                                                        <span className="font-medium">{user.name}</span>
+                                                        <span className="text-xs text-muted-foreground">{user.email}</span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-2">
+                                                        {user.roleName === 'Administrator' ? (
+                                                            <ShieldAlert className="h-4 w-4 text-primary" />
+                                                        ) : (
+                                                            <Shield className="h-4 w-4 text-muted-foreground" />
+                                                        )}
+                                                        <span className="font-medium">{user.roleName || 'No Role'}</span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge
+                                                        variant={user.status === 'Active' ? 'default' : 'secondary'}
+                                                        className="font-normal"
+                                                    >
+                                                        {user.status === 'Active' ? (
+                                                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                                                        ) : (
+                                                            <XCircle className="h-3 w-3 mr-1" />
+                                                        )}
+                                                        {user.status}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell className="text-muted-foreground text-sm">
+                                                    {new Date(user.lastActive).toLocaleDateString('en-US', {
+                                                        year: 'numeric',
+                                                        month: 'short',
+                                                        day: 'numeric'
+                                                    })}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                                                                <MoreHorizontal className="h-4 w-4" />
+                                                                <span className="sr-only">Actions</span>
+                                                            </Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end">
+                                                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                            <DropdownMenuItem onClick={() => checkPermission('edit', () => openEditDialog(user))}>
+                                                                <Edit2 className="mr-2 h-4 w-4" /> Edit Details
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem
+                                                                className="text-destructive focus:text-destructive"
+                                                                onClick={() => checkPermission('delete', () => handleDeleteUser(user.id))}
+                                                            >
+                                                                <Trash2 className="mr-2 h-4 w-4" /> Delete User
+                                                            </DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                </TableCell>
+                                            </TableRow>
+                                        )))}
+                                </TableBody>
+                            </Table>
+                        </div>
                     </div>
                 </CardContent>
             </Card>

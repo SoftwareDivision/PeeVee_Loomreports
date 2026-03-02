@@ -152,11 +152,11 @@ export default function UserLogsPage() {
     };
 
     return (
-        <div className="container mx-auto p-6 space-y-6 h-[calc(100vh-4rem)] flex flex-col">
+        <div className="container mx-auto p-4 md:p-6 space-y-4 md:space-y-6 h-auto md:h-[calc(100vh-4rem)] min-h-[calc(100vh-4rem)] flex flex-col">
             {/* Header */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight flex items-center gap-2">
                         <ClipboardList className="h-8 w-8 text-primary" />
                         User Logs
                     </h1>
@@ -167,7 +167,7 @@ export default function UserLogsPage() {
                 <Button
                     variant="outline"
                     size="sm"
-                    className="gap-2 shrink-0"
+                    className="gap-2 shrink-0 w-full sm:w-auto"
                     onClick={() => { setPage(1); fetchLogs(); }}
                 >
                     <RefreshCw className="h-3.5 w-3.5" />
@@ -180,7 +180,7 @@ export default function UserLogsPage() {
                 <CardContent className="p-4">
                     <div className="flex flex-wrap items-end gap-3">
                         {/* Action Filter */}
-                        <div className="space-y-1.5 min-w-[160px]">
+                        <div className="space-y-1.5 w-full sm:w-auto sm:min-w-[160px] flex-1">
                             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
                                 <Activity className="h-3 w-3" />
                                 Action
@@ -199,7 +199,7 @@ export default function UserLogsPage() {
                         </div>
 
                         {/* User Filter */}
-                        <div className="space-y-1.5 min-w-[180px]">
+                        <div className="space-y-1.5 w-full sm:w-auto sm:min-w-[180px] flex-1">
                             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
                                 <UserIcon className="h-3 w-3" />
                                 User
@@ -218,28 +218,28 @@ export default function UserLogsPage() {
                         </div>
 
                         {/* From Date */}
-                        <div className="space-y-1.5">
+                        <div className="space-y-1.5 w-full sm:w-auto flex-1">
                             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
                                 <Calendar className="h-3 w-3" />
                                 From
                             </label>
                             <Input
                                 type="date"
-                                className="h-9 w-[150px]"
+                                className="h-9 w-full sm:w-[150px]"
                                 value={filterFrom}
                                 onChange={(e) => { setFilterFrom(e.target.value); setPage(1); }}
                             />
                         </div>
 
                         {/* To Date */}
-                        <div className="space-y-1.5">
+                        <div className="space-y-1.5 w-full sm:w-auto flex-1">
                             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
                                 <Calendar className="h-3 w-3" />
                                 To
                             </label>
                             <Input
                                 type="date"
-                                className="h-9 w-[150px]"
+                                className="h-9 w-full sm:w-[150px]"
                                 value={filterTo}
                                 onChange={(e) => { setFilterTo(e.target.value); setPage(1); }}
                             />
@@ -249,7 +249,7 @@ export default function UserLogsPage() {
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-9 text-muted-foreground hover:text-foreground"
+                                className="h-9 w-full sm:w-auto text-muted-foreground hover:text-foreground"
                                 onClick={handleClearFilters}
                             >
                                 Clear All
@@ -275,8 +275,8 @@ export default function UserLogsPage() {
                         </Badge>
                     </div>
                 </CardHeader>
-                <CardContent className="flex-1 overflow-hidden p-0">
-                    <div className="flex-1 overflow-x-auto">
+                <CardContent className="flex-1 flex flex-col overflow-hidden p-0">
+                    <div className="flex-1 overflow-auto">
                         <div className="min-w-[800px]">
                             <Table>
                                 <TableHeader className="bg-muted/30 sticky top-0 z-10">

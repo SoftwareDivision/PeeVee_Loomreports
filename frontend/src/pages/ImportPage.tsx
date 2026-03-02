@@ -114,13 +114,13 @@ export default function ImportPage() {
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex items-center gap-4"
+        className="flex items-start sm:items-center gap-4"
       >
-        <Button variant="ghost" size="icon" onClick={() => window.history.back()}>
+        <Button variant="ghost" size="icon" className="shrink-0 mt-1 sm:mt-0" onClick={() => window.history.back()}>
           <ArrowLeft className="h-6 w-6" />
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">Import Production Data</h1>
+          <h1 className="text-2xl md:text-3xl font-bold">Import Production Data</h1>
           <p className="text-muted-foreground">Upload CSV or Excel files from TMS to import shift data</p>
         </div>
       </motion.div>
@@ -154,20 +154,20 @@ export default function ImportPage() {
                 </div>
 
                 {/* Filters */}
-                <div className="flex items-center gap-3">
-                  <div>
+                <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto mt-4 sm:mt-0">
+                  <div className="flex-1 sm:flex-none">
                     <Label htmlFor="date-filter" className="sr-only">Date</Label>
                     <Input
                       id="date-filter"
                       type="date"
                       value={dateFilter}
                       onChange={(e) => setDateFilter(e.target.value)}
-                      className="w-[150px]"
+                      className="w-full sm:w-[150px]"
                     />
                   </div>
-                  <div>
+                  <div className="flex-1 sm:flex-none">
                     <Select value={shiftFilter} onValueChange={setShiftFilter}>
-                      <SelectTrigger className="w-[100px]">
+                      <SelectTrigger className="w-full sm:w-[100px]">
                         <SelectValue placeholder="Shift" />
                       </SelectTrigger>
                       <SelectContent>
@@ -178,7 +178,7 @@ export default function ImportPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <Button variant="outline" size="icon" onClick={fetchProductions} disabled={loading}>
+                  <Button variant="outline" size="icon" className="shrink-0" onClick={fetchProductions} disabled={loading}>
                     {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                   </Button>
                 </div>
