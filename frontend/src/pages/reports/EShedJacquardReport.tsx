@@ -545,7 +545,7 @@ export default function EShedJacquardReport() {
                       >
                         <span className="text-sm font-bold text-rose-600 dark:text-rose-400">Major Detentions</span>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] opacity-80 font-bold text-rose-600/80">(HH:MM)</span>
+                          <span className="text-[10px] opacity-80 font-bold text-rose-600/80">(Min.)</span>
                           <Plus className="h-4 w-4 text-rose-500 opacity-70" />
                         </div>
                       </div>
@@ -572,12 +572,10 @@ export default function EShedJacquardReport() {
                               const totalMinutes = group.detentions
                                 .filter(m => !m.excludeFromTotal)
                                 .reduce((acc, curr) => {
-                                  const [h, m] = (curr[key] || "0:0").split(':').map(Number);
-                                  return acc + (h || 0) * 60 + (m || 0);
+                                  const val = parseInt(curr[key] || "0", 10);
+                                  return acc + (isNaN(val) ? 0 : val);
                                 }, 0);
-                              const h = Math.floor(totalMinutes / 60);
-                              const m = totalMinutes % 60;
-                              return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+                              return totalMinutes.toString();
                             };
 
                             return (

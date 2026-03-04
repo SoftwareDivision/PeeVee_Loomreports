@@ -256,6 +256,14 @@ namespace PeeVee.API.Data
                         EffectiveFrom = new DateTime(2000, 1, 1),
                         Description = "Standard Average Count formula",
                         CreatedAt = DateTime.UtcNow
+                    },
+                    new FormulaMaster
+                    {
+                        Name = "MajorDetentionCalculation",
+                        Expression = "(SumOfMinutes * NumberOfLoomsInGroup) / TotalNumberOfLooms",
+                        EffectiveFrom = new DateTime(2000, 1, 1),
+                        Description = "Standard major detention group weighted calculation",
+                        CreatedAt = DateTime.UtcNow
                     }
                 };
 

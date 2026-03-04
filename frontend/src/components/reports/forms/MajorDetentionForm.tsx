@@ -119,7 +119,7 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess, mo
                 data.forEach((d: any) => {
                     const idKey = mode === 'group' ? d.groupId?.toString() : d.loomType;
                     if (idKey && newEntries[idKey]) {
-                        newEntries[idKey][d.detentionReasonId] = minutesToHHMM(d.minutes);
+                        newEntries[idKey][d.detentionReasonId] = d.minutes?.toString() || '';
                     }
                 });
 
@@ -130,19 +130,6 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess, mo
         } finally {
             setLoading(false);
         }
-    };
-
-    const minutesToHHMM = (mins: number) => {
-        if (!mins) return '';
-        const hours = Math.floor(mins / 60);
-        const m = Math.round(mins % 60);
-        return `${hours.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
-    };
-
-    const hhmmToMinutes = (timeStr: string) => {
-        if (!timeStr) return 0;
-        const [h, m] = timeStr.split(':').map(Number);
-        return (h || 0) * 60 + (m || 0);
     };
 
     const handleInputChange = (id: string, reasonId: number, value: string) => {
@@ -167,7 +154,7 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess, mo
                     loomType: mode === 'loomType' ? id : null,
                     detentions: Object.entries(reasonMap).map(([reasonId, value]) => ({
                         reasonId: parseInt(reasonId),
-                        minutes: hhmmToMinutes(value)
+                        minutes: parseInt(value || "0", 10)
                     })).filter(d => d.minutes > 0)
                 })).filter(g => g.detentions.length > 0)
             };
@@ -249,7 +236,7 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess, mo
                                         <td key={r.id} className="p-1 border-r last:border-r-0">
                                             <Input
                                                 type="text"
-                                                placeholder="00:00"
+                                                placeholder="0"
                                                 className="h-8 text-center border-0 bg-transparent focus-visible:ring-0 focus-visible:bg-white dark:focus-visible:bg-slate-800 px-1"
                                                 value={entries[g.id]?.[r.id] || ''}
                                                 onChange={(e) => handleInputChange(g.id, r.id, e.target.value)}

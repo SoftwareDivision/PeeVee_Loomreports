@@ -32,6 +32,9 @@ const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
 export default function KnottingGaittingReport() {
   const [data, setData] = useState<KnottingGaittingData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loomGroups, setLoomGroups] = useState<any[]>([]);
+  const [plantTotalLooms, setPlantTotalLooms] = useState(0);
+  const [detentionFormula, setDetentionFormula] = useState<string | null>(null);
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
@@ -55,6 +58,55 @@ export default function KnottingGaittingReport() {
   const fetchData = async () => {
     setLoading(true);
     try {
+      // Fetch supporting data
+      try {
+        const [groupsRes, formulaRes, loomsRes] = await Promise.all([
+          api.get('/api/LoomGroups'),
+          api.get('/api/Formulas/MajorDetentionCalculation'),
+          api.get('/api/LoomMaster')
+        ]);
+
+        if (groupsRes.ok) {
+          const groups = await groupsRes.json();
+          setLoomGroups(groups);
+
+          let totalGroupLooms = 0;
+          groups.forEach((g: any) => {
+            if (!g.loomRanges) return;
+            g.loomRanges.split(',').forEach((part: string) => {
+              if (part.includes('-')) {
+                const bounds = part.split('-');
+                if (bounds.length === 2) {
+                  const start = parseInt(bounds[0], 10);
+                  const end = parseInt(bounds[1], 10);
+                  if (!isNaN(start) && !isNaN(end)) totalGroupLooms += (end - start + 1);
+                }
+              } else {
+                const val = parseInt(part, 10);
+                if (!isNaN(val)) totalGroupLooms += 1;
+              }
+            });
+          });
+
+          if (totalGroupLooms > 0) {
+            setPlantTotalLooms(totalGroupLooms);
+          } else if (loomsRes.ok) {
+            const looms = await loomsRes.json();
+            setPlantTotalLooms(looms.length);
+          }
+        } else if (loomsRes.ok) {
+          const looms = await loomsRes.json();
+          setPlantTotalLooms(looms.length);
+        }
+
+        if (formulaRes.ok) {
+          const formulas = await formulaRes.json();
+          if (formulas && formulas.length > 0) {
+            setDetentionFormula(formulas[0].expression);
+          }
+        }
+      } catch (e) { console.error("Error fetching standard data", e); }
+
       const params = new URLSearchParams();
 
       if (shift !== "All") params.append('shift', shift);
@@ -298,8 +350,118 @@ export default function KnottingGaittingReport() {
     }
   ];
 
+  // Helper to safely parse loom ranges and count them
+  const getLoomsInGroup = (loomRangesStr: string) => {
+    let count = 0;
+    if (!loomRangesStr) return count;
+    const parts = loomRangesStr.split(',');
+    parts.forEach(part => {
+      if (part.includes('-')) {
+        const bounds = part.split('-');
+        if (bounds.length === 2) {
+          const start = parseInt(bounds[0], 10);
+          const end = parseInt(bounds[1], 10);
+          if (!isNaN(start) && !isNaN(end)) count += (end - start + 1);
+        }
+      } else {
+        const val = parseInt(part, 10);
+        if (!isNaN(val)) count += 1;
+      }
+    });
+    return count;
+  };
+
+  // Helper to find which group a loom belongs to
+  const getGroupIdForLoom = (loomNoStr: string) => {
+    const loomNo = parseInt(loomNoStr, 10);
+    if (isNaN(loomNo)) return null;
+
+    for (const group of loomGroups) {
+      const parts = (group.loomRanges || '').split(',');
+      for (const part of parts) {
+        if (part.includes('-')) {
+          const bounds = part.split('-');
+          if (bounds.length === 2) {
+            const start = parseInt(bounds[0], 10);
+            const end = parseInt(bounds[1], 10);
+            if (!isNaN(start) && !isNaN(end) && loomNo >= start && loomNo <= end) {
+              return group.groupId;
+            }
+          }
+        } else {
+          const val = parseInt(part, 10);
+          if (!isNaN(val) && loomNo === val) {
+            return group.groupId;
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  // Safe math evaluator for formulas
+  const evaluateMath = (expression: string, vars: Record<string, number>) => {
+    let expr = expression;
+    // Sort keys by length descending to prevent partial replacements (e.g. SumOf vs SumOfMinutes)
+    const keys = Object.keys(vars).sort((a, b) => b.length - a.length);
+    keys.forEach(key => {
+      expr = expr.replace(new RegExp(key, 'g'), String(vars[key]));
+    });
+    try {
+      // eslint-disable-next-line no-new-func
+      return new Function(`return ${expr}`)();
+    } catch {
+      return 0;
+    }
+  };
+
+  // Calculate weighted total hours for an array of records
+  const calculateWeightedTotal = (records: KnottingGaittingData[]) => {
+    if (!detentionFormula || plantTotalLooms === 0) {
+      // Fallback to simple sum if formula or plant looms is missing
+      return records.reduce((acc, curr) => acc + (curr.timeHours || 0), 0);
+    }
+
+    // Group records by GroupId
+    const groupedMins: Record<string, number> = {};
+    const ungroupedMins = { val: 0 }; // For looms not found in any group
+
+    records.forEach(row => {
+      const gId = getGroupIdForLoom(row.loomNo);
+      const mins = (row.timeHours || 0) * 60; // Convert to minutes for formula
+      if (gId !== null) {
+        groupedMins[gId] = (groupedMins[gId] || 0) + mins;
+      } else {
+        ungroupedMins.val += mins;
+      }
+    });
+
+    let totalWeightedMins = 0;
+
+    // Calculate weighted mins for grouped
+    Object.entries(groupedMins).forEach(([gIdStr, sumOfMinutes]) => {
+      const group = loomGroups.find(g => String(g.groupId) === gIdStr);
+      if (group) {
+        const numberOfLoomsInGroup = getLoomsInGroup(group.loomRanges);
+        const calculatedMins = evaluateMath(detentionFormula, {
+          SumOfMinutes: sumOfMinutes,
+          NumberOfLoomsInGroup: numberOfLoomsInGroup,
+          TotalNumberOfLooms: plantTotalLooms
+        });
+        totalWeightedMins += calculatedMins;
+      }
+    });
+
+    // Add ungrouped directly (fallback)
+    totalWeightedMins += ungroupedMins.val;
+
+    // Convert back to hours
+    return totalWeightedMins / 60;
+  };
+
+
   // Summary Stats
-  const totalHours = filteredData.reduce((acc, curr) => acc + (curr.timeHours || 0), 0);
+  const totalHours = calculateWeightedTotal(filteredData);
   const topCategory = [...chartData].sort((a, b) => b.value - a.value)[0]?.name || "N/A";
   const recordCount = filteredData.length;
 
@@ -353,7 +515,7 @@ export default function KnottingGaittingReport() {
         <div className="space-y-8">
           {Array.from(new Set(filteredData.map(d => d.category))).sort().map(cat => {
             const catData = filteredData.filter(d => d.category === cat);
-            const catTotalHours = catData.reduce((sum, row) => sum + (row.timeHours || 0), 0);
+            const catTotalHours = calculateWeightedTotal(catData);
 
             return (
               <div key={cat} className="space-y-4">
