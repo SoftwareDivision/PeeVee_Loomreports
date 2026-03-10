@@ -239,66 +239,6 @@ export default function MonthlyLoomReport() {
       }
       tableView={
         <div className="space-y-6">
-          {/* Highlights Section */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 print:hidden">
-            {/* Top Performers */}
-            <div className="bg-card/30 backdrop-blur-sm border rounded-xl overflow-hidden">
-              <div className="bg-success/10 px-4 py-2 border-b flex items-center justify-between">
-                <span className="text-sm font-bold text-success flex items-center gap-2">
-                  <ArrowUp className="h-4 w-4" /> Top {highlightParams.count} Performers ({highlightParams.metric})
-                </span>
-              </div>
-              <div className="p-0">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/50">
-                    <tr>
-                      <th className="text-left px-4 py-2 font-semibold">Loom</th>
-                      <th className="text-right px-4 py-2 font-semibold">Production</th>
-                      <th className="text-right px-4 py-2 font-semibold">Efficiency</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {highest.map((h, i) => (
-                      <tr key={h.loomNo} className="border-t hover:bg-muted/50">
-                        <td className="px-4 py-2 font-mono font-bold">Loom {h.loomNo}</td>
-                        <td className="text-right px-4 py-2">{h.totalProduction.toLocaleString()}</td>
-                        <td className="text-right px-4 py-2 text-success font-bold">{formatEfficiency(h.averageEfficiency)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Bottom Performers */}
-            <div className="bg-card/30 backdrop-blur-sm border rounded-xl overflow-hidden">
-              <div className="bg-destructive/10 px-4 py-2 border-b flex items-center justify-between">
-                <span className="text-sm font-bold text-destructive flex items-center gap-2">
-                  <ArrowDown className="h-4 w-4" /> Lowest {highlightParams.count} Performers ({highlightParams.metric})
-                </span>
-              </div>
-              <div className="p-0">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/50">
-                    <tr>
-                      <th className="text-left px-4 py-2 font-semibold">Loom</th>
-                      <th className="text-right px-4 py-2 font-semibold">Production</th>
-                      <th className="text-right px-4 py-2 font-semibold">Efficiency</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lowest.map((l, i) => (
-                      <tr key={l.loomNo} className="border-t hover:bg-muted/50">
-                        <td className="px-4 py-2 font-mono font-bold">Loom {l.loomNo}</td>
-                        <td className="text-right px-4 py-2">{l.totalProduction.toLocaleString()}</td>
-                        <td className="text-right px-4 py-2 text-destructive font-bold">{formatEfficiency(l.averageEfficiency)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
 
           {/* Search and Toggle Bar */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 print:hidden">
@@ -344,8 +284,8 @@ export default function MonthlyLoomReport() {
                 keyField="loomNo"
               />
             ) : (
-              <div className="overflow-x-auto border rounded-xl shadow-sm">
-                <table className="w-full text-[11px] border-collapse">
+              <div className="overflow-x-auto border rounded-xl shadow-sm print:hidden">
+                <table className="w-full text-[11px] border-collapse print:hidden">
                   <thead className="bg-muted/50 border-b">
                     <tr>
                       <th className="sticky left-0 bg-muted z-10 p-2 text-left border-r min-w-[80px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">Loom No</th>
@@ -376,29 +316,46 @@ export default function MonthlyLoomReport() {
             )}
           </div>
 
-          {/* Simplified Print Layout: Always 3-column summary, no daily records */}
-          <div className="hidden print:block">
-            <div className="grid grid-cols-3 gap-3">
-              {[0, 1, 2].map(colIdx => {
-                const itemsPerCol = Math.ceil(filteredData.length / 3);
+          {/* Simplified Print Layout: Always 6-column summary, no daily records */}
+          <div className="hidden print:block print:overflow-visible relative">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: landscape !important; margin: 0.5cm !important; }
+                .print-text { font-size: 6.5pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 1px 2px; line-height: 1.1; }
+                .grid { display: grid !important; }
+                .grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+                .gap-3 { gap: 0.75rem !important; }
+                .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 0 !important; }
+              }
+            `}} />
+            <div className="grid grid-cols-6 gap-3">
+              {[0, 1, 2, 3, 4, 5].map(colIdx => {
+                const itemsPerCol = Math.ceil(filteredData.length / 6);
                 const colData = filteredData.slice(colIdx * itemsPerCol, (colIdx + 1) * itemsPerCol);
 
                 return (
-                  <div key={colIdx} className="space-y-0">
-                    <table className="w-full border-collapse border border-gray-400 text-[8.5px]">
+                  <div key={colIdx} className="space-y-0 break-inside-avoid">
+                    <table className="print-table print-text">
                       <thead>
-                        <tr className="bg-gray-100">
-                          <th className="border border-gray-400 p-0.5 text-center font-bold">Loom</th>
-                          <th className="border border-gray-400 p-0.5 text-right font-bold w-12">Prod</th>
-                          <th className="border border-gray-400 p-0.5 text-right font-bold w-10">Eff %</th>
+                        <tr className="bg-gray-100 font-bold">
+                          <th className="text-center w-8">Loom</th>
+                          <th className="text-right w-16">Prod</th>
+                          <th className="text-right w-12">Eff %</th>
                         </tr>
                       </thead>
                       <tbody>
                         {colData.map(row => (
                           <tr key={row.loomNo}>
-                            <td className="border border-gray-400 p-0.5 text-center font-mono font-bold">{row.loomNo}</td>
-                            <td className="border border-gray-400 p-0.5 text-right font-mono">{Math.round(row.totalProduction || 0).toLocaleString()}</td>
-                            <td className="border border-gray-400 p-0.5 text-right font-mono">{formatEfficiency(row.averageEfficiency)}</td>
+                            <td className="text-center font-bold">{row.loomNo}</td>
+                            <td className="text-right">{Math.round(row.totalProduction || 0).toLocaleString()}</td>
+                            <td className="text-right font-bold">{formatEfficiency(row.averageEfficiency)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -408,31 +365,22 @@ export default function MonthlyLoomReport() {
               })}
             </div>
 
-            {/* Grand Total - Re-constructed for extreme stability in all print engines */}
-            <div className="mt-12 mb-8 break-inside-avoid" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
-              <table className="w-full border-t-[3pt] border-black border-collapse">
-                <tbody>
-                  <tr>
-                    <td className="pt-6 pb-2 text-left align-bottom">
-                      <div className="text-[10pt] uppercase font-bold tracking-widest text-black mb-1">Grand Total Production</div>
-                      <div className="text-[32pt] font-black leading-none text-black">
-                        {Math.round(filteredData.reduce((acc, curr) => acc + (curr.totalProduction || 0), 0)).toLocaleString()}
-                        <span className="text-[12pt] font-normal ml-2 italic align-baseline">Mtrs</span>
-                      </div>
+            {/* Grand Total */}
+            <div className="mt-4 break-inside-avoid overflow-hidden border border-black">
+              <table className="w-full print:text-[8pt] border-collapse print-table">
+                <tbody className="divide-x divide-black">
+                  <tr className="bg-gray-100">
+                    <td className="px-4 py-2 font-bold uppercase text-black w-1/4">Grand Total Production</td>
+                    <td className="px-4 py-2 font-bold text-black text-right w-1/4 bg-yellow-100">
+                      {Math.round(filteredData.reduce((acc, curr) => acc + (curr.totalProduction || 0), 0)).toLocaleString()} Mtrs
                     </td>
-                    <td className="pt-6 pb-2 text-right align-bottom">
-                      <div className="text-[10pt] uppercase font-bold tracking-widest text-black mb-1">Monthly Avg Efficiency</div>
-                      <div className="text-[32pt] font-black leading-none text-black">
-                        {filteredData.length > 0 ? formatEfficiency(filteredData.reduce((acc, curr) => acc + curr.averageEfficiency, 0) / filteredData.length) : '0%'}
-                      </div>
+                    <td className="px-4 py-2 font-bold uppercase text-black w-1/4">Monthly Avg Efficiency</td>
+                    <td className="px-4 py-2 font-bold text-black text-right w-1/4 bg-yellow-100">
+                      {filteredData.length > 0 ? formatEfficiency(filteredData.reduce((acc, curr) => acc + curr.averageEfficiency, 0) / filteredData.length) : '0%'}
                     </td>
                   </tr>
                 </tbody>
               </table>
-              <div className="w-full border-t border-gray-400 mt-2 mb-2"></div>
-              <div className="text-[9pt] italic text-gray-500 text-center uppercase tracking-[0.2em] font-medium">
-                *** End of Monthly Loom Production Report ***
-              </div>
             </div>
           </div>
 

@@ -289,7 +289,6 @@ namespace PeeVee.API.Controllers
                         var actualProduction = sData.Sum(p => p.ProductionMeters ?? 0);
                         
                         var shiftCalcProd = 0.0;
-                        var formulaCalcProd = await _formulaService.GetEffectiveFormulaAsync("CalculatedProduction", targetDate);
                         
                         // Calculate Shift-specific Averages for the shift efficiency
                         var shiftAvgRpm = sData.Any(p => (p.RPM ?? 0) > 0) ? Math.Round(sData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)), 2) : 0;

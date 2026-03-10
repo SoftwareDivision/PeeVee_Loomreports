@@ -155,7 +155,92 @@ export default function ShiftWiseReport() {
                     </ResponsiveContainer>
                 </div>
             }
-            tableView={<DataTable data={filteredData} columns={columns} keyField="shift" />}
+            tableView={
+                <div className="space-y-4">
+                    <div className="hidden print:block print:overflow-visible">
+                        <style dangerouslySetInnerHTML={{
+                            __html: `
+                            @media print {
+                                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                                .print\\:block { display: block !important; }
+                                .break-inside-avoid { break-inside: avoid !important; }
+                                @page { size: portrait !important; margin: 0.5cm !important; }
+                                .print-text { font-size: 6.5pt !important; }
+                                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+                            }
+                        `}} />
+                    </div>
+
+                    <div className="print:hidden">
+                        <DataTable data={filteredData} columns={columns} keyField="shift" />
+                    </div>
+
+                    <div className="hidden print:block break-inside-avoid">
+                        <table className="print-table print-text">
+                            <thead>
+                                <tr className="bg-gray-100 font-bold uppercase">
+                                    <th className="text-left w-32">Shift</th>
+                                    <th className="text-right w-32">Today's Production</th>
+                                    <th className="text-right w-32">Upto Date Production</th>
+                                    <th className="text-right w-32">Today's Effi (%)</th>
+                                    <th className="text-right w-32">Upto Date Effi (%)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {filteredData.map((row, index) => (
+                                    <tr key={row.shift + index.toString()}>
+                                        <td>{row.shift}</td>
+                                        <td className="text-right">{Number(row.todayProduction || 0).toLocaleString()}</td>
+                                        <td className="text-right">{Number(row.uptoDateProduction || 0).toLocaleString()}</td>
+                                        <td className="text-right">{formatEfficiency(Number(row.todayEfficiency || 0))}</td>
+                                        <td className="text-right">{formatEfficiency(Number(row.uptoDateEfficiency || 0))}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            <tfoot>
+                                <tr className="bg-gray-100 font-bold">
+                                    <td className="text-right uppercase">Total / Average:</td>
+                                    <td className="text-right bg-yellow-100">
+                                        {totalTodayProd.toLocaleString()}
+                                    </td>
+                                    <td className="text-right bg-yellow-100">
+                                        {totalUptoDateProd.toLocaleString()}
+                                    </td>
+                                    <td className="text-right bg-yellow-100">
+                                        {formatEfficiency(avgTodayEff)}
+                                    </td>
+                                    <td className="text-right bg-yellow-100">
+                                        {formatEfficiency(avgUptoDateEff)}
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border print:hidden">
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 font-semibold text-sm">
+                            <div className="flex flex-col gap-1">
+                                <span className="text-muted-foreground">Total Today's Prod:</span>
+                                <span className="text-primary text-lg">{totalTodayProd.toLocaleString()}</span>
+                            </div>
+                            <div className="flex flex-col gap-1">
+                                <span className="text-muted-foreground">Total Upto Date Prod:</span>
+                                <span className="text-primary text-lg">{totalUptoDateProd.toLocaleString()}</span>
+                            </div>
+                            <div className="flex flex-col gap-1">
+                                <span className="text-muted-foreground">Avg Today's Effi:</span>
+                                <span className="text-primary text-lg">{formatEfficiency(avgTodayEff)}</span>
+                            </div>
+                            <div className="flex flex-col gap-1">
+                                <span className="text-muted-foreground">Avg Upto Date Effi:</span>
+                                <span className="text-primary text-lg">{formatEfficiency(avgUptoDateEff)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
         >
             <div className="mb-4">
                 <ReportFilterBar

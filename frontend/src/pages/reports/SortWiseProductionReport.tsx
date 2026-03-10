@@ -158,19 +158,74 @@ export default function SortWiseProductionReport() {
         </div>
       }
       tableView={
-        <div>
-          <DataTable
-            data={filteredData}
-            columns={[
-              { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
-              { key: 'sortName', header: 'Sort Name', sortable: true },
-              { key: 'avgSpeed', header: 'Avg Speed (RPM)', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'todayMeters', header: 'Today\'s Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'upToDateMeters', header: 'Up To Date Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-            ]}
-            keyField="sortName"
-          />
-          <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border">
+        <div className="space-y-4">
+          <div className="hidden print:block print:overflow-visible">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: portrait !important; margin: 0.5cm !important; }
+                .print-text { font-size: 6.5pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+              }
+            `}} />
+          </div>
+
+          <div className="print:hidden">
+            <DataTable
+              data={filteredData}
+              columns={[
+                { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
+                { key: 'sortName', header: 'Sort Name', sortable: true },
+                { key: 'avgSpeed', header: 'Avg Speed (RPM)', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                { key: 'todayMeters', header: 'Today\'s Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                { key: 'upToDateMeters', header: 'Up To Date Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+              ]}
+              keyField="sortName"
+            />
+          </div>
+
+          <div className="hidden print:block break-inside-avoid">
+            <table className="print-table print-text">
+              <thead>
+                <tr className="bg-gray-100 font-bold uppercase">
+                  <th className="text-center w-12">Sr No.</th>
+                  <th className="text-left w-64">Sort Name</th>
+                  <th className="text-right w-24">Avg Speed (RPM)</th>
+                  <th className="text-right w-32">Today's Meter</th>
+                  <th className="text-right w-32">Up To Date Meter</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredData.map((row, index) => (
+                  <tr key={row.sortName + index.toString()}>
+                    <td className="text-center">{index + 1}</td>
+                    <td>{row.sortName}</td>
+                    <td className="text-right">{Number(row.avgSpeed || 0).toLocaleString()}</td>
+                    <td className="text-right">{Number(row.todayMeters || 0).toLocaleString()}</td>
+                    <td className="text-right">{Number(row.upToDateMeters || 0).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-gray-100 font-bold">
+                  <td colSpan={3} className="text-right uppercase">Total:</td>
+                  <td className="text-right bg-yellow-100">
+                    {totalTodayMeters.toLocaleString()}
+                  </td>
+                  <td className="text-right bg-yellow-100">
+                    {totalUpToDateMeters.toLocaleString()}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border print:hidden">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-semibold">
               <div className="flex justify-between items-center">
                 <span>Total Today's Meters:</span>

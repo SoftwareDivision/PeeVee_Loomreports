@@ -1,9 +1,0 @@
-D:\KiranW\Projects\Peevee_Loomreports\PeeVeeLoomReports\backend\PeeVee.API\Controllers\ReportsController.cs(599,39): error CS0103: The name 'looms' does not exist in the current context [D:\KiranW\Projects\Peevee_Loomreports\PeeVeeLoomReports\backend\PeeVee.API\PeeVee.API.csproj]
-D:\KiranW\Projects\Peevee_Loomreports\PeeVeeLoomReports\backend\PeeVee.API\Controllers\ReportsController.cs(660,29): error CS0019: Operator '+=' cannot be applied to operands of type 'decimal' and 'double' [D:\KiranW\Projects\Peevee_Loomreports\PeeVeeLoomReports\backend\PeeVee.API\PeeVee.API.csproj]
-D:\KiranW\Projects\Peevee_Loomreports\PeeVeeLoomReports\backend\PeeVee.API\Controllers\ReportsController.cs(661,29): error CS0019: Operator '+=' cannot be applied to operands of type 'decimal' and 'double' [D:\KiranW\Projects\Peevee_Loomreports\PeeVeeLoomReports\backend\PeeVee.API\PeeVee.API.csproj]
-
-Build FAILED.
-    1 Warning(s)
-    3 Error(s)
-
-Time Elapsed 00:00:04.20

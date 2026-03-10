@@ -196,9 +196,11 @@ export default function SortMasterPage() {
     };
 
     const filteredSorts = useMemo(() => {
+        const query = searchQuery.toLowerCase();
         return sorts.filter(s =>
-            s.sortNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (s.weave && s.weave.toLowerCase().includes(searchQuery.toLowerCase()))
+            (s.sortNo && String(s.sortNo).toLowerCase().includes(query)) ||
+            (s.weave && String(s.weave).toLowerCase().includes(query)) ||
+            (s.remarks && String(s.remarks).toLowerCase().includes(query))
         );
     }, [sorts, searchQuery]);
 

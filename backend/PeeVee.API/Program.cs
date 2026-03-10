@@ -52,17 +52,19 @@ builder.WebHost.ConfigureKestrel(options =>
 
 // Add Database Context
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"),
+        sqlOptions => sqlOptions.UseCompatibilityLevel(120)));
 
-// Add CORS
+// Add CORS - Allow any origin (for development convenience)
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll",
         builder =>
         {
-            builder.AllowAnyOrigin()
-                   .AllowAnyMethod()
-                   .AllowAnyHeader();
+            builder.SetIsOriginAllowed(origin => true) // Allow any origin
+                .AllowAnyMethod()
+                .AllowAnyHeader()
+                .AllowCredentials(); // Allow cookies/auth headers
         });
 });
 
@@ -73,11 +75,9 @@ builder.Services.AddSwaggerGen();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+// Always enable Swagger (including Production)
+app.UseSwagger();
+app.UseSwaggerUI();
 
 // app.UseHttpsRedirection();
 
@@ -89,6 +89,16 @@ app.UseAuthorization();
 app.UseMiddleware<PeeVee.API.Middleware.PermissionMiddleware>();
 
 app.MapControllers();
+
+// Add a landing page map
+app.MapGet("/", () => Results.Content(
+    @"<html>
+        <head><title>PeeVee API</title></head>
+        <body style='font-family: Arial, sans-serif; text-align: center; margin-top: 50px;'>
+            <h1 style='color: #4CAF50;'>PeeVee API is running successfully!</h1>
+            <p><a href='/swagger' style='color: #008CBA; text-decoration: none; font-size: 18px;'>Go to Swagger UI</a></p>
+        </body>
+      </html>", "text/html"));
 
 // Seed Database
 using (var scope = app.Services.CreateScope())

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { format } from 'date-fns';
 import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
@@ -8,6 +9,7 @@ import { getCountLoomReport, type CountLoomData } from '@/services/countLoomServ
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList } from 'recharts';
+import { ReportContainer } from '@/components/reports/ReportContainer';
 
 export default function LoomDetailsReportPage() {
     const [data, setData] = useState<CountLoomData | null>(null);
@@ -31,11 +33,12 @@ export default function LoomDetailsReportPage() {
 
     const [searchTerm, setSearchTerm] = useState('');
 
-    const filteredData = data?.data.filter(item =>
-        item.loomNo.toString().includes(searchTerm) ||
-        item.sortNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.description.toLowerCase().includes(searchTerm.toLowerCase())
-    ) || [];
+    const filteredData = data?.data.filter(item => {
+        const query = searchTerm.toLowerCase();
+        return (item.loomNo && String(item.loomNo).toLowerCase().includes(query)) ||
+               (item.sortNo && String(item.sortNo).toLowerCase().includes(query)) ||
+               (item.description && String(item.description).toLowerCase().includes(query));
+    }) || [];
 
     if (loading) return (
         <div className="flex items-center justify-center py-20">
@@ -61,113 +64,115 @@ export default function LoomDetailsReportPage() {
         { key: 'extra' as const, header: 'Beam No' },
     ];
 
-    return (
-        <div className="space-y-6">
-            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            >
-                <div>
-                    <h1 className="text-3xl font-bold gradient-text">Loom Details</h1>
-                    <p className="text-muted-foreground">Comprehensive loom program and details</p>
-                </div>
-                <div className="flex gap-2">
-                    <button onClick={() => exportToExcel({
-                        data: filteredData as unknown as Record<string, unknown>[],
-                        columns: cols,
-                        filename: 'loom-details',
-                        sheetName: 'Loom Details',
-                    })} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Export</button>
-                    <button onClick={() => handlePrintReport({
-                        title: 'Loom Details Report',
-                        dateLabel: '',
-                    })} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Print</button>
-                </div>
-            </motion.div>
+    const handlePrint = () => {
+        handlePrintReport({
+            title: 'Loom Details Report',
+            dateLabel: `${format(new Date(), 'dd.MM.yyyy')}`,
+        });
+    };
 
-            <GlassCard className="p-6">
-                <div className="mb-6">
-                    <ReportFilterBar
-                        onRefresh={fetchData}
-                        loading={loading}
-                        showDate={false}
-                        showShift={false}
-                        showSearch={true}
-                        searchTerm={searchTerm}
-                        onSearchChange={setSearchTerm}
-                    />
-                </div>
-
-                {data && (
-                    <>
-                        {/* Charts Section */}
-                        {data.data.length > 0 && (() => {
-                            // Aggregate by Sort No
-                            const sortCounts = data.data.reduce((acc, item) => {
+    const chartView = data && data.data.length > 0 ? (
+        <div className="mb-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-1 h-[300px]">
+                <h3 className="text-sm font-medium mb-4 text-center text-muted-foreground">Top Sort Distribution</h3>
+                <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                        <Pie
+                            data={Object.entries(data.data.reduce((acc, item) => {
                                 const sort = item.sortNo || 'Unknown';
                                 acc[sort] = (acc[sort] || 0) + 1;
                                 return acc;
-                            }, {} as Record<string, number>);
-
-                            const chartData = Object.entries(sortCounts)
+                            }, {} as Record<string, number>))
                                 .map(([name, value]) => ({ name, value }))
                                 .sort((a, b) => b.value - a.value)
-                                .slice(0, 10); // Top 10 sorts
-
-                            const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d', '#ffc658', '#8dd1e1', '#a4de6c', '#d0ed57'];
-
-                            return (
-                                <div className="mb-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-                                    <div className="lg:col-span-1 h-[300px]">
-                                        <h3 className="text-sm font-medium mb-4 text-center text-muted-foreground">Top Sort Distribution</h3>
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <PieChart>
-                                                <Pie
-                                                    data={chartData}
-                                                    cx="50%"
-                                                    cy="50%"
-                                                    innerRadius={60}
-                                                    outerRadius={80}
-                                                    paddingAngle={5}
-                                                    dataKey="value"
-                                                    label={({ name, percent, value }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
-                                                >
-                                                    {chartData.map((entry, index) => (
-                                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                                    ))}
-                                                </Pie>
-                                                <Tooltip
-                                                    contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
-                                                />
-                                                <Legend layout="horizontal" verticalAlign="bottom" align="center" />
-                                            </PieChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                    <div className="lg:col-span-2 h-[300px]">
-                                        <h3 className="text-sm font-medium mb-4 text-muted-foreground">Sort Usage (Top 10)</h3>
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <BarChart data={chartData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                                                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-                                                <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Loom Count', position: 'insideBottom', offset: -10 }} />
-                                                <YAxis dataKey="name" type="category" width={100} stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Sort No', angle: -90, position: 'insideLeft' }} />
-                                                <Tooltip
-                                                    cursor={{ fill: 'hsl(var(--primary) / 0.1)' }}
-                                                    contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
-                                                />
-                                                <Bar dataKey="value" name="Loom Count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={20}>
-                                                    <LabelList dataKey="value" position="right" />
-                                                </Bar>
-                                            </BarChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </div>
-                            );
-                        })()}
-
-                        <p className="text-sm text-muted-foreground mb-4">Total Looms: {data.totalLooms}</p>
-                        <DataTable data={filteredData} columns={cols} keyField="id" />
-                    </>
-                )}
-            </GlassCard>
+                                .slice(0, 10)}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={60}
+                            outerRadius={80}
+                            paddingAngle={5}
+                            dataKey="value"
+                            label={({ name, percent, value }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
+                        >
+                            {['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d', '#ffc658', '#8dd1e1', '#a4de6c', '#d0ed57'].map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={entry} />
+                            ))}
+                        </Pie>
+                        <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
+                        <Legend layout="horizontal" verticalAlign="bottom" align="center" />
+                    </PieChart>
+                </ResponsiveContainer>
+            </div>
+            <div className="lg:col-span-2 h-[300px]">
+                <h3 className="text-sm font-medium mb-4 text-muted-foreground text-center">Sort Usage (Top 10)</h3>
+                <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={Object.entries(data.data.reduce((acc, item) => {
+                                const sort = item.sortNo || 'Unknown';
+                                acc[sort] = (acc[sort] || 0) + 1;
+                                return acc;
+                            }, {} as Record<string, number>))
+                                .map(([name, value]) => ({ name, value }))
+                                .sort((a, b) => b.value - a.value)
+                                .slice(0, 10)} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+                        <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                        <YAxis dataKey="name" type="category" width={100} stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                        <Tooltip cursor={{ fill: 'hsl(var(--primary) / 0.1)' }} contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
+                        <Bar dataKey="value" name="Loom Count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={20}>
+                            <LabelList dataKey="value" position="right" />
+                        </Bar>
+                    </BarChart>
+                </ResponsiveContainer>
+            </div>
         </div>
+    ) : null;
+
+    const tableView = (
+        <>
+            <p className="text-sm text-muted-foreground mb-4 print:hidden">Total Looms: {data?.totalLooms}</p>
+            <DataTable data={filteredData} columns={cols} keyField="id" />
+        </>
+    );
+
+    return (
+        <ReportContainer
+            title="Loom Details"
+            description="Comprehensive loom program and details"
+            onExport={() => exportToExcel({
+                data: filteredData as unknown as Record<string, unknown>[],
+                columns: cols,
+                filename: 'loom-details',
+                sheetName: 'Loom Details',
+            })}
+            onPrint={handlePrint}
+            chartView={chartView}
+            tableView={tableView}
+        >
+            <style dangerouslySetInnerHTML={{
+                __html: `
+                @media print {
+                  @page { size: landscape; margin: 10mm; }
+                  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                  .print-table { border-collapse: collapse; width: 100%; border: 1px solid black !important; }
+                  .print-table th, .print-table td { border: 1px solid black !important; padding: 4px 8px; font-size: 10pt; }
+                  .print-text { font-size: 10pt; color: black !important; }
+                  .print\\:hidden { display: none !important; }
+                  .print\\:block { display: block !important; }
+                }
+              `}} />
+
+            <div className="mb-4">
+                <ReportFilterBar
+                    onRefresh={fetchData}
+                    loading={loading}
+                    showDate={false}
+                    showShift={false}
+                    showSearch={true}
+                    searchTerm={searchTerm}
+                    onSearchChange={setSearchTerm}
+                    className="print:hidden"
+                />
+            </div>
+        </ReportContainer>
     );
 }

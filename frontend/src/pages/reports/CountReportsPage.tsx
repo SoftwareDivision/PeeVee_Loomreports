@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { format } from 'date-fns';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
@@ -54,9 +55,9 @@ export default function CountReportsPage() {
         if (!searchTerm) return currentData;
         const term = searchTerm.toLowerCase();
         return currentData.filter(r =>
-            String(r.loomNo).includes(term) ||
-            (r.sortNo && r.sortNo.toLowerCase().includes(term)) ||
-            (r.groupKey && r.groupKey.toLowerCase().includes(term))
+            (r.loomNo && String(r.loomNo).toLowerCase().includes(term)) ||
+            (r.sortNo && String(r.sortNo).toLowerCase().includes(term)) ||
+            (r.groupKey && String(r.groupKey).toLowerCase().includes(term))
         );
     }, [currentData, searchTerm]);
 
@@ -70,9 +71,10 @@ export default function CountReportsPage() {
     };
 
     const handlePrint = () => {
+        const tabLabel = activeTab === 'weft-count-wise' ? 'Weft Count Wise' : 'Weft Loom Number';
         handlePrintReport({
-            title: 'Count & Loom Reports',
-            dateLabel: `Tab: ${activeTab === 'weft-count-wise' ? 'Weft Count Wise' : 'Weft Loom Number'}`,
+            title: `${tabLabel} - Count & Loom Reports`,
+            dateLabel: `${format(new Date(), 'dd.MM.yyyy')}`,
         });
     };
 
@@ -104,166 +106,147 @@ export default function CountReportsPage() {
 
     const currentCols = activeTab === 'weft-count-wise' ? weftCountCols : loomDetailCols;
 
-    return (
-        <div className="space-y-6">
-            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            >
-                <div>
-                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold gradient-text">Count & Loom Reports</h1>
-                    <p className="text-muted-foreground">Warp and weft count wise production details</p>
+    const chartView = (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+            <GlassCard className="p-3 sm:p-4 lg:p-6">
+                <h3 className="text-sm font-medium text-muted-foreground mb-3 sm:mb-4 text-center">Loom Distribution by Count (Top 15)</h3>
+                <div className="h-[250px] sm:h-[300px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={(() => {
+                            if (!currentData) return [];
+                            const chartData = Object.values(currentData.reduce((acc, item) => {
+                                const key = item.groupKey || 'Unknown';
+                                if (!acc[key]) acc[key] = { name: key, loomCount: 0, totalEff: 0, count: 0 };
+                                acc[key].loomCount += 1;
+                                acc[key].totalEff += item.value2;
+                                acc[key].count += 1;
+                                return acc;
+                            }, {} as Record<string, { name: string; loomCount: number; totalEff: number; count: number }>))
+                                .map(item => ({
+                                    ...item,
+                                    avgEfficiency: parseFloat((item.totalEff / item.count).toFixed(1))
+                                }))
+                                .sort((a, b) => b.loomCount - a.loomCount)
+                                .slice(0, 15);
+                            return chartData;
+                        })()} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                            <defs>
+                                <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} />
+                                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
+                                </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                            <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+                            <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
+                            <Legend verticalAlign="top" iconType="circle" />
+                            <Bar dataKey="loomCount" fill="url(#barGradient)" radius={[4, 4, 0, 0]} name="Loom Count">
+                                <LabelList dataKey="loomCount" position="top" style={{ fontSize: '10px', fill: 'hsl(var(--muted-foreground))' }} />
+                            </Bar>
+                        </BarChart>
+                    </ResponsiveContainer>
                 </div>
-            </motion.div>
-
-
-            <ReportFilterBar
-                showDate={false}
-                showSearch={true}
-                searchTerm={searchTerm}
-                onSearchChange={setSearchTerm}
-                searchPlaceholder="Search loom/sort/count..."
-                onRefresh={fetchData}
-                loading={loading}
-            />
-
-            {/* Charts Section */}
-            {currentData && currentData.length > 0 && (() => {
-                // Aggregate Data by Count (GroupKey)
-                const chartData = Object.values(currentData.reduce((acc, item) => {
-                    const key = item.groupKey || 'Unknown';
-                    if (!acc[key]) {
-                        acc[key] = { name: key, loomCount: 0, totalEff: 0, count: 0 };
-                    }
-                    acc[key].loomCount += 1;
-                    acc[key].totalEff += item.value2;
-                    acc[key].count += 1;
-                    return acc;
-                }, {} as Record<string, { name: string; loomCount: number; totalEff: number; count: number }>))
-                    .map(item => ({
-                        ...item,
-                        avgEfficiency: parseFloat((item.totalEff / item.count).toFixed(1))
-                    }))
-                    .sort((a, b) => b.loomCount - a.loomCount) // Sort by most used counts
-                    .slice(0, 15); // Top 15
-
-                return (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                        <GlassCard className="p-3 sm:p-4 lg:p-6">
-                            <h3 className="text-sm font-medium text-muted-foreground mb-3 sm:mb-4">Loom Distribution by Count (Top 15)</h3>
-                            <div className="h-[250px] sm:h-[300px]">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-                                        <defs>
-                                            <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} />
-                                                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
-                                            </linearGradient>
-                                        </defs>
-                                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                                        <XAxis
-                                            dataKey="name"
-                                            stroke="hsl(var(--muted-foreground))"
-                                            fontSize={10}
-                                            tickLine={false}
-                                            axisLine={false}
-                                            label={{ value: 'Count', position: 'insideBottom', offset: -10 }}
-                                        />
-                                        <YAxis
-                                            stroke="hsl(var(--muted-foreground))"
-                                            fontSize={10}
-                                            tickLine={false}
-                                            axisLine={false}
-                                            label={{ value: 'Loom Count', angle: -90, position: 'insideLeft' }}
-                                        />
-                                        <Tooltip
-                                            contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8, boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                                            cursor={{ fill: 'hsl(var(--primary) / 0.05)' }}
-                                            formatter={(value: number) => [value, 'Looms']}
-                                        />
-                                        <Legend verticalAlign="top" iconType="circle" />
-                                        <Bar dataKey="loomCount" fill="url(#barGradient)" radius={[4, 4, 0, 0]} name="Loom Count">
-                                            <LabelList dataKey="loomCount" position="top" style={{ fontSize: '10px', fill: 'hsl(var(--muted-foreground))' }} />
-                                        </Bar>
-                                    </BarChart>
-                                </ResponsiveContainer>
-                            </div>
-                        </GlassCard>
-
-                        <GlassCard className="p-3 sm:p-4 lg:p-6">
-                            <h3 className="text-sm font-medium text-muted-foreground mb-3 sm:mb-4">Average Efficiency by Count</h3>
-                            <div className="h-[250px] sm:h-[300px]">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <ComposedChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-                                        <defs>
-                                            <linearGradient id="lineGradient" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="hsl(217, 91%, 60%)" stopOpacity={0.8} />
-                                                <stop offset="95%" stopColor="hsl(217, 91%, 60%)" stopOpacity={0.1} />
-                                            </linearGradient>
-                                        </defs>
-                                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                                        <XAxis
-                                            dataKey="name"
-                                            stroke="hsl(var(--muted-foreground))"
-                                            fontSize={10}
-                                            tickLine={false}
-                                            axisLine={false}
-                                            label={{ value: 'Count', position: 'insideBottom', offset: -10 }}
-                                        />
-                                        <YAxis
-                                            stroke="hsl(var(--muted-foreground))"
-                                            fontSize={10}
-                                            tickLine={false}
-                                            axisLine={false}
-                                            domain={[0, 100]}
-                                            label={{ value: 'Efficiency %', angle: -90, position: 'insideLeft' }}
-                                        />
-                                        <Tooltip
-                                            contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8, boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                                            cursor={{ fill: 'hsl(var(--primary) / 0.05)' }}
-                                            formatter={(value: number) => [`${value}%`, 'Avg Efficiency']}
-                                        />
-                                        <Legend verticalAlign="top" iconType="circle" />
-                                        <Line type="monotone" dataKey="avgEfficiency" stroke="hsl(217, 91%, 60%)" strokeWidth={3} dot={{ r: 4, fill: 'hsl(217, 91%, 60%)', strokeWidth: 2, stroke: 'hsl(var(--background))' }} activeDot={{ r: 6 }} name="Eff %">
-                                            <LabelList dataKey="avgEfficiency" position="top" style={{ fontSize: '10px', fill: 'hsl(var(--muted-foreground))' }} />
-                                        </Line>
-                                    </ComposedChart>
-                                </ResponsiveContainer>
-                            </div>
-                        </GlassCard>
-                    </div>
-                );
-            })()}
+            </GlassCard>
 
             <GlassCard className="p-3 sm:p-4 lg:p-6">
-                <div className="flex justify-end gap-2 mb-4">
-                    <button onClick={handleExport} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Export</button>
-                    <button onClick={handlePrint} className="px-3 py-1.5 text-sm border rounded-md hover:bg-accent">Print</button>
+                <h3 className="text-sm font-medium text-muted-foreground mb-3 sm:mb-4 text-center">Average Efficiency by Count</h3>
+                <div className="h-[250px] sm:h-[300px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <ComposedChart data={(() => {
+                            if (!currentData) return [];
+                            const chartData = Object.values(currentData.reduce((acc, item) => {
+                                const key = item.groupKey || 'Unknown';
+                                if (!acc[key]) acc[key] = { name: key, loomCount: 0, totalEff: 0, count: 0 };
+                                acc[key].loomCount += 1;
+                                acc[key].totalEff += item.value2;
+                                acc[key].count += 1;
+                                return acc;
+                            }, {} as Record<string, { name: string; loomCount: number; totalEff: number; count: number }>))
+                                .map(item => ({
+                                    ...item,
+                                    avgEfficiency: parseFloat((item.totalEff / item.count).toFixed(1))
+                                }))
+                                .sort((a, b) => b.loomCount - a.loomCount)
+                                .slice(0, 15);
+                            return chartData;
+                        })()} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                            <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} domain={[0, 100]} />
+                            <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
+                            <Legend verticalAlign="top" iconType="circle" />
+                            <Line type="monotone" dataKey="avgEfficiency" stroke="hsl(217, 91%, 60%)" strokeWidth={3} dot={{ r: 4, fill: 'hsl(217, 91%, 60%)' }} name="Eff %">
+                                <LabelList dataKey="avgEfficiency" position="top" style={{ fontSize: '10px', fill: 'hsl(var(--muted-foreground))' }} />
+                            </Line>
+                        </ComposedChart>
+                    </ResponsiveContainer>
                 </div>
-                <Tabs value={activeTab} onValueChange={setActiveTab}>
-                    <TabsList className="grid grid-cols-2 mb-4">
-                        <TabsTrigger value="weft-count-wise">Weft Count Wise</TabsTrigger>
-                        <TabsTrigger value="weft-loom-number">Weft Loom Number</TabsTrigger>
-                    </TabsList>
-
-                    <TabsContent value="weft-count-wise">
-                        {weftData && (
-                            <>
-                                <p className="text-sm text-muted-foreground mb-4">Total Looms: {weftData.totalLooms}</p>
-                                <DataTable data={activeTab === 'weft-count-wise' ? filteredData : weftData.data} columns={currentCols} keyField="id" />
-                            </>
-                        )}
-                    </TabsContent>
-
-                    <TabsContent value="weft-loom-number">
-                        {warpData && (
-                            <>
-                                <p className="text-sm text-muted-foreground mb-4">Total Looms: {warpData.totalLooms}</p>
-                                <DataTable data={activeTab === 'weft-loom-number' ? filteredData : warpData.data} columns={currentCols} keyField="id" />
-                            </>
-                        )}
-                    </TabsContent>
-                </Tabs>
             </GlassCard>
         </div>
+    );
+
+    const tableView = (
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="grid grid-cols-2 mb-4 print:hidden">
+                <TabsTrigger value="weft-count-wise">Weft Count Wise</TabsTrigger>
+                <TabsTrigger value="weft-loom-number">Weft Loom Number</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="weft-count-wise">
+                {weftData && (
+                    <>
+                        <p className="text-sm text-muted-foreground mb-4 print:hidden">Total Looms: {weftData.totalLooms}</p>
+                        <DataTable data={activeTab === 'weft-count-wise' ? filteredData : weftData.data} columns={currentCols} keyField="id" />
+                    </>
+                )}
+            </TabsContent>
+
+            <TabsContent value="weft-loom-number">
+                {warpData && (
+                    <>
+                        <p className="text-sm text-muted-foreground mb-4 print:hidden">Total Looms: {warpData.totalLooms}</p>
+                        <DataTable data={activeTab === 'weft-loom-number' ? filteredData : warpData.data} columns={currentCols} keyField="id" />
+                    </>
+                )}
+            </TabsContent>
+        </Tabs>
+    );
+
+    return (
+        <ReportContainer
+            title="Count & Loom Reports"
+            description={`Warp and weft count wise production details • ${activeTab === 'weft-count-wise' ? 'Weft Count Wise' : 'Weft Loom Number'}`}
+            onExport={handleExport}
+            onPrint={handlePrint}
+            chartView={chartView}
+            tableView={tableView}
+        >
+            <style dangerouslySetInnerHTML={{
+                __html: `
+                @media print {
+                  @page { size: landscape; margin: 10mm; }
+                  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                  .print-table { border-collapse: collapse; width: 100%; border: 1px solid black !important; }
+                  .print-table th, .print-table td { border: 1px solid black !important; padding: 4px 8px; font-size: 10pt; }
+                  .print-text { font-size: 10pt; color: black !important; }
+                  .print\\:hidden { display: none !important; }
+                  .print\\:block { display: block !important; }
+                }
+              `}} />
+
+            <div className="mb-4">
+                <ReportFilterBar
+                    showDate={false}
+                    showSearch={true}
+                    searchTerm={searchTerm}
+                    onSearchChange={setSearchTerm}
+                    searchPlaceholder="Search loom/sort/count..."
+                    onRefresh={fetchData}
+                    loading={loading}
+                    className="print:hidden"
+                />
+            </div>
+        </ReportContainer>
     );
 }

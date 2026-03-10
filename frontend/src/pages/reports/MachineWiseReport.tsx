@@ -347,6 +347,23 @@ export default function MachineWiseReport() {
       }
       tableView={
         <div className="space-y-8">
+          <div className="hidden print:block print:overflow-visible">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: landscape !important; margin: 0.5cm !important; }
+                .print-text { font-size: 6pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+                .space-y-8 > * + * { margin-top: 0 !important; }
+                .space-y-4 > * + * { margin-top: 0 !important; }
+              }
+            `}} />
+          </div>
           {Object.entries(groupedData).map(([remark, groupItems]) => {
             // Calculate Summaries for this group
             const grandTotal = groupItems.reduce((acc, curr) => acc + (curr.totalProduction || ((curr.shiftA || 0) + (curr.shiftB || 0) + (curr.shiftC || 0))), 0);
@@ -362,7 +379,7 @@ export default function MachineWiseReport() {
               <div key={remark} className="space-y-4">
                 <div className="flex items-center gap-2">
                   <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
-                  <h3 className="text-lg font-bold text-foreground print:text-black print:mb-2 text-primary">
+                  <h3 className="text-lg font-bold text-foreground print:text-xs print:font-bold print:uppercase print:mb-1 print-text mt-2 text-primary">
                     {remark}
                   </h3>
                   <span className="text-sm text-muted-foreground ml-2 print:hidden">
@@ -376,70 +393,64 @@ export default function MachineWiseReport() {
                 </div>
 
                 {/* Print View Table (Simple Formal Format) */}
-                <div className="hidden print:block">
-                  <table className="w-full border-collapse border border-gray-300 print-compact-table text-[11px]">
+                <div className="hidden print:block break-inside-avoid">
+                  <table className="print-table print-text">
                     <thead>
-                      <tr className="bg-gray-100">
-                        <th className="border border-gray-300 p-1 text-left">Machine Name</th>
-                        <th className="border border-gray-300 p-1 text-right">Shift A</th>
-                        <th className="border border-gray-300 p-1 text-right">Shift B</th>
-                        <th className="border border-gray-300 p-1 text-right">Shift C</th>
-                        <th className="border border-gray-300 p-1 text-right font-bold">Total</th>
-                        <th className="border border-gray-300 p-1 text-left">Remarks</th>
+                      <tr className="bg-gray-100 uppercase font-bold">
+                        <th className="text-left">Machine Name</th>
+                        <th className="text-right">Shift A</th>
+                        <th className="text-right">Shift B</th>
+                        <th className="text-right">Shift C</th>
+                        <th className="text-right font-bold w-24">Total</th>
+                        <th className="text-left">Remarks</th>
                       </tr>
                     </thead>
                     <tbody>
                       {groupItems.map((row, i) => (
                         <tr key={i}>
-                          <td className="border border-gray-300 p-1">{row.machineName}</td>
-                          <td className="border border-gray-300 p-1 text-right">{row.shiftA?.toLocaleString() || '0'}</td>
-                          <td className="border border-gray-300 p-1 text-right">{row.shiftB?.toLocaleString() || '0'}</td>
-                          <td className="border border-gray-300 p-1 text-right">{row.shiftC?.toLocaleString() || '0'}</td>
-                          <td className="border border-gray-300 p-1 text-right font-bold">
+                          <td>{row.machineName}</td>
+                          <td className="text-right">{row.shiftA?.toLocaleString() || '0'}</td>
+                          <td className="text-right">{row.shiftB?.toLocaleString() || '0'}</td>
+                          <td className="text-right">{row.shiftC?.toLocaleString() || '0'}</td>
+                          <td className="text-right font-bold">
                             {(row.totalProduction || ((row.shiftA || 0) + (row.shiftB || 0) + (row.shiftC || 0))).toLocaleString()}
                           </td>
-                          <td className="border border-gray-300 p-1">{row.remarks}</td>
+                          <td>{row.remarks}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
-                      <tr className="bg-gray-50 font-bold border-t-2">
-                        <td className="border border-gray-300 p-1 text-right">Group Total:</td>
-                        <td className="border border-gray-300 p-1 text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftA || 0), 0).toLocaleString()}</td>
-                        <td className="border border-gray-300 p-1 text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftB || 0), 0).toLocaleString()}</td>
-                        <td className="border border-gray-300 p-1 text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftC || 0), 0).toLocaleString()}</td>
-                        <td className="border border-gray-300 p-1 text-right text-primary">{grandTotal.toLocaleString()}</td>
-                        <td className="border border-gray-300 p-1"></td>
+                      <tr className="bg-gray-100 font-bold border-t-2">
+                        <td className="text-right uppercase">Group Total:</td>
+                        <td className="text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftA || 0), 0).toLocaleString()}</td>
+                        <td className="text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftB || 0), 0).toLocaleString()}</td>
+                        <td className="text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftC || 0), 0).toLocaleString()}</td>
+                        <td className="text-right bg-yellow-100">{grandTotal.toLocaleString()}</td>
+                        <td></td>
                       </tr>
                     </tfoot>
                   </table>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-muted/30 p-4 rounded-xl border border-border/50 print:hidden">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Grand Total</Label>
-                    <Input
-                      readOnly
-                      value={grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      className="bg-background font-mono font-bold text-primary border-primary/20"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">UpToDate</Label>
-                    <Input
-                      readOnly
-                      value={upToDate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      className="bg-background font-mono font-bold text-blue-600 border-blue-600/20"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Avg Per Day</Label>
-                    <Input
-                      readOnly
-                      value={avgPerDay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      className="bg-background font-mono font-bold text-success border-success/20"
-                    />
-                  </div>
+                <div className="mt-1 overflow-hidden border border-border/50 rounded-md print:border-black print:rounded-none bg-muted/10 print:bg-transparent break-inside-avoid">
+                  <table className="w-full text-sm print:text-[6pt] border-collapse print-table">
+                    <tbody className="divide-x divide-border/50 print:divide-black">
+                      <tr>
+                        <td className="px-4 py-2 font-bold uppercase text-muted-foreground print:text-black w-1/6">Grand Total</td>
+                        <td className="px-4 py-2 font-bold text-primary print:text-black text-right bg-background print:bg-transparent w-1/6">
+                          {grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                        <td className="px-4 py-2 font-bold uppercase text-muted-foreground print:text-black w-1/6">UpToDate</td>
+                        <td className="px-4 py-2 font-bold text-blue-600 print:text-black text-right bg-background print:bg-transparent w-1/6">
+                          {upToDate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                        <td className="px-4 py-2 font-bold uppercase text-muted-foreground print:text-black w-1/6">Avg Per Day</td>
+                        <td className="px-4 py-2 font-bold text-success print:text-black text-right bg-background print:bg-transparent w-1/6">
+                          {avgPerDay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </div>
             );

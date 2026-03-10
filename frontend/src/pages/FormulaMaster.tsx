@@ -18,6 +18,7 @@ const FormulaMasterPage: React.FC = () => {
     const [isCustomName, setIsCustomName] = useState(false);
     const [isEditingAll, setIsEditingAll] = useState(false);
     const [editedFormulas, setEditedFormulas] = useState<Record<number, FormulaMaster>>({});
+    const [refreshing, setRefreshing] = useState(false);
 
     // Hardcoded scopes for now, or fetch from API if we want dynamic list
     const availableScopes = ["", "Group-wise", "E-Shed", "Summary", "Shift-wise"];
@@ -111,6 +112,19 @@ const FormulaMasterPage: React.FC = () => {
     const cancelEditAll = () => {
         setIsEditingAll(false);
         setEditedFormulas({});
+    };
+
+    const handleRefresh = async () => {
+        try {
+            setRefreshing(true);
+            await formulaService.refresh();
+            alert("Formula cache cleared! Reports will now use the latest formulas.");
+        } catch (error) {
+            console.error("Refresh error:", error);
+            alert("Failed to refresh formulas");
+        } finally {
+            setRefreshing(false);
+        }
     };
 
     const handleFormulaChange = (id: number, field: keyof FormulaMaster, value: string) => {
@@ -270,7 +284,17 @@ const FormulaMasterPage: React.FC = () => {
                                     <button onClick={handleSaveAll} className="bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-700">Save All</button>
                                 </>
                             ) : (
-                                <button onClick={handleEditAll} className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">Edit All</button>
+                                <>
+                                    <button 
+                                        onClick={handleRefresh} 
+                                        disabled={refreshing}
+                                        className="bg-amber-600 text-white px-3 py-1 rounded text-sm hover:bg-amber-700 disabled:opacity-50 flex items-center gap-1"
+                                        title="Clear formula cache if calculations are using old data"
+                                    >
+                                        {refreshing ? 'Refreshing...' : 'Refresh Cache'}
+                                    </button>
+                                    <button onClick={handleEditAll} className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">Edit All</button>
+                                </>
                             )}
                         </div>
                     </div>

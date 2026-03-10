@@ -179,25 +179,92 @@ export default function ShiftWiseRPMReport() {
         </div>
       }
       tableView={
-        <div>
-          <DataTable
-            data={filteredData}
-            columns={[
-              { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
-              { key: 'loomNo', header: 'Loom No', sortable: true },
-              { key: 'varietyPick', header: 'Variety/Pick', sortable: true },
-              { key: 'shiftAMeter', header: 'Shift A Meter', align: 'right', sortable: true, render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'shiftBMeter', header: 'Shift B Meter', align: 'right', sortable: true, render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'shiftCMeter', header: 'Shift C Meter', align: 'right', sortable: true, render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'shiftAEff', header: 'Shift A Eff (%)', align: 'right', sortable: true, render: (v) => `${Number(v || 0).toFixed(2)}%` },
-              { key: 'shiftBEff', header: 'Shift B Eff (%)', align: 'right', sortable: true, render: (v) => `${Number(v || 0).toFixed(2)}%` },
-              { key: 'shiftCEff', header: 'Shift C Eff (%)', align: 'right', sortable: true, render: (v) => `${Number(v || 0).toFixed(2)}%` },
-              { key: 'averageMeter', header: 'Average Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'averageEfficiency', header: 'Average Eff (%)', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
-            ]}
-            keyField="loomNo"
-          />
-          <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border">
+        <div className="space-y-4">
+          <div className="hidden print:block print:overflow-visible">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: landscape !important; margin: 0.5cm !important; }
+                .print-text { font-size: 6pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+              }
+            `}} />
+          </div>
+
+          <div className="print:hidden">
+            <DataTable
+              data={filteredData}
+              columns={[
+                { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
+                { key: 'loomNo', header: 'Loom No', sortable: true },
+                { key: 'varietyPick', header: 'Variety/Pick', sortable: true },
+                { key: 'shiftAMeter', header: 'Shift A Meter', align: 'right', sortable: true, render: (v) => Number(v || 0).toLocaleString() },
+                { key: 'shiftBMeter', header: 'Shift B Meter', align: 'right', sortable: true, render: (v) => Number(v || 0).toLocaleString() },
+                { key: 'shiftCMeter', header: 'Shift C Meter', align: 'right', sortable: true, render: (v) => Number(v || 0).toLocaleString() },
+                { key: 'shiftAEff', header: 'Shift A Eff (%)', align: 'right', sortable: true, render: (v) => `${Number(v || 0).toFixed(2)}%` },
+                { key: 'shiftBEff', header: 'Shift B Eff (%)', align: 'right', sortable: true, render: (v) => `${Number(v || 0).toFixed(2)}%` },
+                { key: 'shiftCEff', header: 'Shift C Eff (%)', align: 'right', sortable: true, render: (v) => `${Number(v || 0).toFixed(2)}%` },
+                { key: 'averageMeter', header: 'Average Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                { key: 'averageEfficiency', header: 'Average Eff (%)', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
+              ]}
+              keyField="loomNo"
+            />
+          </div>
+
+          <div className="hidden print:block break-inside-avoid">
+            <table className="print-table print-text">
+              <thead>
+                <tr className="bg-gray-100 font-bold uppercase">
+                  <th className="text-center w-8">Sr No.</th>
+                  <th className="text-left w-16">Loom No</th>
+                  <th className="text-left w-24">Variety/Pick</th>
+                  <th className="text-right w-16">Shift A Meter</th>
+                  <th className="text-right w-16">Shift B Meter</th>
+                  <th className="text-right w-16">Shift C Meter</th>
+                  <th className="text-right w-16">Shift A Eff (%)</th>
+                  <th className="text-right w-16">Shift B Eff (%)</th>
+                  <th className="text-right w-16">Shift C Eff (%)</th>
+                  <th className="text-right w-20">Average Meter</th>
+                  <th className="text-right w-20">Average Eff (%)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredData.map((row, index) => (
+                  <tr key={row.loomNo + index.toString()}>
+                    <td className="text-center">{index + 1}</td>
+                    <td>{row.loomNo}</td>
+                    <td>{row.varietyPick}</td>
+                    <td className="text-right">{Number(row.shiftAMeter || 0).toLocaleString()}</td>
+                    <td className="text-right">{Number(row.shiftBMeter || 0).toLocaleString()}</td>
+                    <td className="text-right">{Number(row.shiftCMeter || 0).toLocaleString()}</td>
+                    <td className="text-right">{Number(row.shiftAEff || 0).toFixed(2)}%</td>
+                    <td className="text-right">{Number(row.shiftBEff || 0).toFixed(2)}%</td>
+                    <td className="text-right">{Number(row.shiftCEff || 0).toFixed(2)}%</td>
+                    <td className="text-right font-bold">{Number(row.averageMeter || 0).toLocaleString()}</td>
+                    <td className="text-right font-bold">{Number(row.averageEfficiency || 0).toFixed(2)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-gray-100 font-bold">
+                  <td colSpan={9} className="text-right uppercase">Total Average:</td>
+                  <td className="text-right bg-yellow-100">
+                    {totalAverageMeter.toLocaleString()}
+                  </td>
+                  <td className="text-right bg-yellow-100">
+                    {totalAverageEfficiency.toFixed(2)}%
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border print:hidden">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-semibold">
               <div className="flex justify-between items-center">
                 <span>Total Average Meter:</span>

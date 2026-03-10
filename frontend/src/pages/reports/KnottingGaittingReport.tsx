@@ -513,6 +513,23 @@ export default function KnottingGaittingReport() {
       }
       tableView={
         <div className="space-y-8">
+          <div className="hidden print:block print:overflow-visible">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: landscape !important; margin: 0.5cm !important; }
+                .print-text { font-size: 6pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+                .space-y-8 > * + * { margin-top: 0 !important; }
+                .space-y-4 > * + * { margin-top: 0 !important; }
+              }
+            `}} />
+          </div>
           {Array.from(new Set(filteredData.map(d => d.category))).sort().map(cat => {
             const catData = filteredData.filter(d => d.category === cat);
             const catTotalHours = calculateWeightedTotal(catData);
@@ -521,7 +538,7 @@ export default function KnottingGaittingReport() {
               <div key={cat} className="space-y-4">
                 <div className="flex items-center gap-2">
                   <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
-                  <h3 className="text-lg font-bold text-foreground print:text-black print:mb-2">
+                  <h3 className="text-lg font-bold text-foreground print:text-xs print:font-bold print:uppercase print:mb-1 print-text mt-2">
                     {cat}
                   </h3>
                   <span className="text-sm text-muted-foreground ml-2 print:hidden">
@@ -540,33 +557,33 @@ export default function KnottingGaittingReport() {
                 </div>
 
                 {/* Print View Table */}
-                <div className="hidden print:block">
-                  <table className="w-full border-collapse border border-gray-300 print-compact-table text-[11px]">
+                <div className="hidden print:block break-inside-avoid">
+                  <table className="print-table print-text">
                     <thead>
-                      <tr className="bg-gray-100">
-                        <th className="border border-gray-300 p-1 text-left">Date</th>
-                        <th className="border border-gray-300 p-1 text-center">Shift</th>
-                        <th className="border border-gray-300 p-1 text-center">Loom</th>
-                        <th className="border border-gray-300 p-1 text-right">Time (Hrs)</th>
-                        <th className="border border-gray-300 p-1 text-left">Remarks</th>
+                      <tr className="bg-gray-100 font-bold uppercase">
+                        <th className="text-left w-24">Date</th>
+                        <th className="text-center w-16">Shift</th>
+                        <th className="text-center w-24">Loom</th>
+                        <th className="text-right w-24">Time (Hrs)</th>
+                        <th className="text-left">Remarks</th>
                       </tr>
                     </thead>
                     <tbody>
                       {catData.map((row) => (
                         <tr key={row.id}>
-                          <td className="border border-gray-300 p-1">{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
-                          <td className="border border-gray-300 p-1 text-center">{row.shift}</td>
-                          <td className="border border-gray-300 p-1 text-center">{row.loomNo}</td>
-                          <td className="border border-gray-300 p-1 text-right">{row.timeHours.toFixed(2)}</td>
-                          <td className="border border-gray-300 p-1">{row.remarks}</td>
+                          <td>{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
+                          <td className="text-center">{row.shift}</td>
+                          <td className="text-center">{row.loomNo}</td>
+                          <td className="text-right">{row.timeHours.toFixed(2)}</td>
+                          <td>{row.remarks}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
-                      <tr className="bg-gray-50 font-bold">
-                        <td colSpan={3} className="border border-gray-300 p-1 text-right">Total Hours:</td>
-                        <td className="border border-gray-300 p-1 text-right">{catTotalHours.toFixed(2)}</td>
-                        <td className="border border-gray-300 p-1"></td>
+                      <tr className="bg-gray-100 font-bold">
+                        <td colSpan={3} className="text-right uppercase">Total Hours:</td>
+                        <td className="text-right bg-yellow-100">{catTotalHours.toFixed(2)}</td>
+                        <td></td>
                       </tr>
                     </tfoot>
                   </table>

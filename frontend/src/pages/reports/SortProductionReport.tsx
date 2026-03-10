@@ -98,9 +98,9 @@ export default function SortProductionReport() {
     if (!searchTerm) return data;
     const lower = searchTerm.toLowerCase();
     return data.filter(item =>
-      item.machineName?.toLowerCase().includes(lower) ||
-      item.sortNo?.toLowerCase().includes(lower) ||
-      item.description?.toLowerCase().includes(lower)
+      (item.machineName && String(item.machineName).toLowerCase().includes(lower)) ||
+      (item.sortNo && String(item.sortNo).toLowerCase().includes(lower)) ||
+      (item.description && String(item.description).toLowerCase().includes(lower))
     );
   }, [data, searchTerm]);
 
@@ -173,18 +173,68 @@ export default function SortProductionReport() {
         </div>
       }
       tableView={
-        <div>
-          <DataTable
-            data={filteredData}
-            columns={[
-              { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
-              { key: 'sortNo', header: 'Sort No', sortable: true },
-              { key: 'description', header: 'Description' },
-              { key: 'totalMeters', header: 'Production', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-            ]}
-            keyField="sortNo"
-          />
-          <div className="mt-4 p-4 bg-muted/50 rounded-lg flex justify-between items-center font-semibold border border-border">
+        <div className="space-y-4">
+          <div className="hidden print:block print:overflow-visible">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: portrait !important; margin: 0.5cm !important; }
+                .print-text { font-size: 6.5pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+              }
+            `}} />
+          </div>
+
+          <div className="print:hidden">
+            <DataTable
+              data={filteredData}
+              columns={[
+                { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
+                { key: 'sortNo', header: 'Sort No', sortable: true },
+                { key: 'description', header: 'Description' },
+                { key: 'totalMeters', header: 'Production', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+              ]}
+              keyField="sortNo"
+            />
+          </div>
+
+          <div className="hidden print:block break-inside-avoid">
+            <table className="print-table print-text">
+              <thead>
+                <tr className="bg-gray-100 font-bold uppercase">
+                  <th className="text-center w-12">Sr No.</th>
+                  <th className="text-left w-32">Sort No</th>
+                  <th className="text-left w-64">Description</th>
+                  <th className="text-right w-32">Production</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredData.map((row, index) => (
+                  <tr key={row.sortNo + index.toString()}>
+                    <td className="text-center">{index + 1}</td>
+                    <td>{row.sortNo}</td>
+                    <td>{row.description}</td>
+                    <td className="text-right">{Number(row.totalMeters || 0).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-gray-100 font-bold">
+                  <td colSpan={3} className="text-right uppercase">Total Production:</td>
+                  <td className="text-right bg-yellow-100">
+                    {filteredData.reduce((acc, curr) => acc + (curr.totalMeters || 0), 0).toLocaleString()}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div className="mt-4 p-4 bg-muted/50 rounded-lg flex justify-between items-center font-semibold border border-border print:hidden">
             <span>Total Production</span>
             <span>
               {filteredData.reduce((acc, curr) => acc + (curr.totalMeters || 0), 0).toLocaleString()} mtrs

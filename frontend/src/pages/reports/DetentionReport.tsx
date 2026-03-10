@@ -379,58 +379,74 @@ export default function DetentionReport() {
       }
       tableView={
         <div className="space-y-4">
+          <div className="hidden print:block print:overflow-visible">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: landscape !important; margin: 0.5cm !important; }
+                .print-text { font-size: 6pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+                .space-y-4 > * + * { margin-top: 0 !important; }
+              }
+            `}} />
+          </div>
           <div className="print:hidden">
             <DataTable data={filteredData} columns={columns} className="print-compact" />
           </div>
 
-          <div className="hidden print:block">
-            <table className="w-full border-collapse border border-gray-300 print-compact-table">
+          <div className="hidden print:block break-inside-avoid">
+            <table className="print-table print-text">
               <thead>
-                <tr className="bg-gray-100 uppercase text-[10px] tracking-wider">
-                  <th className="border border-gray-300 p-1 text-left">Date</th>
-                  <th className="border border-gray-300 p-1 text-center">Shift</th>
-                  <th className="border border-gray-300 p-1 text-center">Loom</th>
-                  <th className="border border-gray-300 p-1 text-right">Knotting</th>
-                  <th className="border border-gray-300 p-1 text-right">Gaitting</th>
-                  <th className="border border-gray-300 p-1 text-right">Elec.</th>
-                  <th className="border border-gray-300 p-1 text-right">Gen.</th>
-                  <th className="border border-gray-300 p-1 text-right">Power</th>
-                  <th className="border border-gray-300 p-1 text-right">Comp.</th>
-                  <th className="border border-gray-300 p-1 text-right">Labour</th>
-                  <th className="border border-gray-300 p-1 text-right font-bold">Total</th>
-                  <th className="border border-gray-300 p-1 text-left">Remarks</th>
+                <tr className="bg-gray-100 uppercase font-bold">
+                  <th className="text-left w-24">Date</th>
+                  <th className="text-center w-12">Shift</th>
+                  <th className="text-center w-16">Loom</th>
+                  <th className="text-right w-16">Knotting</th>
+                  <th className="text-right w-16">Gaitting</th>
+                  <th className="text-right w-16">Elec.</th>
+                  <th className="text-right w-16">Gen.</th>
+                  <th className="text-right w-16">Power</th>
+                  <th className="text-right w-16">Comp.</th>
+                  <th className="text-right w-16">Labour</th>
+                  <th className="text-right font-bold w-16">Total</th>
+                  <th className="text-left">Remarks</th>
                 </tr>
               </thead>
-              <tbody className="text-[10px]">
+              <tbody>
                 {filteredData.map((row, i) => (
-                  <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                    <td className="border border-gray-300 p-1">{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
-                    <td className="border border-gray-300 p-1 text-center">{row.shift}</td>
-                    <td className="border border-gray-300 p-1 text-center">{row.loomNo}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.beamKnotting}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.beamGaitting}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.electrical}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.general}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.powerFailure}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.compressor}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.labourShort}</td>
-                    <td className="border border-gray-300 p-1 text-right font-bold">{row.totalDetention.toFixed(0)}</td>
-                    <td className="border border-gray-300 p-1 text-[9px]">{row.remarks}</td>
+                  <tr key={i}>
+                    <td>{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
+                    <td className="text-center">{row.shift}</td>
+                    <td className="text-center">{row.loomNo}</td>
+                    <td className="text-right">{row.beamKnotting}</td>
+                    <td className="text-right">{row.beamGaitting}</td>
+                    <td className="text-right">{row.electrical}</td>
+                    <td className="text-right">{row.general}</td>
+                    <td className="text-right">{row.powerFailure}</td>
+                    <td className="text-right">{row.compressor}</td>
+                    <td className="text-right">{row.labourShort}</td>
+                    <td className="text-right font-bold">{row.totalDetention.toFixed(0)}</td>
+                    <td>{row.remarks}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr className="bg-gray-100 font-bold border-t-2 border-gray-400">
-                  <td colSpan={3} className="border border-gray-300 p-1 text-right">Total:</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.beamKnotting, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.beamGaitting, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.electrical, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.general, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.powerFailure, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.compressor, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.labourShort, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{totalMins.toFixed(0)}</td>
-                  <td className="border border-gray-300 p-1"></td>
+                <tr className="bg-gray-100 font-bold border-t-2">
+                  <td colSpan={3} className="text-right uppercase">Total:</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.beamKnotting, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.beamGaitting, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.electrical, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.general, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.powerFailure, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.compressor, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.labourShort, 0)}</td>
+                  <td className="text-right bg-yellow-100">{totalMins.toFixed(0)}</td>
+                  <td></td>
                 </tr>
               </tfoot>
             </table>

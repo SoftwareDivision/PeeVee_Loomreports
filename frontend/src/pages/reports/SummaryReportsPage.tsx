@@ -172,11 +172,13 @@ export default function SummaryReportsPage() {
     efficiency: data.efficiency.find(e => e.shed === p.shed)?.today ?? 0
   })) ?? [];
 
-  const handlePrint = () => handlePrintReport({
-    title: 'Summary Report',
-    dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
-    filters: selectedShed !== 'All' ? { Shed: selectedShed } : undefined
-  });
+  const handlePrint = () => {
+    const tabLabel = activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
+    handlePrintReport({
+      title: `${tabLabel} - Summary Reports`,
+      dateLabel: `${format(new Date(), 'dd.MM.yyyy')}`,
+    });
+  };
 
   // Export handler
   const handleExport = () => {
@@ -260,6 +262,18 @@ export default function SummaryReportsPage() {
       onPrint={handlePrint}
       onExport={handleExport}
     >
+      <style dangerouslySetInnerHTML={{
+        __html: `
+        @media print {
+          @page { size: landscape; margin: 10mm; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          .print-table { border-collapse: collapse; width: 100%; border: 1px solid black !important; }
+          .print-table th, .print-table td { border: 1px solid black !important; padding: 4px 8px; font-size: 10pt; }
+          .print-text { font-size: 10pt; color: black !important; }
+          .print\\:hidden { display: none !important; }
+          .print\\:block { display: block !important; }
+        }
+      `}} />
       <div className="mb-4">
         <ReportFilterBar
           filterMode={filterMode}
@@ -274,11 +288,12 @@ export default function SummaryReportsPage() {
           searchPlaceholder="Search shed..."
           onRefresh={fetchData}
           loading={loading}
+          className="print:hidden"
         />
       </div>
 
       {/* Shed Filter */}
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex items-center gap-3 print:hidden">
         <Filter className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-medium text-muted-foreground">Filter by Shed:</span>
         <select
@@ -315,7 +330,7 @@ export default function SummaryReportsPage() {
       ) : (
         <GlassCard className="p-3 sm:p-4 lg:p-6">
           <Tabs value={activeTab} onValueChange={handleTabChange}>
-            <div className="overflow-x-auto pb-2 scrollbar-none">
+            <div className="overflow-x-auto pb-2 scrollbar-none print:hidden">
               <TabsList className="flex w-max min-w-full md:grid md:w-full md:grid-cols-3 lg:grid-cols-6 mb-4">
                 <TabsTrigger value="production" className="px-4 whitespace-nowrap">Production</TabsTrigger>
                 <TabsTrigger value="rpm" className="px-4 whitespace-nowrap">RPM</TabsTrigger>
@@ -328,7 +343,7 @@ export default function SummaryReportsPage() {
 
             {/* PRODUCTION TAB — with efficiency column embedded */}
             <TabsContent value="production">
-              <div className="h-[250px] sm:h-[300px] lg:h-[320px] mb-4 overflow-x-auto">
+              <div className="h-[250px] sm:h-[300px] lg:h-[320px] mb-4 overflow-x-auto print:hidden">
                 <div style={{ minWidth: Math.max(600, combinedProdData.length * 80) }} className="h-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={combinedProdData}>
@@ -351,7 +366,7 @@ export default function SummaryReportsPage() {
             </TabsContent>
 
             <TabsContent value="rpm">
-              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto">
+              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto print:hidden">
                 <div style={{ minWidth: Math.max(600, data.rpm.length * 60) }} className="h-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.rpm}>
@@ -361,7 +376,7 @@ export default function SummaryReportsPage() {
                       <Tooltip contentStyle={tooltipStyle} />
                       <Legend />
                       <Bar dataKey="avgRPM" fill="hsl(201, 68%, 51%)" radius={[4, 4, 0, 0]} name="Avg RPM">
-                        <LabelList dataKey="avgRPM" position="top" formatter={(val: number) => val.toFixed(1)} />
+                        <LabelList dataKey="avgRPM" position="top" formatter={(val: number) => val.toFixed(1)} angle={-90} offset={12} style={{ fontSize: '10px' }} />
                       </Bar>
                       <Bar dataKey="targetRPM" fill="hsl(36, 100%, 50%)" radius={[4, 4, 0, 0]} name="Target RPM" />
                     </BarChart>
@@ -372,7 +387,7 @@ export default function SummaryReportsPage() {
             </TabsContent>
 
             <TabsContent value="efficiency">
-              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto">
+              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto print:hidden">
                 <div style={{ minWidth: Math.max(600, data.efficiency.length * 60) }} className="h-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={data.efficiency}>
@@ -382,10 +397,10 @@ export default function SummaryReportsPage() {
                       <Tooltip contentStyle={tooltipStyle} />
                       <Legend />
                       <Bar dataKey="today" fill="hsl(262, 83%, 58%)" radius={[4, 4, 0, 0]} name="Today %">
-                        <LabelList dataKey="today" position="top" formatter={(val: number) => `${val.toFixed(1)}%`} />
+                        <LabelList dataKey="today" position="top" formatter={(val: number) => `${val.toFixed(1)}%`} angle={-90} offset={12} style={{ fontSize: '10px' }} />
                       </Bar>
                       <Bar dataKey="mtd" fill="hsl(217, 91%, 60%)" radius={[4, 4, 0, 0]} name="MTD %">
-                        <LabelList dataKey="mtd" position="top" formatter={(val: number) => `${val.toFixed(1)}%`} />
+                        <LabelList dataKey="mtd" position="top" formatter={(val: number) => `${val.toFixed(1)}%`} angle={-90} offset={12} style={{ fontSize: '10px' }} />
                       </Bar>
                       <Line type="monotone" dataKey="target" stroke="#ef4444" strokeWidth={2} dot={false} name="Target %" strokeDasharray="5 5" />
                     </ComposedChart>
@@ -396,7 +411,7 @@ export default function SummaryReportsPage() {
             </TabsContent>
 
             <TabsContent value="epi-ppi">
-              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto">
+              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto print:hidden">
                 <div style={{ minWidth: Math.max(600, data.epiPpi.length * 60) }} className="h-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.epiPpi}>
@@ -406,13 +421,13 @@ export default function SummaryReportsPage() {
                       <Tooltip contentStyle={tooltipStyle} />
                       <Legend />
                       <Bar dataKey="avgEPI" fill="hsl(142, 71%, 45%)" radius={[4, 4, 0, 0]} name="Avg EPI">
-                        <LabelList dataKey="avgEPI" position="top" />
+                        <LabelList dataKey="avgEPI" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
                       </Bar>
                       <Bar dataKey="avgPPI" fill="hsl(217, 91%, 60%)" radius={[4, 4, 0, 0]} name="Avg PPI">
-                        <LabelList dataKey="avgPPI" position="top" />
+                        <LabelList dataKey="avgPPI" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
                       </Bar>
                       <Bar dataKey="avgReedCount" fill="hsl(36, 100%, 50%)" radius={[4, 4, 0, 0]} name="Avg Reed Count">
-                        <LabelList dataKey="avgReedCount" position="top" />
+                        <LabelList dataKey="avgReedCount" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
@@ -422,7 +437,7 @@ export default function SummaryReportsPage() {
             </TabsContent>
 
             <TabsContent value="ktg-gtg">
-              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto">
+              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto print:hidden">
                 <div style={{ minWidth: Math.max(600, data.ktgGtg.length * 60) }} className="h-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.ktgGtg}>
@@ -445,7 +460,7 @@ export default function SummaryReportsPage() {
             </TabsContent>
 
             <TabsContent value="overall">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6 print:hidden">
                 {data.overall.map((item, index) => (
                   <Card key={index} className="bg-card/50">
                     <CardHeader className="pb-2">
