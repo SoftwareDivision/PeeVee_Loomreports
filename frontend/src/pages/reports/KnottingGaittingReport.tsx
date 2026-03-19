@@ -311,8 +311,29 @@ export default function KnottingGaittingReport() {
 
   // Chart Data (dynamically grouped by category)
   const chartData = useMemo(() => {
+    // Shared sorting function
+    const getCategoryPos = (cat: string) => {
+      const lower = cat.toLowerCase();
+      if (lower.includes('knotting')) return 0;
+      if (lower.includes('gatting') || lower.includes('gaitting')) return 1;
+      if (lower.includes('reed')) return 2;
+      if (lower.includes('electr') || lower.includes('elecr')) return 3;
+      if (lower.includes('maint') || lower === 'general') return 4;
+      return 5;
+    };
+
     const categories = Array.from(new Set(filteredData.map(d => d.category)));
-    return categories.map(cat => ({
+    
+    // Sort categories explicitly
+    const sortedCategories = categories.sort((a, b) => {
+      const posA = getCategoryPos(a);
+      const posB = getCategoryPos(b);
+      
+      if (posA !== posB) return posA - posB;
+      return a.localeCompare(b);
+    });
+
+    return sortedCategories.map(cat => ({
       name: cat,
       value: filteredData.filter(d => d.category === cat).length
     })).filter(d => d.value > 0);
@@ -323,13 +344,20 @@ export default function KnottingGaittingReport() {
     { key: 'shift' as const, header: 'Shift' },
     { key: 'loomNo' as const, header: 'Loom No', sortable: true },
     {
-      key: 'category' as const, header: 'Category', render: (val: unknown) => (
-        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium 
-          ${val === 'Knotting & Gaitting' ? 'bg-blue-100 text-blue-800' :
-            val === 'Electricals' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800'}`}>
-          {val as string}
-        </span>
-      )
+      key: 'category' as const, header: 'Category', render: (val: unknown) => {
+        const cat = (val as string || '').toLowerCase();
+        return (
+          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium 
+            ${cat.includes('knotting') ? 'bg-blue-100 text-blue-800' :
+              (cat.includes('gatting') || cat.includes('gaitting')) ? 'bg-cyan-100 text-cyan-800' :
+              cat.includes('reed') ? 'bg-purple-100 text-purple-800' :
+              (cat.includes('electr') || cat.includes('elecr')) ? 'bg-yellow-100 text-yellow-800' :
+              (cat.includes('maint') || cat === 'general') ? 'bg-orange-100 text-orange-800' :
+              'bg-gray-100 text-gray-800'}`}>
+            {val as string}
+          </span>
+        );
+      }
     },
     { key: 'timeHours' as const, header: 'Time (Hrs)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(2) },
     { key: 'remarks' as const, header: 'Remarks' },
@@ -530,67 +558,91 @@ export default function KnottingGaittingReport() {
               }
             `}} />
           </div>
-          {Array.from(new Set(filteredData.map(d => d.category))).sort().map(cat => {
-            const catData = filteredData.filter(d => d.category === cat);
-            const catTotalHours = calculateWeightedTotal(catData);
+          {(() => {
+            // Define positions for categories (handling typos and legacy data)
+            const getCategoryPos = (cat: string) => {
+              const lower = cat.toLowerCase();
+              if (lower.includes('knotting')) return 0;
+              if (lower.includes('gatting') || lower.includes('gaitting')) return 1;
+              if (lower.includes('reed')) return 2;
+              if (lower.includes('electr') || lower.includes('elecr')) return 3; // Handles "Elecricals" typo
+              if (lower.includes('maint') || lower === 'general') return 4;
+              return 5;
+            };
 
-            return (
-              <div key={cat} className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
-                  <h3 className="text-lg font-bold text-foreground print:text-xs print:font-bold print:uppercase print:mb-1 print-text mt-2">
-                    {cat}
-                  </h3>
-                  <span className="text-sm text-muted-foreground ml-2 print:hidden">
-                    ({catData.length} Records)
-                  </span>
-                </div>
+            const categories = Array.from(new Set(filteredData.map(d => d.category)));
+            
+            // Custom sort function
+            const sortedCategories = categories.sort((a, b) => {
+              const posA = getCategoryPos(a);
+              const posB = getCategoryPos(b);
+              
+              if (posA !== posB) return posA - posB;
+              return a.localeCompare(b);
+            });
 
-                {/* Web View Table */}
-                <div className="print:hidden">
-                  <DataTable
-                    columns={columns}
-                    data={catData}
-                    keyField="id"
-                    pageSize={50}
-                  />
-                </div>
+            return sortedCategories.map(cat => {
+              const catData = filteredData.filter(d => d.category === cat);
+              const catTotalHours = calculateWeightedTotal(catData);
 
-                {/* Print View Table */}
-                <div className="hidden print:block break-inside-avoid">
-                  <table className="print-table print-text">
-                    <thead>
-                      <tr className="bg-gray-100 font-bold uppercase">
-                        <th className="text-left w-24">Date</th>
-                        <th className="text-center w-16">Shift</th>
-                        <th className="text-center w-24">Loom</th>
-                        <th className="text-right w-24">Time (Hrs)</th>
-                        <th className="text-left">Remarks</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {catData.map((row) => (
-                        <tr key={row.id}>
-                          <td>{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
-                          <td className="text-center">{row.shift}</td>
-                          <td className="text-center">{row.loomNo}</td>
-                          <td className="text-right">{row.timeHours.toFixed(2)}</td>
-                          <td>{row.remarks}</td>
+              return (
+                <div key={cat} className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
+                    <h3 className="text-lg font-bold text-foreground print:text-xs print:font-bold print:uppercase print:mb-1 print-text mt-2">
+                      {cat}
+                    </h3>
+                    <span className="text-sm text-muted-foreground ml-2 print:hidden">
+                      ({catData.length} Records)
+                    </span>
+                  </div>
+
+                  {/* Web View Table */}
+                  <div className="print:hidden">
+                    <DataTable
+                      columns={columns}
+                      data={catData}
+                      keyField="id"
+                      pageSize={50}
+                    />
+                  </div>
+
+                  {/* Print View Table */}
+                  <div className="hidden print:block break-inside-avoid">
+                    <table className="print-table print-text">
+                      <thead>
+                        <tr className="bg-gray-100 font-bold uppercase">
+                          <th className="text-left w-24">Date</th>
+                          <th className="text-center w-16">Shift</th>
+                          <th className="text-center w-24">Loom</th>
+                          <th className="text-right w-24">Time (Hrs)</th>
+                          <th className="text-left">Remarks</th>
                         </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="bg-gray-100 font-bold">
-                        <td colSpan={3} className="text-right uppercase">Total Hours:</td>
-                        <td className="text-right bg-yellow-100">{catTotalHours.toFixed(2)}</td>
-                        <td></td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {catData.map((row) => (
+                          <tr key={row.id}>
+                            <td>{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
+                            <td className="text-center">{row.shift}</td>
+                            <td className="text-center">{row.loomNo}</td>
+                            <td className="text-right">{row.timeHours.toFixed(2)}</td>
+                            <td>{row.remarks}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-gray-100 font-bold">
+                          <td colSpan={3} className="text-right uppercase">Total Hours:</td>
+                          <td className="text-right bg-yellow-100">{catTotalHours.toFixed(2)}</td>
+                          <td></td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            });
+          })()}
           {filteredData.length === 0 && (
             <div className="text-center p-8 text-muted-foreground border rounded-lg border-dashed">
               No data to display in table

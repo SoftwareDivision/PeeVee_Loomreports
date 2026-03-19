@@ -35,7 +35,7 @@ export function KnottingGaittingForm({ isOpen, onClose, onSubmit, initialData }:
             date: format(new Date(), 'yyyy-MM-dd'),
             shift: "A",
             loomNo: "",
-            category: "Knotting & Gaitting",
+            category: "Knotting",
             timeHours: 0,
             remarks: "",
         },
@@ -54,7 +54,7 @@ export function KnottingGaittingForm({ isOpen, onClose, onSubmit, initialData }:
                     date: format(new Date(), 'yyyy-MM-dd'),
                     shift: "A",
                     loomNo: "",
-                    category: "Knotting & Gaitting",
+                    category: "Knotting",
                     timeHours: 0,
                     remarks: "",
                 });
@@ -141,9 +141,11 @@ export function KnottingGaittingForm({ isOpen, onClose, onSubmit, initialData }:
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
-                                                <SelectItem value="Knotting & Gaitting">Knotting & Gaitting</SelectItem>
-                                                <SelectItem value="Electricals">Electricals</SelectItem>
-                                                <SelectItem value="General">General</SelectItem>
+                                                <SelectItem value="Knotting">Knotting</SelectItem>
+                                                <SelectItem value="Gatting">Gatting</SelectItem>
+                                                <SelectItem value="Reed Change">Reed Change</SelectItem>
+                                                <SelectItem value="Electrical">Electrical</SelectItem>
+                                                <SelectItem value="Maintenance">Maintenance</SelectItem>
                                             </SelectContent>
                                         </Select>
                                         <FormMessage />
