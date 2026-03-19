@@ -82,7 +82,11 @@ namespace PeeVee.API.Data
             modelBuilder.Entity<DetentionData>()
                 .Property(p => p.BeamGaitting).HasColumnType("decimal(18, 2)");
             modelBuilder.Entity<DetentionData>()
+                .Property(p => p.ReedChange).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<DetentionData>()
                 .Property(p => p.Electrical).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<DetentionData>()
+                .Property(p => p.Maintenance).HasColumnType("decimal(18, 2)");
             modelBuilder.Entity<DetentionData>()
                 .Property(p => p.General).HasColumnType("decimal(18, 2)");
             modelBuilder.Entity<DetentionData>()

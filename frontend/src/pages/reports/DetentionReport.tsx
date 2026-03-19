@@ -23,7 +23,9 @@ interface DetentionData {
   loomNo: string;
   beamKnotting: number;
   beamGaitting: number;
+  reedChange: number;
   electrical: number;
+  maintenance: number;
   general: number;
   powerFailure: number;
   compressor: number;
@@ -113,9 +115,11 @@ export default function DetentionReport() {
         { key: 'date', header: 'Date' },
         { key: 'shift', header: 'Shift' },
         { key: 'loomNo', header: 'Loom No' },
-        { key: 'beamKnotting', header: 'Beam Knotting' },
-        { key: 'electrical', header: 'Electrical' },
-        { key: 'mechanical', header: 'Mechanical' },
+        { key: 'beamKnotting', header: 'Ktg' },
+        { key: 'beamGaitting', header: 'Gtg' },
+        { key: 'reedChange', header: 'Reed Change' },
+        { key: 'electrical', header: 'Ele.' },
+        { key: 'maintenance', header: 'Maint.' },
         { key: 'other', header: 'Other' },
         { key: 'totalDetention', header: 'Total' },
         { key: 'remarks', header: 'Remarks' },
@@ -162,7 +166,9 @@ export default function DetentionReport() {
           shift: String(d.shift || '').trim().toUpperCase(),
           beamKnotting: Number(d.beamKnotting || 0),
           beamGaitting: Number(d.beamGaitting || 0),
+          reedChange: Number(d.reedChange || 0),
           electrical: Number(d.electrical || 0),
+          maintenance: Number(d.maintenance || 0),
           general: Number(d.general || 0),
           powerFailure: Number(d.powerFailure || 0),
           compressor: Number(d.compressor || 0),
@@ -210,7 +216,9 @@ export default function DetentionReport() {
         loomNo: String(entryData.loomNo),
         beamKnotting: Number(entryData.beamKnotting || 0),
         beamGaitting: Number(entryData.beamGaitting || 0),
+        reedChange: Number(entryData.reedChange || 0),
         electrical: Number(entryData.electrical || 0),
+        maintenance: Number(entryData.maintenance || 0),
         general: Number(entryData.general || 0),
         powerFailure: Number(entryData.powerFailure || 0),
         compressor: Number(entryData.compressor || 0),
@@ -252,6 +260,35 @@ export default function DetentionReport() {
     setIsEditOpen(true);
   };
 
+  const handleDeleteSheet = async () => {
+    if (shift === "All") {
+      toast.error("Please select a specific shift to delete sheet data.");
+      return;
+    }
+
+    const dateStr = format(date, 'yyyy-MM-dd');
+    if (!confirm(`Are you sure you want to delete ALL data for Date: ${dateStr} and Shift: ${shift}? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await api.delete(`/api/Reports/detentions/sheet?date=${dateStr}&shift=${shift}`);
+      if (res.ok) {
+        toast.success("Sheet data deleted successfully");
+        fetchData();
+      } else {
+        const errorData = await res.json();
+        toast.error(errorData.message || "Failed to delete sheet data");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to delete sheet data");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleAddEntry = async (entryData: any) => {
     try {
       const payload = {
@@ -261,7 +298,9 @@ export default function DetentionReport() {
         loomNo: String(entryData.loomNo),
         beamKnotting: Number(entryData.beamKnotting || 0),
         beamGaitting: Number(entryData.beamGaitting || 0),
+        reedChange: Number(entryData.reedChange || 0),
         electrical: Number(entryData.electrical || 0),
+        maintenance: Number(entryData.maintenance || 0),
         general: Number(entryData.general || 0),
         powerFailure: Number(entryData.powerFailure || 0),
         compressor: Number(entryData.compressor || 0),
@@ -285,9 +324,11 @@ export default function DetentionReport() {
 
   // Chart Data (using filtered data)
   const chartData = [
-    { name: 'Beam Knotting', value: filteredData.reduce((acc, curr) => acc + curr.beamKnotting, 0) },
-    { name: 'Beam Gaitting', value: filteredData.reduce((acc, curr) => acc + curr.beamGaitting, 0) },
-    { name: 'Electrical', value: filteredData.reduce((acc, curr) => acc + curr.electrical, 0) },
+    { name: 'Ktg', value: filteredData.reduce((acc, curr) => acc + curr.beamKnotting, 0) },
+    { name: 'Gtg', value: filteredData.reduce((acc, curr) => acc + curr.beamGaitting, 0) },
+    { name: 'Reed Change', value: filteredData.reduce((acc, curr) => acc + curr.reedChange, 0) },
+    { name: 'Ele.', value: filteredData.reduce((acc, curr) => acc + curr.electrical, 0) },
+    { name: 'Maint.', value: filteredData.reduce((acc, curr) => acc + curr.maintenance, 0) },
     { name: 'General', value: filteredData.reduce((acc, curr) => acc + curr.general, 0) },
     { name: 'Power Failure', value: filteredData.reduce((acc, curr) => acc + curr.powerFailure, 0) },
     { name: 'Compressor', value: filteredData.reduce((acc, curr) => acc + curr.compressor, 0) },
@@ -299,13 +340,15 @@ export default function DetentionReport() {
     { key: 'date' as const, header: 'Date', render: (val: unknown) => format(new Date((val as string).includes('T') ? val as string : `${val}T00:00:00`), 'dd-MMM-yyyy') },
     { key: 'shift' as const, header: 'Shift' },
     { key: 'loomNo' as const, header: 'Loom No', sortable: true },
-    { key: 'beamKnotting' as const, header: 'Beam Knotting', align: 'right' as const },
-    { key: 'beamGaitting' as const, header: 'Beam Gaitting', align: 'right' as const },
-    { key: 'electrical' as const, header: 'Electrical', align: 'right' as const },
-    { key: 'general' as const, header: 'General', align: 'right' as const },
-    { key: 'powerFailure' as const, header: 'Power Failure', align: 'right' as const },
-    { key: 'compressor' as const, header: 'Compressor', align: 'right' as const },
-    { key: 'labourShort' as const, header: 'Labour Short', align: 'right' as const },
+    { key: 'beamKnotting' as const, header: 'Ktg', align: 'right' as const },
+    { key: 'beamGaitting' as const, header: 'Gtg', align: 'right' as const },
+    { key: 'reedChange' as const, header: 'Reed Change', align: 'right' as const },
+    { key: 'electrical' as const, header: 'Ele.', align: 'right' as const },
+    { key: 'maintenance' as const, header: 'Maint.', align: 'right' as const },
+    { key: 'general' as const, header: 'Gen.', align: 'right' as const },
+    { key: 'powerFailure' as const, header: 'Power', align: 'right' as const },
+    { key: 'compressor' as const, header: 'Comp.', align: 'right' as const },
+    { key: 'labourShort' as const, header: 'Labour', align: 'right' as const },
     { key: 'other' as const, header: 'Other', align: 'right' as const },
     { key: 'totalDetention' as const, header: 'Total (Min)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(0) },
     { key: 'remarks' as const, header: 'Remarks' },
@@ -406,9 +449,11 @@ export default function DetentionReport() {
                   <th className="text-left w-24">Date</th>
                   <th className="text-center w-12">Shift</th>
                   <th className="text-center w-16">Loom</th>
-                  <th className="text-right w-16">Knotting</th>
-                  <th className="text-right w-16">Gaitting</th>
+                  <th className="text-right w-16">Ktg</th>
+                  <th className="text-right w-16">Gtg</th>
+                  <th className="text-right w-16">Reed</th>
                   <th className="text-right w-16">Elec.</th>
+                  <th className="text-right w-16">Maint.</th>
                   <th className="text-right w-16">Gen.</th>
                   <th className="text-right w-16">Power</th>
                   <th className="text-right w-16">Comp.</th>
@@ -425,7 +470,9 @@ export default function DetentionReport() {
                     <td className="text-center">{row.loomNo}</td>
                     <td className="text-right">{row.beamKnotting}</td>
                     <td className="text-right">{row.beamGaitting}</td>
+                    <td className="text-right">{row.reedChange}</td>
                     <td className="text-right">{row.electrical}</td>
+                    <td className="text-right">{row.maintenance}</td>
                     <td className="text-right">{row.general}</td>
                     <td className="text-right">{row.powerFailure}</td>
                     <td className="text-right">{row.compressor}</td>
@@ -440,7 +487,9 @@ export default function DetentionReport() {
                   <td colSpan={3} className="text-right uppercase">Total:</td>
                   <td className="text-right">{filteredData.reduce((s, r) => s + r.beamKnotting, 0)}</td>
                   <td className="text-right">{filteredData.reduce((s, r) => s + r.beamGaitting, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.reedChange, 0)}</td>
                   <td className="text-right">{filteredData.reduce((s, r) => s + r.electrical, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.maintenance, 0)}</td>
                   <td className="text-right">{filteredData.reduce((s, r) => s + r.general, 0)}</td>
                   <td className="text-right">{filteredData.reduce((s, r) => s + r.powerFailure, 0)}</td>
                   <td className="text-right">{filteredData.reduce((s, r) => s + r.compressor, 0)}</td>
@@ -496,6 +545,11 @@ export default function DetentionReport() {
           />
 
           <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
+            {filterMode === 'current' && (
+              <Button variant="destructive" size="sm" onClick={handleDeleteSheet} disabled={!canWrite} className="whitespace-nowrap">
+                <Trash2 className="h-4 w-4 mr-2" /> Delete Sheet
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
               <Upload className="h-4 w-4 mr-2" /> Import Excel
             </Button>
@@ -513,7 +567,7 @@ export default function DetentionReport() {
         onUpload={handleImport}
         title="Import Detention Data"
         sampleFileLink="/templates/Detention_Report_Template.xlsx"
-        expectedColumns={['date', 'shift', 'loomNo', 'beamKnotting', 'beamGaitting', 'electrical', 'general', 'powerFailure', 'compressor', 'labourShort', 'other', 'remarks']}
+        expectedColumns={['date', 'shift', 'loomNo', 'beamKnotting', 'beamGaitting', 'reedChange', 'electrical', 'maintenance', 'general', 'powerFailure', 'compressor', 'labourShort', 'other', 'remarks']}
         validationRules={[
           "File cannot be empty.",
           "Loom numbers must be valid and exist in the system.",

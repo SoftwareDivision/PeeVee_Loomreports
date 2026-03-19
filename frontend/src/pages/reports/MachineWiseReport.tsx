@@ -263,6 +263,30 @@ export default function MachineWiseReport() {
     setIsEditOpen(true);
   };
 
+  const handleDeleteSheet = async () => {
+    const dateStr = format(date, 'yyyy-MM-dd');
+    if (!confirm(`Are you sure you want to delete ALL data for Date: ${dateStr}? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await api.delete(`/api/Reports/machine-wise/sheet?date=${dateStr}`);
+      if (res.ok) {
+        toast.success("Sheet data deleted successfully");
+        fetchData();
+      } else {
+        const errorData = await res.json();
+        toast.error(errorData.message || "Failed to delete sheet data");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to delete sheet data");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Chart Data: Production by Machine (using filtered data)
   const chartData = useMemo(() => {
     return filteredData.map(item => ({
@@ -498,6 +522,11 @@ export default function MachineWiseReport() {
           />
 
           <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
+            {filterMode === 'current' && (
+              <Button variant="destructive" size="sm" onClick={handleDeleteSheet} disabled={!canWrite} className="whitespace-nowrap">
+                <Trash2 className="h-4 w-4 mr-2" /> Delete Sheet
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
               <Upload className="h-4 w-4 mr-2" /> Import Excel
             </Button>

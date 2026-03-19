@@ -114,7 +114,7 @@ namespace PeeVee.API.Controllers
             }).ToList();
 
             var majorDetentionList = new List<MajorDetentionDto>();
-            var reasons = new[] { "PowerFailure", "Compressor", "LabourShort", "Other" }; // Matches model property names roughly
+            var reasons = new[] { "ReedChange", "Electrical", "Maintenance", "General", "PowerFailure", "Compressor", "LabourShort", "Other" }; // Matches model property names roughly
 
             foreach (var reason in reasons)
             {
@@ -122,7 +122,31 @@ namespace PeeVee.API.Controllers
                 decimal mtdVal = 0;
                 int affectedLooms = 0;
 
-                if (reason == "PowerFailure")
+                if (reason == "ReedChange")
+                {
+                    todayVal = todayDetentions.Sum(d => d.ReedChange ?? 0);
+                    mtdVal = mtdDetentions.Sum(d => d.ReedChange ?? 0);
+                    affectedLooms = todayDetentions.Where(d => d.ReedChange > 0).Select(d => d.LoomNo).Distinct().Count();
+                }
+                else if (reason == "Electrical")
+                {
+                    todayVal = todayDetentions.Sum(d => d.Electrical ?? 0);
+                    mtdVal = mtdDetentions.Sum(d => d.Electrical ?? 0);
+                    affectedLooms = todayDetentions.Where(d => d.Electrical > 0).Select(d => d.LoomNo).Distinct().Count();
+                }
+                else if (reason == "Maintenance")
+                {
+                    todayVal = todayDetentions.Sum(d => d.Maintenance ?? 0);
+                    mtdVal = mtdDetentions.Sum(d => d.Maintenance ?? 0);
+                    affectedLooms = todayDetentions.Where(d => d.Maintenance > 0).Select(d => d.LoomNo).Distinct().Count();
+                }
+                else if (reason == "General")
+                {
+                    todayVal = todayDetentions.Sum(d => d.General ?? 0);
+                    mtdVal = mtdDetentions.Sum(d => d.General ?? 0);
+                    affectedLooms = todayDetentions.Where(d => d.General > 0).Select(d => d.LoomNo).Distinct().Count();
+                }
+                else if (reason == "PowerFailure")
                 {
                     todayVal = todayDetentions.Sum(d => d.PowerFailure ?? 0);
                     mtdVal = mtdDetentions.Sum(d => d.PowerFailure ?? 0);
@@ -142,9 +166,9 @@ namespace PeeVee.API.Controllers
                 }
                 else if (reason == "Other")
                 {
-                    todayVal = todayDetentions.Sum(d => (d.Other ?? 0) + (d.General ?? 0)); // Combine General + Other
-                    mtdVal = mtdDetentions.Sum(d => (d.Other ?? 0) + (d.General ?? 0));
-                    affectedLooms = todayDetentions.Where(d => ((d.Other ?? 0) + (d.General ?? 0)) > 0).Select(d => d.LoomNo).Distinct().Count();
+                    todayVal = todayDetentions.Sum(d => d.Other ?? 0);
+                    mtdVal = mtdDetentions.Sum(d => d.Other ?? 0);
+                    affectedLooms = todayDetentions.Where(d => d.Other > 0).Select(d => d.LoomNo).Distinct().Count();
                 }
 
                 if (todayVal > 0 || mtdVal > 0)

@@ -16,7 +16,9 @@ const formSchema = z.object({
     loomNo: z.string().min(1, "Loom No is required"),
     beamKnotting: z.string().transform(val => parseFloat(val) || 0),
     beamGaitting: z.string().transform(val => parseFloat(val) || 0),
+    reedChange: z.string().transform(val => parseFloat(val) || 0),
     electrical: z.string().transform(val => parseFloat(val) || 0),
+    maintenance: z.string().transform(val => parseFloat(val) || 0),
     general: z.string().transform(val => parseFloat(val) || 0),
     powerFailure: z.string().transform(val => parseFloat(val) || 0),
     compressor: z.string().transform(val => parseFloat(val) || 0),
@@ -43,7 +45,9 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
             loomNo: "",
             beamKnotting: 0,
             beamGaitting: 0,
+            reedChange: 0,
             electrical: 0,
+            maintenance: 0,
             general: 0,
             powerFailure: 0,
             compressor: 0,
@@ -61,7 +65,9 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
                     date: initialData.date.includes('T') ? initialData.date.split('T')[0] : initialData.date,
                     beamKnotting: String(initialData.beamKnotting),
                     beamGaitting: String(initialData.beamGaitting),
+                    reedChange: String(initialData.reedChange),
                     electrical: String(initialData.electrical),
+                    maintenance: String(initialData.maintenance),
                     general: String(initialData.general),
                     powerFailure: String(initialData.powerFailure),
                     compressor: String(initialData.compressor),
@@ -76,7 +82,9 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
                     loomNo: "",
                     beamKnotting: 0,
                     beamGaitting: 0,
+                    reedChange: 0,
                     electrical: 0,
+                    maintenance: 0,
                     general: 0,
                     powerFailure: 0,
                     compressor: 0,
@@ -161,8 +169,14 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
                             <FormField control={form.control} name="beamGaitting" render={({ field }) => (
                                 <FormItem><FormLabel>Beam Gaitting</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
                             )} />
+                            <FormField control={form.control} name="reedChange" render={({ field }) => (
+                                <FormItem><FormLabel>Reed Change</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
+                            )} />
                             <FormField control={form.control} name="electrical" render={({ field }) => (
                                 <FormItem><FormLabel>Electrical</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
+                            )} />
+                            <FormField control={form.control} name="maintenance" render={({ field }) => (
+                                <FormItem><FormLabel>Maintenance</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
                             )} />
                             <FormField control={form.control} name="general" render={({ field }) => (
                                 <FormItem><FormLabel>General</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>

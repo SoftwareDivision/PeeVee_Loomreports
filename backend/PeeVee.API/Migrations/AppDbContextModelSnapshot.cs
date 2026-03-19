@@ -139,10 +139,16 @@ namespace PeeVee.API.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<decimal?>("Maintenance")
+                        .HasColumnType("decimal(18, 2)");
+
                     b.Property<decimal?>("Other")
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal?>("PowerFailure")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<decimal?>("ReedChange")
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<string>("Remarks")

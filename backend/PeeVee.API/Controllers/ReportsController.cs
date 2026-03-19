@@ -23,6 +23,7 @@ namespace PeeVee.API.Controllers
         private readonly IRepository<KnottingGaittingData> _knottingRepo;
         private readonly IRepository<MachineProductionData> _machineRepo;
         private readonly Services.IFormulaService _formulaService;
+        private readonly Services.IAuditService _audit;
 
         public ReportsController(
             AppDbContext context,
@@ -30,7 +31,8 @@ namespace PeeVee.API.Controllers
             IRepository<DetentionData> detentionRepo,
             IRepository<KnottingGaittingData> knottingRepo,
             IRepository<MachineProductionData> machineRepo,
-            Services.IFormulaService formulaService)
+            Services.IFormulaService formulaService,
+            Services.IAuditService audit)
         {
             _context = context;
             _productionRepo = productionRepo;
@@ -38,6 +40,7 @@ namespace PeeVee.API.Controllers
             _knottingRepo = knottingRepo;
             _machineRepo = machineRepo;
             _formulaService = formulaService;
+            _audit = audit;
         }
 
         private async Task<decimal> EvaluateAverageAsync<T>(string formulaName, DateOnly date, IEnumerable<T> items, Func<T, Dictionary<string, double>> paramSelector, string? scope = null)
@@ -2525,6 +2528,27 @@ namespace PeeVee.API.Controllers
             return Ok(new { Count = dataList.Count() });
         }
 
+        [HttpDelete("knotting-gaitting/sheet")]
+        [PeeVee.API.Attributes.PagePermission("Knotting & Gaitting Report")]
+        public async Task<IActionResult> DeleteKnottingGaittingSheet([FromQuery] DateOnly date, [FromQuery] string shift)
+        {
+            var existing = await _context.KnottingGaittingData
+                .Where(d => d.Date == date && (shift == "All" || d.Shift == shift))
+                .ToListAsync();
+
+            if (!existing.Any()) return NotFound("No records found for the specified date and shift.");
+
+            _context.KnottingGaittingData.RemoveRange(existing);
+            await _context.SaveChangesAsync();
+
+            await _audit.LogAsync(
+                "Delete",
+                $"Deleted {existing.Count} records for Date: {date}, Shift: {shift}"
+            );
+
+            return Ok(new { Message = $"Deleted {existing.Count} records successfully." });
+        }
+
         // Machine Wise
         [HttpPost("machine-wise")]
         [PeeVee.API.Attributes.PagePermission("Machine Wise Report")]
@@ -2555,6 +2579,27 @@ namespace PeeVee.API.Controllers
             await _machineRepo.SaveChangesAsync();
 
             return Ok(new { Count = dataList.Count() });
+        }
+
+        [HttpDelete("machine-wise/sheet")]
+        [PeeVee.API.Attributes.PagePermission("Machine Wise Report")]
+        public async Task<IActionResult> DeleteMachineWiseSheet([FromQuery] DateOnly date)
+        {
+            var existing = await _context.MachineProductionData
+                .Where(d => d.Date == date)
+                .ToListAsync();
+
+            if (!existing.Any()) return NotFound("No records found for the specified date.");
+
+            _context.MachineProductionData.RemoveRange(existing);
+            await _context.SaveChangesAsync();
+
+            await _audit.LogAsync(
+                "Delete",
+                $"Deleted {existing.Count} records for Date: {date}"
+            );
+
+            return Ok(new { Message = $"Deleted {existing.Count} records successfully." });
         }
 
         // Detention
@@ -2593,6 +2638,27 @@ namespace PeeVee.API.Controllers
             await _detentionRepo.SaveChangesAsync();
 
             return Ok(new { Count = dataList.Count() });
+        }
+
+        [HttpDelete("detentions/sheet")]
+        [PeeVee.API.Attributes.PagePermission("Detention Report")]
+        public async Task<IActionResult> DeleteDetentionSheet([FromQuery] DateOnly date, [FromQuery] string shift)
+        {
+            var existing = await _context.DetentionData
+                .Where(d => d.Date == date && (shift == "All" || d.Shift == shift))
+                .ToListAsync();
+
+            if (!existing.Any()) return NotFound("No records found for the specified date and shift.");
+
+            _context.DetentionData.RemoveRange(existing);
+            await _context.SaveChangesAsync();
+
+            await _audit.LogAsync(
+                "Delete",
+                $"Deleted {existing.Count} records for Date: {date}, Shift: {shift}"
+            );
+
+            return Ok(new { Message = $"Deleted {existing.Count} records successfully." });
         }
 
         [HttpPut("knotting-gaitting/{id}")]

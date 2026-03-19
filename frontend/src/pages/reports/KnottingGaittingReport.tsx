@@ -308,6 +308,35 @@ export default function KnottingGaittingReport() {
     setIsEditOpen(true);
   };
 
+  const handleDeleteSheet = async () => {
+    if (shift === "All") {
+      toast.error("Please select a specific shift to delete sheet data.");
+      return;
+    }
+
+    const dateStr = format(date, 'yyyy-MM-dd');
+    if (!confirm(`Are you sure you want to delete ALL data for Date: ${dateStr} and Shift: ${shift}? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await api.delete(`/api/Reports/knotting-gaitting/sheet?date=${dateStr}&shift=${shift}`);
+      if (res.ok) {
+        toast.success("Sheet data deleted successfully");
+        fetchData();
+      } else {
+        const errorData = await res.json();
+        toast.error(errorData.message || "Failed to delete sheet data");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to delete sheet data");
+    } finally {
+      setLoading(false);
+    }
+  };
+
 
   // Chart Data (dynamically grouped by category)
   const chartData = useMemo(() => {
@@ -693,6 +722,11 @@ export default function KnottingGaittingReport() {
           />
 
           <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
+            {filterMode === 'current' && (
+              <Button variant="destructive" size="sm" onClick={handleDeleteSheet} disabled={!canWrite} className="whitespace-nowrap">
+                <Trash2 className="h-4 w-4 mr-2" /> Delete Sheet
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
               <Upload className="h-4 w-4 mr-2" /> Import Excel
             </Button>
