@@ -140,7 +140,7 @@ export default function MachineWiseReport() {
   // ... existing print/import/add handlers ...
 
   const handlePrint = () => handlePrintReport({
-    title: 'Machine Production Report',
+    title: 'Sizing & Warping Production',
     dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
   });
 
@@ -305,7 +305,7 @@ export default function MachineWiseReport() {
 
   return (
     <ReportContainer
-      title="Machine Production Report"
+      title="Sizing & Warping Production"
       description={`Production details per machine • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
@@ -512,7 +512,7 @@ export default function MachineWiseReport() {
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
         onUpload={handleImport}
-        title="Import Machine Production Data"
+        title="Import Sizing & Warping Production Data"
         sampleFileLink="/templates/Machine_Wise_Template.xlsx"
         expectedColumns={['date', 'machineName', 'shiftA', 'shiftB', 'shiftC', 'remarks']}
         validationRules={[

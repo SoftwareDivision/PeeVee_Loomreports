@@ -1440,7 +1440,7 @@ namespace PeeVee.API.Controllers
         }
 
         // ─────────────────────────────────────────────
-        //  4. Machine Production Report (Machine-wise)
+        //  4. Sizing & Warping Production (Machine-wise)
         //  Source: MachineProductionData Table
         // ─────────────────────────────────────────────
         [HttpGet("machine-wise")]

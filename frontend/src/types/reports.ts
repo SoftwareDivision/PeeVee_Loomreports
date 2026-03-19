@@ -24,7 +24,7 @@ export const CORE_REPORTS: ReportDefinition[] = [
   { id: 'group-wise', title: 'Group-wise Report', shortTitle: 'Group-wise', href: '/reports/group-wise', icon: 'Users', category: 'core', requiredPermission: 'view:group-wise' },
   { id: 'e-shed-jacquard', title: 'E-Shed & Jacquard', shortTitle: 'E-Shed', href: '/reports/e-shed-jacquard', icon: 'Layers', category: 'core', requiredPermission: 'view:e-shed-jacquard' },
   { id: 'knotting-gaitting', title: 'Knotting and Gaitting', shortTitle: 'Knotting', href: '/reports/knotting-gaitting', icon: 'Link2', category: 'core', requiredPermission: 'view:knotting-gaitting' },
-  { id: 'machine-wise', title: 'Machine-wise Production', shortTitle: 'Machine-wise', href: '/reports/machine-wise', icon: 'Cpu', category: 'core', requiredPermission: 'view:machine-wise' },
+  { id: 'machine-wise', title: 'Sizing & Warping Production', shortTitle: 'Sizing & Warping', href: '/reports/machine-wise', icon: 'Cpu', category: 'core', requiredPermission: 'view:machine-wise' },
   { id: 'detentions', title: 'Detention Report', shortTitle: 'Detentions', href: '/reports/detentions', icon: 'Timer', category: 'core', requiredPermission: 'view:detentions' },
   { id: 'monthly-loom', title: 'Monthly Loom Production', shortTitle: 'Monthly Loom', href: '/reports/monthly-loom', icon: 'Factory', category: 'core', requiredPermission: 'view:monthly-loom' },
   { id: 'sort-production', title: 'Sort Production Report', shortTitle: 'Sort Prod', href: '/reports/sort-production', icon: 'Package', category: 'core', requiredPermission: 'view:sort-production' },
