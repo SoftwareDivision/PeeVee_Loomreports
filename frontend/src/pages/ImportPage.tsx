@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ExcelUpload } from '@/components/import/ExcelUpload';
 import { GlassCard } from '@/components/ui/glass-card';
-import { FileSpreadsheet, Info, CheckCircle2, Edit2, Save, X, Search, Loader2, ArrowLeft } from 'lucide-react';
+import { FileSpreadsheet, Info, CheckCircle2, Edit2, Save, X, Search, Loader2, ArrowLeft, Trash2 } from 'lucide-react';
 import type { ExcelImportResult, DailyProduction } from '@/types';
 import { toast } from 'sonner';
-import { getProductions, updateProduction } from '@/services/productionService';
+import { getProductions, updateProduction, deleteShiftData } from '@/services/productionService';
 import {
   Table,
   TableBody,
@@ -98,6 +98,28 @@ export default function ImportPage() {
     }
   };
 
+  const handleDeleteShift = async () => {
+    if (shiftFilter === 'all') {
+      toast.error('Please select a specific shift to delete.');
+      return;
+    }
+
+    if (!confirm(`Are you sure you want to delete all production data for ${dateFilter} Shift ${shiftFilter}? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await deleteShiftData(dateFilter, shiftFilter);
+      toast.success('Shift data deleted successfully');
+      await fetchProductions();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to delete shift data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleInputChange = (field: keyof DailyProduction, value: string | number) => {
     if (!editForm) return;
     setEditForm({ ...editForm, [field]: value });
@@ -154,20 +176,20 @@ export default function ImportPage() {
                 </div>
 
                 {/* Filters */}
-                <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto mt-4 sm:mt-0">
-                  <div className="flex-1 sm:flex-none">
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="min-w-[130px] sm:w-[150px]">
                     <Label htmlFor="date-filter" className="sr-only">Date</Label>
                     <Input
                       id="date-filter"
                       type="date"
                       value={dateFilter}
                       onChange={(e) => setDateFilter(e.target.value)}
-                      className="w-full sm:w-[150px]"
+                      className="h-9"
                     />
                   </div>
-                  <div className="flex-1 sm:flex-none">
+                  <div className="min-w-[100px] sm:w-[120px]">
                     <Select value={shiftFilter} onValueChange={setShiftFilter}>
-                      <SelectTrigger className="w-full sm:w-[100px]">
+                      <SelectTrigger className="h-9">
                         <SelectValue placeholder="Shift" />
                       </SelectTrigger>
                       <SelectContent>
@@ -178,9 +200,23 @@ export default function ImportPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <Button variant="outline" size="icon" className="shrink-0" onClick={fetchProductions} disabled={loading}>
-                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                  </Button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button variant="outline" size="sm" className="h-9 px-3" onClick={fetchProductions} disabled={loading}>
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Search className="h-4 w-4 mr-2" />}
+                      Search
+                    </Button>
+                    
+                    <Button 
+                      variant="destructive" 
+                      size="icon" 
+                      className="h-9 w-9 shrink-0" 
+                      onClick={handleDeleteShift} 
+                      disabled={loading || shiftFilter === 'all' || productions.length === 0}
+                      title="Delete all records for this date and shift"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
 

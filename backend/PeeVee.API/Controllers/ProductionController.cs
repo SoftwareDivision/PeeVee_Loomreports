@@ -386,22 +386,59 @@ namespace PeeVee.API.Controllers
             return NoContent();
         }
 
-        // DELETE: api/Production/{id}
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteProduction(int id)
+        // DELETE: api/Production/shift-data
+        [HttpDelete("shift-data")]
+        public async Task<IActionResult> DeleteShiftData([FromQuery] DateOnly date, [FromQuery] string shift)
         {
-            var production = await _context.DailyProduction.FindAsync(id);
-            if (production == null)
+            if (string.IsNullOrWhiteSpace(shift))
             {
-                return NotFound();
+                return BadRequest("Shift name is required.");
             }
 
-            _context.DailyProduction.Remove(production);
+            // 1. Delete production records
+            var productions = await _context.DailyProduction
+                .Where(p => p.ProductionDate == date && p.ShiftName == shift)
+                .ToListAsync();
+
+            if (!productions.Any())
+            {
+                return NotFound($"No production data found for {date} Shift {shift}.");
+            }
+
+            _context.DailyProduction.RemoveRange(productions);
+
+            // 2. Delete relevant import history to allow re-import
+            // Patterns: "DD.MM.YY X.csv" and "yyyy-MM-dd_Shift.xlsx"
+            var dateStrXlsx = date.ToString("yyyy-MM-dd");
+            var dateStrCsv = date.ToString("dd.MM.yy");
+            
+            var possibleFileNames = new List<string>
+            {
+                $"{dateStrXlsx}_{shift}.xlsx",
+                $"{dateStrXlsx}_{shift}.xls",
+                $"{dateStrCsv} {shift}.csv"
+            };
+
+            var historyToDelete = await _context.ImportHistories
+                .Where(h => possibleFileNames.Contains(h.FileName))
+                .ToListAsync();
+
+            if (historyToDelete.Any())
+            {
+                _context.ImportHistories.RemoveRange(historyToDelete);
+            }
+
             await _context.SaveChangesAsync();
 
-            await _audit.LogAsync("Delete", $"Deleted production record ID={id}, Loom={production.LoomNo}");
-            return NoContent();
+            await _audit.LogAsync("Delete", $"Deleted {productions.Count} production records for {date} Shift {shift} (and cleared matching import history)");
+            
+            return Ok(new { 
+                message = $"Deleted {productions.Count} records and cleared matching import history.",
+                clearedHistoryCount = historyToDelete.Count
+            });
         }
+
+        // DELETE: api/Production/{id}
 
         private bool ProductionExists(int id)
         {

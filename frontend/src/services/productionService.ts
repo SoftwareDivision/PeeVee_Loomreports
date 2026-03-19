@@ -109,3 +109,16 @@ export const updateProduction = async (id: number, data: DailyProduction): Promi
         throw new Error('Failed to update production record');
     }
 };
+
+export const deleteShiftData = async (date: string, shift: string): Promise<any> => {
+    const params = new URLSearchParams();
+    params.append('date', date);
+    params.append('shift', shift);
+
+    const response = await api.delete(`/api/Production/shift-data?${params.toString()}`);
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || 'Failed to delete shift data');
+    }
+    return await response.json();
+};
