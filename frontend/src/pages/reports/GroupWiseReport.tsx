@@ -820,7 +820,7 @@ export default function GroupWiseReport() {
         {/* Groups Grid - 3 Groups per row in landscape for vertical space optimization */}
         <div className="grid grid-cols-3 gap-x-1 gap-y-1">
           {data?.groups.map((group, idx) => (
-            <div key={group.groupId || idx} className="break-inside-avoid grid grid-cols-2 gap-0.5 border border-black/20 p-0.5 relative">
+            <div key={group.groupId || idx} className="grid grid-cols-2 gap-0.5 border border-black/20 p-0.5 relative">
               <div className="absolute top-[-4px] left-1 bg-white px-1 print-text font-bold z-10 border border-black leading-none">
                 {group.groupName} ({group.loomRanges})
               </div>

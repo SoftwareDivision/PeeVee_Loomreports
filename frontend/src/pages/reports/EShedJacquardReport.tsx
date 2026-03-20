@@ -489,7 +489,7 @@ export default function EShedJacquardReport() {
             </button>
 
             {filteredGroups.filter(g => g.groupName === selectedGroupName).map((group, idx) => (
-              <GlassCard key={idx} className="p-0 overflow-hidden border border-slate-300 dark:border-slate-700 shadow-sm print:break-inside-avoid">
+              <GlassCard key={idx} className="p-0 overflow-hidden border border-slate-300 dark:border-slate-700 shadow-sm">
                 {/* Header */}
                 <div className="bg-slate-100 dark:bg-slate-800 px-4 py-3 border-b border-slate-300 dark:border-slate-700 flex justify-between items-center">
                   <h3 className="font-bold text-lg text-slate-800 dark:text-slate-100">{group.groupName}</h3>
@@ -830,7 +830,7 @@ export default function EShedJacquardReport() {
         {/* Groups Grid - 1 Group per row sequentially */}
         <div className="flex flex-col gap-4 mt-2">
           {filteredGroups.map((group, idx) => (
-            <div key={idx} className="break-inside-avoid border border-black/20 p-2 relative">
+            <div key={idx} className="border border-black/20 p-2 relative">
               <div className="absolute top-[-10px] left-2 bg-white px-2 print-text font-bold z-10 border border-black text-sm">
                 {group.groupName} ({group.loomRanges})
               </div>

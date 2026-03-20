@@ -438,7 +438,7 @@ export default function MachineWiseReport() {
                 </div>
 
                 {/* Print View Table (Simple Formal Format) */}
-                <div className="hidden print:block break-inside-avoid">
+                <div className="hidden print:block">
                   <table className="print-table print-text">
                     <thead>
                       <tr className="bg-gray-100 uppercase font-bold">

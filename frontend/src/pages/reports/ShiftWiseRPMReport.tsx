@@ -313,7 +313,7 @@ export default function ShiftWiseRPMReport() {
 
           <div className="hidden print:block space-y-6">
             {groupedData.map((group) => (
-              <div key={group.groupName} className="break-inside-avoid space-y-2">
+              <div key={group.groupName} className="space-y-2">
                 <h3 className="text-xs font-bold uppercase border-b border-black pb-1">
                   {group.groupName} {group.loomRanges && `(${group.loomRanges})`}
                 </h3>
@@ -363,7 +363,7 @@ export default function ShiftWiseRPMReport() {
               </div>
             ))}
 
-            <div className="mt-4 break-inside-avoid">
+            <div className="mt-4">
               <table className="print-table print-text">
                 <tfoot>
                   <tr className="bg-gray-100 font-bold">

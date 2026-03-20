@@ -341,7 +341,7 @@ export default function MonthlyLoomReport() {
                 const colData = filteredData.slice(colIdx * itemsPerCol, (colIdx + 1) * itemsPerCol);
 
                 return (
-                  <div key={colIdx} className="space-y-0 break-inside-avoid">
+                  <div key={colIdx} className="space-y-0">
                     <table className="print-table print-text">
                       <thead>
                         <tr className="bg-gray-100 font-bold">

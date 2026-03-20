@@ -189,7 +189,7 @@ export default function SortWiseProductionReport() {
             />
           </div>
 
-          <div className="hidden print:block break-inside-avoid">
+          <div className="hidden print:block">
             <table className="print-table print-text">
               <thead>
                 <tr className="bg-gray-100 font-bold uppercase">
