@@ -104,37 +104,82 @@ namespace PeeVee.API.Controllers
 
             try
             {
-                // Avoid duplicates by SortNo (case-insensitive check)
-                var existingSortNos = await _context.SortMaster
-                    .Select(s => s.SortNo)
+                // Get all incoming SortNos
+                var incomingSortNos = sorts.Select(s => s.SortNo).ToList();
+
+                // Get existing sorts that match the incoming SortNos
+                var existingSorts = await _context.SortMaster
+                    .Where(s => incomingSortNos.Contains(s.SortNo))
                     .ToListAsync();
-                
-                var existingSortsSet = new HashSet<string>(existingSortNos, StringComparer.OrdinalIgnoreCase);
 
-                var newSorts = sorts
-                    .GroupBy(s => s.SortNo, StringComparer.OrdinalIgnoreCase) // handle client-side duplicates
-                    .Select(g => g.First())
-                    .Where(s => !existingSortsSet.Contains(s.SortNo))
-                    .ToList();
+                var existingMap = existingSorts.ToDictionary(s => s.SortNo, s => s, StringComparer.OrdinalIgnoreCase);
 
-                if (newSorts.Any())
+                int updatedCount = 0;
+                int addedCount = 0;
+
+                foreach (var incoming in sorts)
                 {
-                    _context.SortMaster.AddRange(newSorts);
-                    await _context.SaveChangesAsync();
+                    if (string.IsNullOrWhiteSpace(incoming.SortNo)) continue;
+
+                    if (existingMap.TryGetValue(incoming.SortNo, out var existing))
+                    {
+                        // Update existing (mapping all fields except primary key)
+                        existing.WarpCount1 = incoming.WarpCount1;
+                        existing.WarpYarnType1 = incoming.WarpYarnType1;
+                        existing.WarpMaterial1 = incoming.WarpMaterial1;
+                        existing.WarpBlendPer1 = incoming.WarpBlendPer1;
+                        existing.WarpCount2 = incoming.WarpCount2;
+                        existing.WarpYarnType2 = incoming.WarpYarnType2;
+                        existing.WarpMaterial2 = incoming.WarpMaterial2;
+                        existing.WarpBlendPer2 = incoming.WarpBlendPer2;
+                        existing.WeftCount1 = incoming.WeftCount1;
+                        existing.WeftYarnType1 = incoming.WeftYarnType1;
+                        existing.WeftMaterial1 = incoming.WeftMaterial1;
+                        existing.WeftBlendPer1 = incoming.WeftBlendPer1;
+                        existing.WeftCount2 = incoming.WeftCount2;
+                        existing.WeftYarnType2 = incoming.WeftYarnType2;
+                        existing.WeftMaterial2 = incoming.WeftMaterial2;
+                        existing.WeftBlendPer2 = incoming.WeftBlendPer2;
+                        existing.WeftCount3 = incoming.WeftCount3;
+                        existing.WeftYarnType3 = incoming.WeftYarnType3;
+                        existing.WeftMaterial3 = incoming.WeftMaterial3;
+                        existing.WeftBlendPer3 = incoming.WeftBlendPer3;
+                        existing.EndsInch1 = incoming.EndsInch1;
+                        existing.EndsInch2 = incoming.EndsInch2;
+                        existing.ReedCount = incoming.ReedCount;
+                        existing.NoOfEndsDent = incoming.NoOfEndsDent;
+                        existing.PicksInch1 = incoming.PicksInch1;
+                        existing.PicksInch2 = incoming.PicksInch2;
+                        existing.PicksInch3 = incoming.PicksInch3;
+                        existing.ReedSpace = incoming.ReedSpace;
+                        existing.Weave = incoming.Weave;
+                        existing.Direction = incoming.Direction;
+                        existing.UnsizedGlm = incoming.UnsizedGlm;
+                        existing.UnsizedGsm = incoming.UnsizedGsm;
+                        existing.HsnCode = incoming.HsnCode;
+                        existing.Remarks = incoming.Remarks;
+                        
+                        updatedCount++;
+                    }
+                        // Add new
+                        incoming.SortId = 0;
+                        _context.SortMaster.Add(incoming);
+                        addedCount++;
                 }
 
-                if (newSorts.Any())
-                    await _audit.LogAsync("Import", $"Bulk imported {newSorts.Count} sorts");
-                return Ok(new { count = newSorts.Count, message = $"Imported {newSorts.Count} sorts" });
+                await _context.SaveChangesAsync();
+                await _audit.LogAsync("Import", $"Bulk import for sorts: {addedCount} added, {updatedCount} updated");
+
+                return Ok(new { 
+                    added = addedCount, 
+                    updated = updatedCount, 
+                    count = addedCount + updatedCount,
+                    message = $"Successfully processed {addedCount + updatedCount} sorts ({addedCount} new, {updatedCount} updated)." 
+                });
             }
             catch (Exception ex)
             {
-                // Log the exception
                 Console.WriteLine($"Error importing Sort Masters: {ex.Message}");
-                if (ex.InnerException != null)
-                {
-                    Console.WriteLine($"Inner Exception: {ex.InnerException.Message}");
-                }
                 return StatusCode(500, $"Internal server error: {ex.Message}");
             }
         }

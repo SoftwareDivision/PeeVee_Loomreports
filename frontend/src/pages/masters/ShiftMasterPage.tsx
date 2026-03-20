@@ -179,6 +179,29 @@ export default function ShiftMasterPage() {
 
     const totalPages = Math.ceil(filteredShifts.length / itemsPerPage);
 
+    const handleDownloadTemplate = () => {
+        const templateData = [
+            {
+                'Shift Name': 'A',
+                'Start Time': '08:00:00',
+                'End Time': '16:00:00',
+                'Break Duration': '30'
+            }
+        ];
+
+        exportToExcel({
+            data: templateData,
+            columns: [
+                { key: 'Shift Name', header: 'Shift Name' },
+                { key: 'Start Time', header: 'Start Time' },
+                { key: 'End Time', header: 'End Time' },
+                { key: 'Break Duration', header: 'Break Duration' },
+            ],
+            filename: 'shift-master-template',
+            sheetName: 'Template'
+        });
+    };
+
     const handleExport = () => {
         if (!filteredShifts.length) return;
         exportToExcel({
@@ -357,6 +380,7 @@ export default function ShiftMasterPage() {
                                 handleImportConfirm(data);
                                 setIsImportOpen(false);
                             }}
+                            onDownloadSample={handleDownloadTemplate}
                             title="Import Shift Master"
                         />
                     </div>

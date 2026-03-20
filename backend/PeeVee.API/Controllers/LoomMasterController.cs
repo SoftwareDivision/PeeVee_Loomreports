@@ -123,19 +123,42 @@ namespace PeeVee.API.Controllers
             // Filter duplicates in the incoming list based on LoomNo
             looms = looms.GroupBy(l => l.LoomNo).Select(g => g.First()).ToList();
 
-            var existingLoomNos = await _context.LoomMaster.Select(l => l.LoomNo).ToListAsync();
-            var newLooms = looms.Where(l => !existingLoomNos.Contains(l.LoomNo)).ToList();
+            var existingLooms = await _context.LoomMaster.ToListAsync();
+            int addedCount = 0;
+            int updatedCount = 0;
 
-            if (newLooms.Any())
+            foreach (var loom in looms)
             {
-                _context.LoomMaster.AddRange(newLooms);
-                await _context.SaveChangesAsync();
+                var existing = existingLooms.FirstOrDefault(l => l.LoomNo == loom.LoomNo);
+                if (existing != null)
+                {
+                    // Update existing
+                    existing.NoOfFrames = loom.NoOfFrames;
+                    existing.Ags = loom.Ags;
+                    existing.LoomType = loom.LoomType;
+                    existing.LoomWidth = loom.LoomWidth;
+                    existing.WvgShed = loom.WvgShed;
+                    _context.Entry(existing).State = EntityState.Modified;
+                    updatedCount++;
+                }
+                else
+                {
+                    // Add new
+                    loom.LoomId = 0;
+                    _context.LoomMaster.Add(loom);
+                    addedCount++;
+                }
             }
 
-            if (newLooms.Any())
-                await _audit.LogAsync("Import", $"Bulk imported {newLooms.Count} looms");
+            await _context.SaveChangesAsync();
+
+            await _audit.LogAsync("Import", $"Bulk import: Added {addedCount}, Updated {updatedCount} looms");
             
-            return Ok(new { count = newLooms.Count, message = $"Successfully imported {newLooms.Count} looms" });
+            return Ok(new { 
+                addedCount, 
+                updatedCount, 
+                message = $"Successfully processed {looms.Count} records. (Added: {addedCount}, Updated: {updatedCount})" 
+            });
         }
 
         private bool LoomMasterExists(int id)

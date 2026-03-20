@@ -1,6 +1,6 @@
 import { useCallback, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Upload, FileSpreadsheet, X, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Upload, FileSpreadsheet, X, CheckCircle2, AlertCircle, Download } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -9,10 +9,11 @@ import { MasterImportResult } from '@/types/masters';
 interface MasterExcelUploadProps<T> {
     onImport: (file: File) => Promise<MasterImportResult<T>>;
     onConfirm: (data: T[]) => void;
+    onDownloadSample?: () => void;
     title?: string;
 }
 
-export function MasterExcelUpload<T>({ onImport, onConfirm, title = "Import Data" }: MasterExcelUploadProps<T>) {
+export function MasterExcelUpload<T>({ onImport, onConfirm, onDownloadSample, title = "Import Data" }: MasterExcelUploadProps<T>) {
     const [isDragActive, setIsDragActive] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
     const [result, setResult] = useState<MasterImportResult<T> | null>(null);
@@ -90,6 +91,7 @@ export function MasterExcelUpload<T>({ onImport, onConfirm, title = "Import Data
     return (
         <div className="w-full">
             {!result ? (
+                <>
                 <div
                     className={cn(
                         'border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer',
@@ -122,6 +124,23 @@ export function MasterExcelUpload<T>({ onImport, onConfirm, title = "Import Data
                         </div>
                     )}
                 </div>
+                {onDownloadSample && (
+                    <div className="mt-4 flex justify-center">
+                        <Button
+                            variant="link"
+                            size="sm"
+                            className="text-primary hover:text-primary/80 flex items-center gap-2"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onDownloadSample();
+                            }}
+                        >
+                            <Download className="h-4 w-4" />
+                            Download Sample File
+                        </Button>
+                    </div>
+                )}
+                </>
             ) : (
                 <GlassCard className="p-4 space-y-4">
                     <div className="flex items-center justify-between">

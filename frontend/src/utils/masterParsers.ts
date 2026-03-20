@@ -77,12 +77,17 @@ async function parseMasterFile<T>(
 
 export async function parseLoomMaster(file: File): Promise<MasterImportResult<LoomMaster>> {
     const columnMap: Record<string, keyof LoomMaster> = {
-        'LoomNo.': 'loomNo',           // Matches "Loom No." -> "loomno."
-        'WvgShed': 'wvgShed',          // Matches "Wvg \r\nShed" -> "wvgshed"
-        'LoomType': 'loomType',        // Matches "Loom Type" -> "loomtype"
-        'LoomWidth(CM)': 'loomWidth',  // Matches "Loom\r\nWidth (CM)" -> "loomwidth(cm)"
-        'No.ofShaft': 'noOfFrames',    // Matches "No. of Shaft" -> "no.ofshaft"
-        'Ags': 'ags'                   // Matches "Ags" -> "ags"
+        'LoomId': 'loomId',
+        'NoOfFrames': 'noOfFrames',
+        'LoomNo': 'loomNo',
+        'Ags': 'ags',
+        'LoomType': 'loomType',
+        'LoomWidth': 'loomWidth',
+        'WvgShed': 'wvgShed',
+        // Support legacy/alternative names too
+        'LoomNo.': 'loomNo',
+        'LoomWidth(CM)': 'loomWidth',
+        'No.ofShaft': 'noOfFrames',
     };
 
     return parseMasterFile<LoomMaster>(file, columnMap, (row) => {

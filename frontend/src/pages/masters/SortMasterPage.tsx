@@ -235,6 +235,56 @@ export default function SortMasterPage() {
         });
     };
 
+    const handleDownloadTemplate = () => {
+        const templateData = [
+            {
+                'SortId': '1',
+                'SortNo': 'JQVF1209',
+                'WarpCount1': '60',
+                'WarpYarnType1': 'cw compact',
+                'WarpMaterial1': 'COTTON',
+                'WarpBlendPer1': '1',
+                'WarpCount2': '',
+                'WarpYarnType2': '',
+                'WarpMaterial2': '',
+                'WarpBlendPer2': '',
+                'WeftCount1': '97',
+                'WeftYarnType1': 'D Lycra',
+                'WeftMaterial1': 'Polyester',
+                'WeftBlendPer1': '1',
+                'WeftCount2': '',
+                'WeftYarnType2': '',
+                'WeftMaterial2': '',
+                'WeftBlendPer2': '',
+                'WeftCount3': '',
+                'WeftYarnType3': '',
+                'WeftMaterial3': '',
+                'WeftBlendPer3': '',
+                'EndsInch1': '144.00',
+                'EndsInch2': '',
+                'ReedCount': 'AS',
+                'NoOfEndsDent': 'SET PAPER',
+                'PicksInch1': '96.00',
+                'PicksInch2': '',
+                'PicksInch3': '',
+                'ReedSpace': '82',
+                'Weave': 'JACQUARD',
+                'Direction': '',
+                'UnsizedGlm': '212.73',
+                'UnsizedGsm': '106.29',
+                'HsnCode': '52111290',
+                'Remarks': 'WITHOUT MONOGRAM SELVEDGE'
+            }
+        ];
+
+        exportToExcel({
+            data: templateData,
+            columns: Object.keys(templateData[0]).map(key => ({ key, header: key })),
+            filename: 'sort-master-template',
+            sheetName: 'Template'
+        });
+    };
+
     const handlePrint = () => handlePrintReport({
         title: 'Sort Master List',
         dateLabel: format(getUtcNow(), 'MMM d, yyyy'),
@@ -255,16 +305,14 @@ export default function SortMasterPage() {
                     <p className="text-muted-foreground">Manage fabric sorts and technical specifications</p>
                 </div>
                 <div className="flex gap-2">
-                    <Button
-                        variant="outline"
-                        onClick={() => checkPermission('edit', handleRefresh)}
+                    <Button variant="outline" onClick={() => checkPermission('edit', handleRefresh)}
                         disabled={isRefreshing}
                     >
                         <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                         {isRefreshing ? 'Refreshing...' : 'Refresh'}
                     </Button>
                     <Button variant="outline" onClick={() => checkPermission('edit', () => setIsImportOpen(true))}>
-                        <Upload className="mr-2 h-4 w-4" /> Import
+                        <Upload className="mr-2 h-4 w-4" /> Import/Update
                     </Button>
                     <Button variant="outline" onClick={handlePrint}>
                         <Printer className="mr-2 h-4 w-4" /> Print
@@ -448,7 +496,10 @@ export default function SortMasterPage() {
             <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
                 <DialogContent className="sm:max-w-[600px]">
                     <DialogHeader>
-                        <DialogTitle>Import Sort Master</DialogTitle>
+                        <DialogTitle>Import / Update Sort Master</DialogTitle>
+                        <p className="text-xs text-muted-foreground">
+                            Upload CSV/Excel file. Existing Sort Nos will be updated; new ones will be added.
+                        </p>
                     </DialogHeader>
                     <div className="py-4">
                         <MasterExcelUpload
@@ -457,6 +508,7 @@ export default function SortMasterPage() {
                                 handleImportConfirm(data);
                                 setIsImportOpen(false);
                             }}
+                            onDownloadSample={handleDownloadTemplate}
                             title="Import Sort Master"
                         />
                     </div>

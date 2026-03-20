@@ -112,6 +112,7 @@ namespace PeeVee.API.Controllers
                 {
                     if (!existingSet.Contains(shift.ShiftName))
                     {
+                        shift.ShiftId = 0;
                         newShifts.Add(shift);
                         existingSet.Add(shift.ShiftName);
                     }
