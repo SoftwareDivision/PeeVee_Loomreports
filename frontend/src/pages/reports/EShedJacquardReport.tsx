@@ -114,6 +114,14 @@ export default function EShedJacquardReport() {
   const [plantEditing, setPlantEditing] = useState(false);
   const [plantTodayDraft, setPlantTodayDraft] = useState<number>(0);
   const [plantUpToDateDraft, setPlantUpToDateDraft] = useState<number>(0);
+  
+  const formatMinsToTime = (minsStr: string) => {
+    const mins = parseInt(minsStr, 10);
+    if (isNaN(mins)) return minsStr;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -561,8 +569,8 @@ export default function EShedJacquardReport() {
                           {group.detentions?.filter(m => !m.excludeFromTotal).map((d, i) => (
                             <tr key={i} className="hover:bg-muted/5 transition-colors">
                               <td className="px-3 py-2 font-medium text-foreground">{d.reason}</td>
-                              <td className="px-3 py-2 text-right font-mono text-rose-600 dark:text-rose-400">{d.today}</td>
-                              <td className="px-3 py-2 text-right font-mono text-slate-500">{d.upToDate}</td>
+                              <td className="px-3 py-2 text-right font-mono text-rose-600 dark:text-rose-400">{formatMinsToTime(d.today)}</td>
+                              <td className="px-3 py-2 text-right font-mono text-slate-500">{formatMinsToTime(d.upToDate)}</td>
                             </tr>
                           ))}
 
@@ -575,7 +583,7 @@ export default function EShedJacquardReport() {
                                   const val = parseInt(curr[key] || "0", 10);
                                   return acc + (isNaN(val) ? 0 : val);
                                 }, 0);
-                              return totalMinutes.toString();
+                              return formatMinsToTime(totalMinutes.toString());
                             };
 
                             return (
@@ -984,15 +992,21 @@ export default function EShedJacquardReport() {
                       {group.detentions.filter(m => !m.excludeFromTotal).map((d, i) => (
                         <tr key={i}>
                           <td>{d.reason}</td>
-                          <td className="text-right">{d.today}</td>
-                          <td className="text-right">{d.upToDate}</td>
+                          <td className="text-right">{formatMinsToTime(d.today)}</td>
+                          <td className="text-right">{formatMinsToTime(d.upToDate)}</td>
                         </tr>
                       ))}
                       {group.detentions.some(m => !m.excludeFromTotal) && (
                         <tr className="bg-gray-100 font-bold">
                           <td>Total</td>
-                          <td className="text-right">{group.detentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.today || "0", 10)), 0)}</td>
-                          <td className="text-right">{group.detentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.upToDate || "0", 10)), 0)}</td>
+                          <td className="text-right">{(() => {
+                            const total = group.detentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.today || "0", 10)), 0);
+                            return formatMinsToTime(total.toString());
+                          })()}</td>
+                          <td className="text-right">{(() => {
+                            const total = group.detentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.upToDate || "0", 10)), 0);
+                            return formatMinsToTime(total.toString());
+                          })()}</td>
                         </tr>
                       )}
                       {group.detentions.filter(m => m.excludeFromTotal).map((m, i) => (

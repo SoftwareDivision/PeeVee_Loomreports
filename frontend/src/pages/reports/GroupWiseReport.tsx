@@ -226,6 +226,15 @@ export default function GroupWiseReport() {
     } catch { toast.error('Error saving plant units'); }
   };
 
+  // Helper to format minutes (string or number) to HH:mm
+  const formatMinsToTime = (mins: string | number) => {
+    const totalMins = typeof mins === 'string' ? parseInt(mins, 10) : mins;
+    if (isNaN(totalMins)) return mins;
+    const h = Math.floor(totalMins / 60);
+    const m = totalMins % 60;
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+  };
+
   // Calculate dynamic chart width: 80px per bar group, minimum 600px
   const BAR_GROUP_WIDTH = 80;
   const MIN_CHART_WIDTH = 600;
@@ -464,8 +473,8 @@ export default function GroupWiseReport() {
                     {data?.majorDetentions.filter(m => !m.excludeFromTotal).map((m, i) => (
                       <tr key={i} className="hover:bg-muted/5 transition-colors">
                         <td className="px-3 py-2 font-medium text-foreground">{m.reason}</td>
-                        <td className="px-3 py-2 text-right font-mono text-rose-600 dark:text-rose-400">{m.today}</td>
-                        <td className="px-3 py-2 text-right font-mono text-muted-foreground">{m.upToDate}</td>
+                        <td className="px-3 py-2 text-right font-mono text-rose-600 dark:text-rose-400">{formatMinsToTime(m.today)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-muted-foreground">{formatMinsToTime(m.upToDate)}</td>
                       </tr>
                     ))}
 
@@ -478,7 +487,7 @@ export default function GroupWiseReport() {
                             const val = parseInt(curr[key] || "0", 10);
                             return acc + (isNaN(val) ? 0 : val);
                           }, 0);
-                        return totalMinutes.toString();
+                        return formatMinsToTime(totalMinutes);
                       };
 
                       return (
@@ -750,14 +759,18 @@ export default function GroupWiseReport() {
               {data?.majorDetentions.filter(m => !m.excludeFromTotal).map((m, i) => (
                 <tr key={i}>
                   <td className="">{m.reason}</td>
-                  <td className="text-right">{m.today}</td>
-                  <td className="text-right">{m.upToDate}</td>
+                  <td className="text-right">{formatMinsToTime(m.today)}</td>
+                  <td className="text-right">{formatMinsToTime(m.upToDate)}</td>
                 </tr>
               ))}
               <tr className="bg-gray-100 font-bold">
                 <td className="">Total</td>
-                <td className="text-right">{data?.majorDetentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.today) || 0), 0)}</td>
-                <td className="text-right">{data?.majorDetentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.upToDate) || 0), 0)}</td>
+                <td className="text-right">
+                  {formatMinsToTime(data?.majorDetentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.today) || 0), 0) || 0)}
+                </td>
+                <td className="text-right">
+                  {formatMinsToTime(data?.majorDetentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.upToDate) || 0), 0) || 0)}
+                </td>
               </tr>
             </tbody>
           </table>

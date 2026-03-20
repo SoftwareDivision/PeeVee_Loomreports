@@ -679,10 +679,18 @@ namespace PeeVee.API.Controllers
                         
                     int numberOfLoomsInGroup = groupLoomRanges.Count;
                     
-                    decimal totalGroupMinsToday = groupReasonMinsToday[group.GroupId].Values.Sum();
-                    decimal totalGroupMinsMtd = groupReasonMinsMtd[group.GroupId].Values.Sum();
+                    var totalingReasonIds = distinctReasons.Where(r => !r.ExcludeFromTotal).Select(r => r.Id).ToList();
+                    var excludedReasonIds = distinctReasons.Where(r => r.ExcludeFromTotal).Select(r => r.Id).ToList();
+
+                    decimal totalGroupMinsToday = groupReasonMinsToday[group.GroupId]
+                        .Where(kvp => totalingReasonIds.Contains(kvp.Key))
+                        .Sum(kvp => kvp.Value);
+                        
+                    decimal totalGroupMinsMtd = groupReasonMinsMtd[group.GroupId]
+                        .Where(kvp => totalingReasonIds.Contains(kvp.Key))
+                        .Sum(kvp => kvp.Value);
                     
-                    // Apply formula to the TOTAL group minutes
+                    // Apply formula ONLY to the TOTAL group minutes of totaling reasons
                     decimal groupPointsToday = 0;
                     decimal groupPointsMtd = 0;
                     
@@ -708,17 +716,24 @@ namespace PeeVee.API.Controllers
                         groupPointsMtd = totalGroupMinsMtd;
                     }
                     
-                    // Distribute proportionately back to the reasons for this group
-                    foreach(var reason in distinctReasons)
+                    // Distribute proportionately back to the totaling reasons
+                    foreach(var reasonId in totalingReasonIds)
                     {
-                        decimal rMinsToday = groupReasonMinsToday[group.GroupId][reason.Id];
-                        decimal rMinsMtd = groupReasonMinsMtd[group.GroupId][reason.Id];
+                        decimal rMinsToday = groupReasonMinsToday[group.GroupId][reasonId];
+                        decimal rMinsMtd = groupReasonMinsMtd[group.GroupId][reasonId];
                         
                         if (totalGroupMinsToday > 0)
-                            reasonTotalPointsToday[reason.Id] += groupPointsToday * (rMinsToday / totalGroupMinsToday);
+                            reasonTotalPointsToday[reasonId] += groupPointsToday * (rMinsToday / totalGroupMinsToday);
                             
                         if (totalGroupMinsMtd > 0)
-                            reasonTotalPointsMtd[reason.Id] += groupPointsMtd * (rMinsMtd / totalGroupMinsMtd);
+                            reasonTotalPointsMtd[reasonId] += groupPointsMtd * (rMinsMtd / totalGroupMinsMtd);
+                    }
+
+                    // For excluded reasons, just add raw sums (just add and show sum)
+                    foreach(var reasonId in excludedReasonIds)
+                    {
+                        reasonTotalPointsToday[reasonId] += groupReasonMinsToday[group.GroupId][reasonId];
+                        reasonTotalPointsMtd[reasonId] += groupReasonMinsMtd[group.GroupId][reasonId];
                     }
                 }
                 
@@ -1208,12 +1223,15 @@ namespace PeeVee.API.Controllers
                     return roundedMins.ToString("0");
                 }
                 
+                var totalingReasonIds = distinctReasons.Where(r => !r.ExcludeFromTotal).Select(r => r.Id).ToList();
+                var excludedReasonIds = distinctReasons.Where(r => r.ExcludeFromTotal).Select(r => r.Id).ToList();
+
                 decimal totalGroupMinsToday = (decimal)majDetTodayTop
-                    .Where(d => string.Equals(d.LoomType, type, StringComparison.OrdinalIgnoreCase))
+                    .Where(d => string.Equals(d.LoomType, type, StringComparison.OrdinalIgnoreCase) && totalingReasonIds.Contains(d.DetentionReasonId))
                     .Sum(d => d.Minutes);
                     
                 decimal totalGroupMinsMtd = (decimal)majDetMtdTop
-                    .Where(d => string.Equals(d.LoomType, type, StringComparison.OrdinalIgnoreCase))
+                    .Where(d => string.Equals(d.LoomType, type, StringComparison.OrdinalIgnoreCase) && totalingReasonIds.Contains(d.DetentionReasonId))
                     .Sum(d => d.Minutes);
                     
                 decimal groupPointsToday = 0;
@@ -1243,25 +1261,46 @@ namespace PeeVee.API.Controllers
                     groupPointsMtd = totalGroupMinsMtd;
                 }
 
-                foreach (var reason in distinctReasons)
+                foreach (var reasonId in totalingReasonIds)
                 {
                     decimal reasonMinsToday = (decimal)majDetTodayTop
-                        .Where(d => string.Equals(d.LoomType, type, StringComparison.OrdinalIgnoreCase) && d.DetentionReasonId == reason.Id)
+                        .Where(d => string.Equals(d.LoomType, type, StringComparison.OrdinalIgnoreCase) && d.DetentionReasonId == reasonId)
                         .Sum(d => d.Minutes);
                         
                     decimal reasonMinsMtd = (decimal)majDetMtdTop
-                        .Where(d => string.Equals(d.LoomType, type, StringComparison.OrdinalIgnoreCase) && d.DetentionReasonId == reason.Id)
+                        .Where(d => string.Equals(d.LoomType, type, StringComparison.OrdinalIgnoreCase) && d.DetentionReasonId == reasonId)
                         .Sum(d => d.Minutes);
 
                     decimal todayWeightedSum = totalGroupMinsToday > 0 ? groupPointsToday * (reasonMinsToday / totalGroupMinsToday) : 0;
                     decimal mtdWeightedSum = totalGroupMinsMtd > 0 ? groupPointsMtd * (reasonMinsMtd / totalGroupMinsMtd) : 0;
 
+                    var reasonObj = distinctReasons.First(r => r.Id == reasonId);
                     groupDetentions.Add(new DetentionSummaryMetricDto
                     {
-                        Reason = reason.ReasonName, // Use dynamic name
+                        Reason = reasonObj.ReasonName,
                         Today = FormatTime(todayWeightedSum),
                         UpToDate = FormatTime(mtdWeightedSum),
-                        ExcludeFromTotal = reason.ExcludeFromTotal
+                        ExcludeFromTotal = false
+                    });
+                }
+
+                foreach (var reasonId in excludedReasonIds)
+                {
+                    decimal reasonMinsToday = (decimal)majDetTodayTop
+                        .Where(d => string.Equals(d.LoomType, type, StringComparison.OrdinalIgnoreCase) && d.DetentionReasonId == reasonId)
+                        .Sum(d => d.Minutes);
+                        
+                    decimal reasonMinsMtd = (decimal)majDetMtdTop
+                        .Where(d => string.Equals(d.LoomType, type, StringComparison.OrdinalIgnoreCase) && d.DetentionReasonId == reasonId)
+                        .Sum(d => d.Minutes);
+
+                    var reasonObj = distinctReasons.First(r => r.Id == reasonId);
+                    groupDetentions.Add(new DetentionSummaryMetricDto
+                    {
+                        Reason = reasonObj.ReasonName,
+                        Today = FormatTime(reasonMinsToday),
+                        UpToDate = FormatTime(reasonMinsMtd),
+                        ExcludeFromTotal = true
                     });
                 }
 
