@@ -26,6 +26,16 @@ import {
 } from "@/components/ui/select";
 import { format } from 'date-fns';
 import { TablePagination } from '@/components/ui/table-pagination';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function ImportPage() {
   // Production Data State
@@ -41,6 +51,9 @@ export default function ImportPage() {
   // Editing State
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<DailyProduction | null>(null);
+
+  // Dialog State
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   const fetchProductions = async () => {
     try {
@@ -104,10 +117,10 @@ export default function ImportPage() {
       return;
     }
 
-    if (!confirm(`Are you sure you want to delete all production data for ${dateFilter} Shift ${shiftFilter}? This action cannot be undone.`)) {
-      return;
-    }
+    setShowDeleteDialog(true);
+  };
 
+  const confirmDeleteShift = async () => {
     try {
       setLoading(true);
       await deleteShiftData(dateFilter, shiftFilter);
@@ -117,6 +130,7 @@ export default function ImportPage() {
       toast.error(error instanceof Error ? error.message : 'Failed to delete shift data');
     } finally {
       setLoading(false);
+      setShowDeleteDialog(false);
     }
   };
 
@@ -432,6 +446,27 @@ export default function ImportPage() {
           </motion.div>
         </div>
       </div>
+
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete all production
+              data for <span className="font-semibold text-foreground">{dateFilter}</span>, Shift <span className="font-semibold text-foreground">{shiftFilter}</span>.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteShift}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

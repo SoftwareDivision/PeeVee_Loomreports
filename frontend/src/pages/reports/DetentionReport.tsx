@@ -15,6 +15,16 @@ import { DetentionForm } from '@/components/reports/forms/DetentionForm';
 import { DateRange } from 'react-day-picker';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface DetentionData {
   id: number;
@@ -57,6 +67,10 @@ export default function DetentionReport() {
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<DetentionData | null>(null);
+
+  // Deletion Dialog States
+  const [deleteEntryId, setDeleteEntryId] = useState<number | null>(null);
+  const [showDeleteSheetDialog, setShowDeleteSheetDialog] = useState(false);
 
   const { canAccessReport } = useAuth();
   const canWrite = canAccessReport('write:detention') || true;
@@ -239,10 +253,14 @@ export default function DetentionReport() {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure you want to delete this entry?")) return;
+  const handleDelete = (id: number) => {
+    setDeleteEntryId(id);
+  };
+
+  const confirmDeleteEntry = async () => {
+    if (!deleteEntryId) return;
     try {
-      const res = await api.delete(`/api/Reports/detentions/${id}`);
+      const res = await api.delete(`/api/Reports/detentions/${deleteEntryId}`);
       if (res.ok) {
         toast.success("Entry deleted successfully");
         fetchData();
@@ -252,6 +270,8 @@ export default function DetentionReport() {
     } catch (e) {
       console.error(e);
       toast.error("Failed to delete entry");
+    } finally {
+      setDeleteEntryId(null);
     }
   };
 
@@ -266,11 +286,11 @@ export default function DetentionReport() {
       return;
     }
 
-    const dateStr = format(date, 'yyyy-MM-dd');
-    if (!confirm(`Are you sure you want to delete ALL data for Date: ${dateStr} and Shift: ${shift}? This action cannot be undone.`)) {
-      return;
-    }
+    setShowDeleteSheetDialog(true);
+  };
 
+  const confirmDeleteSheet = async () => {
+    const dateStr = format(date, 'yyyy-MM-dd');
     try {
       setLoading(true);
       const res = await api.delete(`/api/Reports/detentions/sheet?date=${dateStr}&shift=${shift}`);
@@ -286,6 +306,7 @@ export default function DetentionReport() {
       toast.error("Failed to delete sheet data");
     } finally {
       setLoading(false);
+      setShowDeleteSheetDialog(false);
     }
   };
 
@@ -591,6 +612,50 @@ export default function DetentionReport() {
         initialData={editingEntry}
         onSubmit={handleUpdateEntry}
       />
+
+      {/* Delete Single Entry Confirmation */}
+      <AlertDialog open={deleteEntryId !== null} onOpenChange={(open) => !open && setDeleteEntryId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this detention entry. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteEntry}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Sheet Confirmation */}
+      <AlertDialog open={showDeleteSheetDialog} onOpenChange={setShowDeleteSheetDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Entire Sheet?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <span className="font-bold">ALL</span> detention records for 
+              Date: <span className="font-semibold text-foreground">{format(date, 'yyyy-MM-dd')}</span> and 
+              Shift: <span className="font-semibold text-foreground">{shift}</span>? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteSheet}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete Everything
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ReportContainer>
   );
 }
