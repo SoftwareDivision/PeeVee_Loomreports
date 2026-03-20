@@ -138,12 +138,12 @@ export default function DetentionReport() {
         { key: 'totalDetention', header: 'Total' },
         { key: 'remarks', header: 'Remarks' },
       ],
-      filename: `detention-report-${format(date, 'yyyy-MM-dd')}`,
+      filename: `monthly-detention-report-${format(date, 'yyyy-MM-dd')}`,
     });
   };
 
   const handlePrint = () => handlePrintReport({
-    title: 'Detention Report',
+    title: 'Monthly Detention Report',
     dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
     filters: { Shift: shift },
   });
@@ -397,8 +397,8 @@ export default function DetentionReport() {
 
   return (
     <ReportContainer
-      title="Detention Report"
-      description={`Daily activity log • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
+      title="Monthly Detention Report"
+      description={`Shift-wise detention analysis • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
