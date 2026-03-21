@@ -164,7 +164,7 @@ namespace PeeVee.API.Data
                     new FormulaMaster
                     {
                         Name = "TotalMajorDetention",
-                        Expression = "TotalMinutes - HandShortage - PowerFailure",
+                        Expression = "TotalMinutes - HandShortage",
                         EffectiveFrom = new DateTime(2000, 1, 1),
                         Description = "Calculate Major Detention Minutes excluding specific allowed detentions",
                         CreatedAt = DateTime.UtcNow
@@ -282,9 +282,6 @@ namespace PeeVee.API.Data
             try {
                 var reasons = new List<DetentionReason>
                 {
-                    new DetentionReason { ReasonName = "POWER FAILURE/TRIP", Sequence = 1, ExcludeFromTotal = false },
-                    new DetentionReason { ReasonName = "LABOUR SHORT", Sequence = 2, ExcludeFromTotal = false },
-                    new DetentionReason { ReasonName = "COMPRESSOR", Sequence = 3, ExcludeFromTotal = false },
                     new DetentionReason { ReasonName = "Hand Short(No of Looms Shift)", Sequence = 4, ExcludeFromTotal = true },
                     new DetentionReason { ReasonName = "No. of Power Failuers", Sequence = 5, ExcludeFromTotal = true }
                 };

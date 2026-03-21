@@ -62,14 +62,10 @@ namespace PeeVee.API.Controllers
             var todayDetQuery = _context.DetentionData.AsNoTracking()
                 .Where(d => d.Date == today);
             
-            if (!string.IsNullOrEmpty(shift))
-                todayDetQuery = todayDetQuery.Where(d => d.Shift == shift);
 
             var mtdDetQuery = _context.DetentionData.AsNoTracking()
                 .Where(d => d.Date >= monthStart && d.Date <= today);
 
-            if (!string.IsNullOrEmpty(shift))
-                mtdDetQuery = mtdDetQuery.Where(d => d.Shift == shift);
 
             // Execute queries sequentially due to EF Core concurrency limitations
             var todayData = await todayDataQuery.ToListAsync();
@@ -114,7 +110,7 @@ namespace PeeVee.API.Controllers
             }).ToList();
 
             var majorDetentionList = new List<MajorDetentionDto>();
-            var reasons = new[] { "ReedChange", "Electrical", "Maintenance", "General", "PowerFailure", "Compressor", "LabourShort", "Other" }; // Matches model property names roughly
+            var reasons = new[] { "ReedChange", "Electrical", "Maintenance", "Other" }; // Matches model property names roughly
 
             foreach (var reason in reasons)
             {
@@ -139,30 +135,6 @@ namespace PeeVee.API.Controllers
                     todayVal = todayDetentions.Sum(d => d.Maintenance ?? 0);
                     mtdVal = mtdDetentions.Sum(d => d.Maintenance ?? 0);
                     affectedLooms = todayDetentions.Where(d => d.Maintenance > 0).Select(d => d.LoomNo).Distinct().Count();
-                }
-                else if (reason == "General")
-                {
-                    todayVal = todayDetentions.Sum(d => d.General ?? 0);
-                    mtdVal = mtdDetentions.Sum(d => d.General ?? 0);
-                    affectedLooms = todayDetentions.Where(d => d.General > 0).Select(d => d.LoomNo).Distinct().Count();
-                }
-                else if (reason == "PowerFailure")
-                {
-                    todayVal = todayDetentions.Sum(d => d.PowerFailure ?? 0);
-                    mtdVal = mtdDetentions.Sum(d => d.PowerFailure ?? 0);
-                    affectedLooms = todayDetentions.Where(d => d.PowerFailure > 0).Select(d => d.LoomNo).Distinct().Count();
-                }
-                else if (reason == "Compressor")
-                {
-                    todayVal = todayDetentions.Sum(d => d.Compressor ?? 0);
-                    mtdVal = mtdDetentions.Sum(d => d.Compressor ?? 0);
-                    affectedLooms = todayDetentions.Where(d => d.Compressor > 0).Select(d => d.LoomNo).Distinct().Count();
-                }
-                else if (reason == "LabourShort")
-                {
-                    todayVal = todayDetentions.Sum(d => d.LabourShort ?? 0);
-                    mtdVal = mtdDetentions.Sum(d => d.LabourShort ?? 0);
-                    affectedLooms = todayDetentions.Where(d => d.LabourShort > 0).Select(d => d.LoomNo).Distinct().Count();
                 }
                 else if (reason == "Other")
                 {

@@ -12,17 +12,12 @@ import { Textarea } from "@/components/ui/textarea";
 
 const formSchema = z.object({
     date: z.string().min(1, "Date is required"),
-    shift: z.string().min(1, "Shift is required"),
     loomNo: z.string().min(1, "Loom No is required"),
     beamKnotting: z.string().transform(val => parseFloat(val) || 0),
     beamGaitting: z.string().transform(val => parseFloat(val) || 0),
     reedChange: z.string().transform(val => parseFloat(val) || 0),
     electrical: z.string().transform(val => parseFloat(val) || 0),
     maintenance: z.string().transform(val => parseFloat(val) || 0),
-    general: z.string().transform(val => parseFloat(val) || 0),
-    powerFailure: z.string().transform(val => parseFloat(val) || 0),
-    compressor: z.string().transform(val => parseFloat(val) || 0),
-    labourShort: z.string().transform(val => parseFloat(val) || 0),
     other: z.string().transform(val => parseFloat(val) || 0),
     remarks: z.string().optional(),
 });
@@ -41,17 +36,12 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
         resolver: zodResolver(formSchema),
         defaultValues: {
             date: format(new Date(), 'yyyy-MM-dd'),
-            shift: "A",
             loomNo: "",
             beamKnotting: 0,
             beamGaitting: 0,
             reedChange: 0,
             electrical: 0,
             maintenance: 0,
-            general: 0,
-            powerFailure: 0,
-            compressor: 0,
-            labourShort: 0,
             other: 0,
             remarks: "",
         },
@@ -68,27 +58,18 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
                     reedChange: String(initialData.reedChange),
                     electrical: String(initialData.electrical),
                     maintenance: String(initialData.maintenance),
-                    general: String(initialData.general),
-                    powerFailure: String(initialData.powerFailure),
-                    compressor: String(initialData.compressor),
-                    labourShort: String(initialData.labourShort),
                     other: String(initialData.other),
                     remarks: initialData.remarks || "",
                 });
             } else {
                 form.reset({
                     date: format(new Date(), 'yyyy-MM-dd'),
-                    shift: "A",
                     loomNo: "",
                     beamKnotting: 0,
                     beamGaitting: 0,
                     reedChange: 0,
                     electrical: 0,
                     maintenance: 0,
-                    general: 0,
-                    powerFailure: 0,
-                    compressor: 0,
-                    labourShort: 0,
                     other: 0,
                     remarks: "",
                 });
@@ -110,43 +91,19 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="date"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Date</FormLabel>
-                                        <FormControl>
-                                            <Input type="date" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="shift"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Shift</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select shift" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="A">Shift A</SelectItem>
-                                                <SelectItem value="B">Shift B</SelectItem>
-                                                <SelectItem value="C">Shift C</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
+                        <FormField
+                            control={form.control}
+                            name="date"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Date</FormLabel>
+                                    <FormControl>
+                                        <Input type="date" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
                         <FormField
                             control={form.control}
@@ -177,18 +134,6 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
                             )} />
                             <FormField control={form.control} name="maintenance" render={({ field }) => (
                                 <FormItem><FormLabel>Maintenance</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
-                            )} />
-                            <FormField control={form.control} name="general" render={({ field }) => (
-                                <FormItem><FormLabel>General</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
-                            )} />
-                            <FormField control={form.control} name="powerFailure" render={({ field }) => (
-                                <FormItem><FormLabel>Power Failure</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
-                            )} />
-                            <FormField control={form.control} name="compressor" render={({ field }) => (
-                                <FormItem><FormLabel>Compressor</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
-                            )} />
-                            <FormField control={form.control} name="labourShort" render={({ field }) => (
-                                <FormItem><FormLabel>Labour Short</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
                             )} />
                             <FormField control={form.control} name="other" render={({ field }) => (
                                 <FormItem><FormLabel>Other</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>

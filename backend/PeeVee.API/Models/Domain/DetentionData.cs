@@ -10,8 +10,6 @@ namespace PeeVee.API.Models.Domain
         [Required]
         public DateOnly Date { get; set; }
 
-        [Required]
-        public required string Shift { get; set; }
 
         [Required]
         public required string LoomNo { get; set; }
@@ -21,10 +19,6 @@ namespace PeeVee.API.Models.Domain
         public decimal? ReedChange { get; set; }
         public decimal? Electrical { get; set; }
         public decimal? Maintenance { get; set; }
-        public decimal? General { get; set; }
-        public decimal? PowerFailure { get; set; }
-        public decimal? Compressor { get; set; }
-        public decimal? LabourShort { get; set; }
         public decimal? Other { get; set; }
 
         public decimal TotalDetention { get; set; } // Calculated

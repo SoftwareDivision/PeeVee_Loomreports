@@ -114,9 +114,6 @@ namespace PeeVee.API.Migrations
                     b.Property<decimal?>("BeamKnotting")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<decimal?>("Compressor")
-                        .HasColumnType("decimal(18, 2)");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -126,14 +123,8 @@ namespace PeeVee.API.Migrations
                     b.Property<decimal?>("Electrical")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<decimal?>("General")
-                        .HasColumnType("decimal(18, 2)");
-
                     b.Property<bool>("IsManualEntry")
                         .HasColumnType("bit");
-
-                    b.Property<decimal?>("LabourShort")
-                        .HasColumnType("decimal(18, 2)");
 
                     b.Property<string>("LoomNo")
                         .IsRequired()
@@ -145,17 +136,10 @@ namespace PeeVee.API.Migrations
                     b.Property<decimal?>("Other")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<decimal?>("PowerFailure")
-                        .HasColumnType("decimal(18, 2)");
-
                     b.Property<decimal?>("ReedChange")
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<string>("Remarks")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Shift")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("TotalDetention")

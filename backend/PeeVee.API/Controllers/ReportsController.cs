@@ -216,10 +216,10 @@ namespace PeeVee.API.Controllers
                 var mtdProdData = await _productionRepo.ListAsync(mtdSpec);
 
                 // Fetch Detention Data for Summary
-                var todayDetentionSpec = new DetentionFilterSpecification(targetDate, null);
+                var todayDetentionSpec = new DetentionFilterSpecification(targetDate);
                 var todayDetentions = await _detentionRepo.ListAsync(todayDetentionSpec);
                 
-                var mtdDetentionSpec = new DetentionFilterSpecification(null, null, startOfMonth, targetDate);
+                var mtdDetentionSpec = new DetentionFilterSpecification(null, startOfMonth, targetDate);
                 var mtdDetentions = await _detentionRepo.ListAsync(mtdDetentionSpec);
 
                 var result = new GroupWiseReportDto();
@@ -947,10 +947,10 @@ namespace PeeVee.API.Controllers
             // This might mean: The rows are E-Shed, Jacquard, etc. 
             // Okay, I will implement exactly that. Side panels will match GroupWise (Global).
             
-            var todayDetentionSpec = new DetentionFilterSpecification(targetDate, null);
+            var todayDetentionSpec = new DetentionFilterSpecification(targetDate);
             var todayDetentions = await _detentionRepo.ListAsync(todayDetentionSpec);
             
-            var mtdDetentionSpec = new DetentionFilterSpecification(null, null, startOfMonth, targetDate);
+            var mtdDetentionSpec = new DetentionFilterSpecification(null, startOfMonth, targetDate);
             var mtdDetentions = await _detentionRepo.ListAsync(mtdDetentionSpec);
 
             // Fetch Additional Info
@@ -2063,8 +2063,6 @@ namespace PeeVee.API.Controllers
             var detentionQuery = _context.DetentionData.AsQueryable()
                 .Where(d => d.Date >= queryDateStart && d.Date <= queryDateEnd);
 
-            if (!string.IsNullOrEmpty(shift))
-                detentionQuery = detentionQuery.Where(d => d.Shift == shift);
 
             var detentionData = await detentionQuery.ToListAsync();
 
@@ -2092,8 +2090,8 @@ namespace PeeVee.API.Controllers
                     BeamGaitting = shedDet.Sum(d => d.BeamGaitting ?? 0m),
                     Electrical = shedDet.Sum(d => d.Electrical ?? 0m),
                     Mechanical = 0m, 
-                    Other = shedDet.Sum(d => (d.General ?? 0m) + (d.PowerFailure ?? 0m) + (d.Compressor ?? 0m) + (d.LabourShort ?? 0m) + (d.Other ?? 0m)),
-                    Total = shedDet.Sum(d => (d.BeamKnotting ?? 0m) + (d.BeamGaitting ?? 0m) + (d.Electrical ?? 0m) + (d.General ?? 0m) + (d.PowerFailure ?? 0m) + (d.Compressor ?? 0m) + (d.LabourShort ?? 0m) + (d.Other ?? 0m))
+                    Other = shedDet.Sum(d => d.Other ?? 0m),
+                    Total = shedDet.Sum(d => (d.BeamKnotting ?? 0m) + (d.BeamGaitting ?? 0m) + (d.Electrical ?? 0m) + (d.Other ?? 0m))
                 };
 
                 result.Sheds.Add(new ShedPerformanceDto
@@ -2649,8 +2647,7 @@ namespace PeeVee.API.Controllers
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
             data.IsManualEntry = true;
-            data.TotalDetention = (data.BeamKnotting ?? 0m) + (data.BeamGaitting ?? 0m) + (data.Electrical ?? 0m) + (data.General ?? 0m) + 
-                                  (data.PowerFailure ?? 0m) + (data.Compressor ?? 0m) + (data.LabourShort ?? 0m) + (data.Other ?? 0m);
+            data.TotalDetention = (data.BeamKnotting ?? 0m) + (data.BeamGaitting ?? 0m) + (data.Electrical ?? 0m) + (data.Other ?? 0m);
             
             if (data.CreatedAt == default) data.CreatedAt = DateTime.Now;
             _detentionRepo.Add(data);
@@ -2668,8 +2665,7 @@ namespace PeeVee.API.Controllers
             foreach (var item in dataList)
             {
                 item.IsManualEntry = true;
-                item.TotalDetention = (item.BeamKnotting ?? 0m) + (item.BeamGaitting ?? 0m) + (item.Electrical ?? 0m) + (item.General ?? 0m) + 
-                                      (item.PowerFailure ?? 0m) + (item.Compressor ?? 0m) + (item.LabourShort ?? 0m) + (item.Other ?? 0m);
+                item.TotalDetention = (item.BeamKnotting ?? 0m) + (item.BeamGaitting ?? 0m) + (item.Electrical ?? 0m) + (item.Other ?? 0m);
 
                 if (item.CreatedAt == default) item.CreatedAt = DateTime.Now;
                 _detentionRepo.Add(item);
@@ -2681,10 +2677,10 @@ namespace PeeVee.API.Controllers
 
         [HttpDelete("detentions/sheet")]
         [PeeVee.API.Attributes.PagePermission("Detention Report")]
-        public async Task<IActionResult> DeleteDetentionSheet([FromQuery] DateOnly date, [FromQuery] string shift)
+        public async Task<IActionResult> DeleteDetentionSheet([FromQuery] DateOnly date)
         {
             var existing = await _context.DetentionData
-                .Where(d => d.Date == date && (shift == "All" || d.Shift == shift))
+                .Where(d => d.Date == date)
                 .ToListAsync();
 
             if (!existing.Any()) return NotFound("No records found for the specified date and shift.");
@@ -2694,7 +2690,7 @@ namespace PeeVee.API.Controllers
 
             await _audit.LogAsync(
                 "Delete",
-                $"Deleted {existing.Count} records for Date: {date}, Shift: {shift}"
+                $"Deleted {existing.Count} records for Date: {date}"
             );
 
             return Ok(new { Message = $"Deleted {existing.Count} records successfully." });
@@ -2768,19 +2764,13 @@ namespace PeeVee.API.Controllers
             if (existing == null) return NotFound();
 
             existing.Date = data.Date;
-            existing.Shift = data.Shift;
             existing.LoomNo = data.LoomNo;
             existing.BeamKnotting = data.BeamKnotting;
             existing.BeamGaitting = data.BeamGaitting;
             existing.Electrical = data.Electrical;
-            existing.General = data.General;
-            existing.PowerFailure = data.PowerFailure;
-            existing.Compressor = data.Compressor;
-            existing.LabourShort = data.LabourShort;
             existing.Other = data.Other;
             existing.Remarks = data.Remarks;
-            existing.TotalDetention = (data.BeamKnotting ?? 0m) + (data.BeamGaitting ?? 0m) + (data.Electrical ?? 0m) + (data.General ?? 0m) + 
-                                      (data.PowerFailure ?? 0m) + (data.Compressor ?? 0m) + (data.LabourShort ?? 0m) + (data.Other ?? 0m);
+            existing.TotalDetention = (data.BeamKnotting ?? 0m) + (data.BeamGaitting ?? 0m) + (data.Electrical ?? 0m) + (data.Other ?? 0m);
 
             await _detentionRepo.SaveChangesAsync();
             return NoContent();

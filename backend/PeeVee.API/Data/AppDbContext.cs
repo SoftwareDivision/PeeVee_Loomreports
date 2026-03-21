@@ -88,14 +88,6 @@ namespace PeeVee.API.Data
             modelBuilder.Entity<DetentionData>()
                 .Property(p => p.Maintenance).HasColumnType("decimal(18, 2)");
             modelBuilder.Entity<DetentionData>()
-                .Property(p => p.General).HasColumnType("decimal(18, 2)");
-            modelBuilder.Entity<DetentionData>()
-                .Property(p => p.PowerFailure).HasColumnType("decimal(18, 2)");
-            modelBuilder.Entity<DetentionData>()
-                .Property(p => p.Compressor).HasColumnType("decimal(18, 2)");
-            modelBuilder.Entity<DetentionData>()
-                .Property(p => p.LabourShort).HasColumnType("decimal(18, 2)");
-            modelBuilder.Entity<DetentionData>()
                 .Property(p => p.Other).HasColumnType("decimal(18, 2)");
             modelBuilder.Entity<DetentionData>()
                 .Property(p => p.TotalDetention).HasColumnType("decimal(18, 2)");
