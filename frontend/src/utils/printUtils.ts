@@ -23,6 +23,8 @@ export type ReportTitle =
   | 'Reed Space Report'
   | 'Loom Details Report'
   | 'Shed Wise Summary Report'
+  | 'Shift-wise Report'
+  | 'Shift Production Report'
   | 'Shift Efficiency Report'
   | 'Sort RPM Report'
   | string;

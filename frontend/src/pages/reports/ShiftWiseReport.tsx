@@ -94,14 +94,14 @@ export default function ShiftWiseReport() {
                 { key: 'todayEfficiency', header: "Today's Efficiency (%)" },
                 { key: 'uptoDateEfficiency', header: 'Upto Date Efficiency (%)' },
             ],
-            filename: `shift-wise-${format(date, 'yyyy-MM-dd')}`,
-            sheetName: 'Shift Wise',
+            filename: `shift-production-${format(date, 'yyyy-MM-dd')}`,
+            sheetName: 'Shift Production',
         });
     };
 
     const handlePrint = () => {
         handlePrintReport({
-            title: 'Shift Wise Production',
+            title: 'Shift Production Report',
             dateLabel: `Date: ${format(date, 'dd MMM yyyy')}`,
         });
     };
@@ -130,7 +130,7 @@ export default function ShiftWiseReport() {
 
     return (
         <ReportContainer
-            title="Shift Wise Production Report"
+            title="Shift Production Report"
             description={`Production summary by shift • ${format(date, 'MMM d, yyyy')}`}
             onExport={handleExport}
             onPrint={handlePrint}

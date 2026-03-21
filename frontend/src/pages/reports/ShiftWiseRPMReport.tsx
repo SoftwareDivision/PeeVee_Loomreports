@@ -192,12 +192,13 @@ export default function ShiftWiseRPMReport() {
         { key: 'averageMeter', header: 'Average Meter' },
         { key: 'averageEfficiency', header: 'Average Eff (%)' },
       ],
-      filename: `shift-wise-rpm-${format(date, 'yyyy-MM-dd')}`,
+      filename: `shift-wise-${format(date, 'yyyy-MM-dd')}`,
+      sheetName: 'Shift-wise',
     });
   };
 
   const handlePrint = () => handlePrintReport({
-    title: 'Shift-wise RPM Report',
+    title: 'Shift-wise Report',
     dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'
   });
 
@@ -216,7 +217,7 @@ export default function ShiftWiseRPMReport() {
 
   return (
     <ReportContainer
-      title="Shift-wise RPM Report"
+      title="Shift-wise Report"
       description={`Shift-wise production analysis with RPM and efficiency metrics • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}

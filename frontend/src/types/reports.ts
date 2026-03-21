@@ -29,8 +29,8 @@ export const CORE_REPORTS: ReportDefinition[] = [
   { id: 'monthly-loom', title: 'Monthly Loom Production', shortTitle: 'Monthly Loom', href: '/reports/monthly-loom', icon: 'Factory', category: 'core', requiredPermission: 'view:monthly-loom' },
   { id: 'sort-production', title: 'Sort Production Report', shortTitle: 'Sort Prod', href: '/reports/sort-production', icon: 'Package', category: 'core', requiredPermission: 'view:sort-production' },
   { id: 'sort-wise-production', title: 'Sort Wise Production Report', shortTitle: 'Sort Wise', href: '/reports/sort-wise-production', icon: 'BarChart3', category: 'core', requiredPermission: 'view:sort-wise-production' },
-  { id: 'shift-wise-rpm', title: 'Shift-wise RPM Report', shortTitle: 'Shift RPM', href: '/reports/shift-wise-rpm', icon: 'Gauge', category: 'core', requiredPermission: 'view:shift-wise-rpm' },
-  { id: 'shift-wise', title: 'Shift Wise Production', shortTitle: 'Shift Wise', href: '/reports/shift-wise', icon: 'Clock', category: 'core', requiredPermission: 'view:shift-wise' },
+  { id: 'shift-wise-rpm', title: 'Shift-wise Report', shortTitle: 'Shift-wise', href: '/reports/shift-wise-rpm', icon: 'Gauge', category: 'core', requiredPermission: 'view:shift-wise-rpm' },
+  { id: 'shift-wise', title: 'Shift Production Report', shortTitle: 'Shift Prod', href: '/reports/shift-wise', icon: 'Clock', category: 'core', requiredPermission: 'view:shift-wise' },
 ];
 
 // Average Reports (8-16) - Combined into one page with tabs
