@@ -303,8 +303,50 @@ namespace PeeVee.API.Data
                 await context.SaveChangesAsync();
             } catch (Exception ex) { Console.WriteLine($"Detention reason seeding error: {ex.Message}"); }
 
+            // 7. Seed Machine Production Data for Testing
+            try {
+                await SeedMachineProductionData(context);
+            } catch (Exception ex) { Console.WriteLine($"Machine production seeding error: {ex.Message}"); }
+
             // Shift Master data is managed via the ShiftMaster CRUD API (/masters/shift).
             // No seed data is inserted here to avoid overwriting user-configured shift records.
+        }
+
+        private static async Task SeedMachineProductionData(AppDbContext context)
+        {
+            if (await context.MachineProductionData.AnyAsync()) return;
+
+            var machines = new[] { "Sizing Machine 1", "Warping Machine 1" };
+            var remarks = new[] { "Sizing", "Warping" };
+            var data = new List<MachineProductionData>();
+
+            // Seed for first 21 days of March 2026
+            for (int day = 1; day <= 21; day++)
+            {
+                var date = new DateOnly(2026, 3, day);
+                for (int m = 0; m < machines.Length; m++)
+                {
+                    var shiftA = 100 + day + m * 5;
+                    var shiftB = 110 + day + m * 5;
+                    var shiftC = 120 + day + m * 5;
+                    var total = shiftA + shiftB + shiftC;
+
+                    data.Add(new MachineProductionData
+                    {
+                        Date = date,
+                        MachineName = machines[m],
+                        ShiftA = shiftA,
+                        ShiftB = shiftB,
+                        ShiftC = shiftC,
+                        TotalProduction = total,
+                        Remarks = remarks[m],
+                        IsManualEntry = true
+                    });
+                }
+            }
+
+            context.MachineProductionData.AddRange(data);
+            await context.SaveChangesAsync();
         }
 
         // Duplicate the hash logic from AuthController for consistency

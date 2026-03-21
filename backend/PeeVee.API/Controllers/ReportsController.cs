@@ -1502,12 +1502,11 @@ namespace PeeVee.API.Controllers
 
         [HttpGet("machine-production/summary")]
         public async Task<ActionResult<IEnumerable<object>>> GetMachineProductionSummary(
-            [FromQuery] int month,
-            [FromQuery] int year)
+            [FromQuery] DateOnly date)
         {
-            // Create a spec to filter by month/year
-            var startDate = new DateOnly(year, month, 1);
-            var endDate = startDate.AddMonths(1).AddDays(-1);
+            // Create a spec to filter from 1st of month to the specific date
+            var startDate = new DateOnly(date.Year, date.Month, 1);
+            var endDate = date;
             
             var spec = new MachineProductionFilterSpecification(null, startDate, endDate);
             var data = await _machineRepo.ListAsync(spec);

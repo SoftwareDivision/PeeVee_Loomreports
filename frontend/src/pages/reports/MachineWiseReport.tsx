@@ -83,9 +83,17 @@ export default function MachineWiseReport() {
         queryParams = `date=${getUtcPayloadDateString(getUtcNow())}`;
       }
 
+      // Calculate the date up to which we need the MTD summary
+      let summaryDate = date;
+      if (filterMode === 'month') {
+        summaryDate = endOfMonth(date);
+      } else if (filterMode === 'custom' && dateRange?.to) {
+        summaryDate = dateRange.to;
+      }
+
       const [res, summaryRes] = await Promise.all([
         api.get(`/api/Reports/machine-wise?${queryParams}`),
-        api.get(`/api/Reports/machine-production/summary?month=${date.getMonth() + 1}&year=${date.getFullYear()}`)
+        api.get(`/api/Reports/machine-production/summary?date=${format(summaryDate, 'yyyy-MM-dd')}`)
       ]);
 
       if (res.ok) {
