@@ -114,6 +114,20 @@ export default function SortWiseProductionReport() {
     { key: 'upToDateMeters' as const, header: 'Up To Date Meter', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
   ];
 
+  // Split data into columns for print (side-by-side tables) - 6 columns as requested
+  const printChunks = useMemo(() => {
+    const totalCount = filteredData.length;
+    const chunkSize = Math.ceil(totalCount / 6);
+    const chunks = [];
+    
+    for (let i = 0; i < 6; i++) {
+      const startIndex = i * chunkSize;
+      const chunk = filteredData.slice(startIndex, startIndex + chunkSize);
+      chunks.push(chunk.map((val, idx) => ({ ...val, originalIndex: startIndex + idx + 1 })));
+    }
+    return chunks;
+  }, [filteredData]);
+
   return (
     <ReportContainer
       title="Sort Wise Production Report"
@@ -167,10 +181,10 @@ export default function SortWiseProductionReport() {
                 body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
                 .print\\:block { display: block !important; }
                 .break-inside-avoid { break-inside: avoid !important; }
-                @page { size: portrait !important; margin: 0.5cm !important; }
-                .print-text { font-size: 6.5pt !important; }
-                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
-                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+                @page { size: landscape !important; margin: 0.3cm !important; }
+                .print-text { font-size: 5.5pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.4pt solid black; }
+                .print-table th, .print-table td { border: 0.4pt solid black; padding: 1px 2px !important; line-height: 1.0; }
               }
             `}} />
           </div>
@@ -190,39 +204,50 @@ export default function SortWiseProductionReport() {
           </div>
 
           <div className="hidden print:block">
-            <table className="print-table print-text">
-              <thead>
-                <tr className="bg-gray-100 font-bold uppercase">
-                  <th className="text-center w-12">Sr No.</th>
-                  <th className="text-left w-64">Sort Name</th>
-                  <th className="text-right w-24">Avg Speed (RPM)</th>
-                  <th className="text-right w-32">Today's Meter</th>
-                  <th className="text-right w-32">Up To Date Meter</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredData.map((row, index) => (
-                  <tr key={row.sortName + index.toString()}>
-                    <td className="text-center">{index + 1}</td>
-                    <td>{row.sortName}</td>
-                    <td className="text-right">{Number(row.avgSpeed || 0).toLocaleString()}</td>
-                    <td className="text-right">{Number(row.todayMeters || 0).toLocaleString()}</td>
-                    <td className="text-right">{Number(row.upToDateMeters || 0).toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-gray-100 font-bold">
-                  <td colSpan={3} className="text-right uppercase">Total:</td>
-                  <td className="text-right bg-yellow-100">
-                    {totalTodayMeters.toLocaleString()}
-                  </td>
-                  <td className="text-right bg-yellow-100">
-                    {totalUpToDateMeters.toLocaleString()}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+            <div className="grid grid-cols-6 gap-x-2 gap-y-2">
+              {printChunks.map((chunk, chunkIdx) => (
+                <div key={chunkIdx} className="break-inside-avoid">
+                  {chunk.length > 0 && (
+                    <table className="print-table print-text">
+                      <thead>
+                        <tr className="bg-gray-100 font-bold uppercase">
+                          <th className="text-center w-[10%]">Sr</th>
+                          <th className="text-left w-[36%]">Sort</th>
+                          <th className="text-right w-[16%]">Spd</th>
+                          <th className="text-right w-[18%]">Tdy</th>
+                          <th className="text-right w-[20%]">UTD</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chunk.map((row) => (
+                          <tr key={`${row.sortName}-${row.originalIndex}`}>
+                            <td className="text-center font-bold text-gray-500">{row.originalIndex}</td>
+                            <td className="font-medium truncate">{row.sortName}</td>
+                            <td className="text-right">{Number(row.avgSpeed || 0).toLocaleString()}</td>
+                            <td className="text-right">{Number(row.todayMeters || 0).toLocaleString()}</td>
+                            <td className="text-right">{Number(row.upToDateMeters || 0).toLocaleString()}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Print Totals Summary - Single wide row at the bottom */}
+            <div className="mt-4 flex justify-end">
+              <div className="grid grid-cols-2 gap-4 w-1/2 print-text border-t-2 border-black pt-2">
+                <div className="flex justify-between font-bold">
+                  <span>Today Total:</span>
+                  <span>{totalTodayMeters.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
+                </div>
+                <div className="flex justify-between font-bold">
+                  <span>UTD Total:</span>
+                  <span>{totalUpToDateMeters.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border print:hidden">

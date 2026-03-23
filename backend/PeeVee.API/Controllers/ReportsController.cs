@@ -1700,9 +1700,7 @@ namespace PeeVee.API.Controllers
                             
                     var item = new SortWiseProductionItemDto
                     {
-                        SortName = sortMaster != null 
-                            ? $"{sortNo} - {sortMaster.Weave ?? sortMaster.Remarks ?? ""}" 
-                            : sortNo,
+                        SortName = sortNo,
                         AvgSpeed = Math.Round(todayGroup?.AvgRPM ?? 0, 0),
                         TodayMeters = Math.Round(todayGroup?.TodayMeters ?? 0, 1),
                         UpToDateMeters = Math.Round(mtdGroup?.UpToDateMeters ?? 0, 1)
