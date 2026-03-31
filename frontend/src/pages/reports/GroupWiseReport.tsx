@@ -414,13 +414,20 @@ export default function GroupWiseReport() {
                           <td className="px-2 py-2 font-bold text-foreground">WVG PLANT</td>
                           <td className="px-1 py-1">
                             <input type="number" value={plantTodayDraft}
-                              onChange={e => setPlantTodayDraft(parseFloat(e.target.value) || 0)}
+                              onChange={e => {
+                                const newVal = parseFloat(e.target.value) || 0;
+                                const delta = newVal - plantTodayDraft;
+                                setPlantTodayDraft(newVal);
+                                setPlantUpToDateDraft(prev => prev + delta);
+                              }}
                               className="w-full text-right border border-border/60 rounded px-1 min-w-[60px] py-1 text-xs bg-background focus:outline-none focus:ring-2 focus:ring-primary/50" />
                           </td>
                           <td className="px-1 py-1">
                             <input type="number" value={plantUpToDateDraft}
-                              onChange={e => setPlantUpToDateDraft(parseFloat(e.target.value) || 0)}
-                              className="w-full text-right border border-border/60 rounded px-1 min-w-[60px] py-1 text-xs bg-background focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                              readOnly
+                              disabled
+                              className="w-full text-right border border-border/40 rounded px-1 min-w-[60px] py-1 text-xs bg-muted/30 text-muted-foreground cursor-not-allowed focus:outline-none" 
+                              title="Up-to-date is automatically calculated from monthly totals" />
                           </td>
                           <td></td>
                         </tr>

@@ -105,6 +105,7 @@ namespace PeeVee.API.Data
                     ("Sort Master", "/masters/sort"),
                     ("Shift Master", "/masters/shift"),
                     ("Formula Master", "/masters/formula"),
+                    ("Loom Status", "/masters/loomstatus"),
                     ("User Logs", "/user-logs")
                 };
     

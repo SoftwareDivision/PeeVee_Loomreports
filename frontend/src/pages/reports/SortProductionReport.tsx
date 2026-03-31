@@ -91,16 +91,14 @@ export default function SortProductionReport() {
 
   useEffect(() => {
     fetchData();
-  }, [date, filterMode, dateRange]);
+  }, [date, filterMode, dateRange]); // Removed searchTerm from dependency array
 
   // Client-side filtering
   const filteredData = useMemo(() => {
     if (!searchTerm) return data;
     const lower = searchTerm.toLowerCase();
     return data.filter(item =>
-      (item.machineName && String(item.machineName).toLowerCase().includes(lower)) ||
-      (item.sortNo && String(item.sortNo).toLowerCase().includes(lower)) ||
-      (item.description && String(item.description).toLowerCase().includes(lower))
+      item.sortNo.toLowerCase().includes(lower)
     );
   }, [data, searchTerm]);
 

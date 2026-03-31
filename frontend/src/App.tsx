@@ -27,6 +27,7 @@ import SortProductionReport from "./pages/reports/SortProductionReport";
 import SortWiseProductionReport from "./pages/reports/SortWiseProductionReport";
 import ShiftWiseRPMReport from "./pages/reports/ShiftWiseRPMReport";
 import ShiftWiseReport from "./pages/reports/ShiftWiseReport";
+import TestingGroupWiseReport from "./pages/reports/TestingGroupWiseReport";
 
 // Combined Report Pages
 import AverageReportsPage from "./pages/reports/AverageReportsPage";
@@ -53,6 +54,7 @@ import LoomMasterPage from "./pages/masters/LoomMasterPage";
 import SortMasterPage from "./pages/masters/SortMasterPage";
 import ShiftMasterPage from "./pages/masters/ShiftMasterPage";
 import FormulaMasterPage from "./pages/FormulaMaster";
+import LoomStatusReport from "./pages/reports/LoomStatusReport";
 import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import UserLogsPage from "./pages/UserLogsPage";
@@ -84,6 +86,7 @@ const App = () => (
                 {/* Core Reports */}
                 <Route path="/reports/monthly-loom" element={<MonthlyLoomReport />} />
                 <Route path="/reports/group-wise" element={<GroupWiseReport />} />
+                <Route path="/reports/testing-group-wise" element={<TestingGroupWiseReport />} />
                 <Route path="/reports/shift-wise" element={<ShiftWiseReport />} />
                 <Route path="/reports/e-shed-jacquard" element={<EShedJacquardReport />} />
                 <Route path="/reports/knotting-gaitting" element={<KnottingGaittingReport />} />
@@ -133,6 +136,7 @@ const App = () => (
                 <Route path="/masters/sort" element={<SortMasterPage />} />
                 <Route path="/masters/shift" element={<ShiftMasterPage />} />
                 <Route path="/masters/formula" element={<FormulaMasterPage />} />
+                <Route path="/masters/loomstatus" element={<LoomStatusReport />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Route>

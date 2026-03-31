@@ -107,18 +107,33 @@ namespace PeeVee.API.Controllers
                 .ToList();
 
             var allDbSorts = await _context.SortMaster
-                .Select(s => s.SortNo)
                 .ToListAsync();
 
             var validSortsCleaned = allDbSorts
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .Select(s => s.Trim())
+                .Where(s => !string.IsNullOrWhiteSpace(s.SortNo))
+                .Select(s => s.SortNo.Trim())
                 .ToList();
 
             var invalidSorts = uploadedSorts.Except(validSortsCleaned, StringComparer.OrdinalIgnoreCase).ToList();
             if (invalidSorts.Any())
             {
                 return BadRequest($"Sort No/Style not present in Sort Master: {string.Join(", ", invalidSorts)}");
+            }
+
+            // Map SortMasters to quickly find EPI/PPI
+            var sortMasterLookup = allDbSorts
+                .Where(s => !string.IsNullOrWhiteSpace(s.SortNo))
+                .GroupBy(s => s.SortNo.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            // Populate EPI/PPI
+            foreach (var prod in productions)
+            {
+                if (!string.IsNullOrWhiteSpace(prod.SortNo) && sortMasterLookup.TryGetValue(prod.SortNo.Trim(), out var sm))
+                {
+                    prod.EPI = (sm.EndsInch1 ?? 0) + (sm.EndsInch2 ?? 0);
+                    prod.PPI = (sm.PicksInch1 ?? 0) + (sm.PicksInch2 ?? 0) + (sm.PicksInch3 ?? 0);
+                }
             }
 
             // In a real scenario, you might want to replace data for the same date/shift/loom, 
@@ -251,18 +266,33 @@ namespace PeeVee.API.Controllers
                 .ToList();
 
             var allDbSorts = await _context.SortMaster
-                .Select(s => s.SortNo)
                 .ToListAsync();
 
             var validSortsCleaned = allDbSorts
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .Select(s => s.Trim())
+                .Where(s => !string.IsNullOrWhiteSpace(s.SortNo))
+                .Select(s => s.SortNo.Trim())
                 .ToList();
 
             var invalidSorts = uploadedSorts.Except(validSortsCleaned, StringComparer.OrdinalIgnoreCase).ToList();
             if (invalidSorts.Any())
             {
                 return BadRequest($"Sort No/Style not present in Sort Master: {string.Join(", ", invalidSorts)}");
+            }
+
+            // Map SortMasters to quickly find EPI/PPI
+            var sortMasterLookup = allDbSorts
+                .Where(s => !string.IsNullOrWhiteSpace(s.SortNo))
+                .GroupBy(s => s.SortNo.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            // Populate EPI/PPI
+            foreach (var prod in allProductions)
+            {
+                if (!string.IsNullOrWhiteSpace(prod.SortNo) && sortMasterLookup.TryGetValue(prod.SortNo.Trim(), out var sm))
+                {
+                    prod.EPI = (sm.EndsInch1 ?? 0) + (sm.EndsInch2 ?? 0);
+                    prod.PPI = (sm.PicksInch1 ?? 0) + (sm.PicksInch2 ?? 0) + (sm.PicksInch3 ?? 0);
+                }
             }
 
             using var transaction = await _context.Database.BeginTransactionAsync();

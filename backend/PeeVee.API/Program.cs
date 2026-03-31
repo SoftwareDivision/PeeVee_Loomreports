@@ -9,12 +9,27 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllers();
 builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient(); // Register HttpClient for external API calls
 
 // Register Repositories
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 builder.Services.AddScoped<PeeVee.API.Services.IFormulaService, PeeVee.API.Services.FormulaService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<PeeVee.API.Services.IAuditService, PeeVee.API.Services.AuditService>();
+
+// Register HttpClient with SSL certificate bypass (for development)
+builder.Services.AddHttpClient("ExternalApi", (sp, client) =>
+{
+    client.BaseAddress = new Uri("http://localhost:7089");
+})
+.ConfigurePrimaryHttpMessageHandler(() =>
+{
+    return new HttpClientHandler
+    {
+        ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
+        SslProtocols = System.Security.Authentication.SslProtocols.Tls12 | System.Security.Authentication.SslProtocols.Tls13
+    };
+});
 
 // Add Authentication
 builder.Services.AddAuthentication(options =>

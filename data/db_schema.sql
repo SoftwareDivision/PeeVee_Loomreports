@@ -118,3 +118,33 @@ GO
 CREATE INDEX IX_DailyProduction_Date ON DailyProduction(ProductionDate);
 CREATE INDEX IX_DailyProduction_Loom ON DailyProduction(LoomNo);
 CREATE INDEX IX_SortMaster_SortNo ON SortMaster(SortNo);
+GO
+
+-- Create LoomStatus Table
+-- Stores date-specific loom status with EPI, PPI tracking
+CREATE TABLE LoomStatus (
+    LoomStatusId INT IDENTITY(1,1) PRIMARY KEY,
+    ProductionDate DATE NOT NULL,
+    LoomNo INT NOT NULL,
+    SortNo NVARCHAR(50) NOT NULL,
+    
+    -- EPI and PPI from SortMaster for historical tracking
+    EPI DECIMAL(18,2),
+    PPI DECIMAL(18,2),
+    
+    Description NVARCHAR(MAX),
+    CreatedAt DATETIME DEFAULT GETUTCDATE(),
+    UpdatedAt DATETIME NULL,
+    
+    -- Constraints
+    CONSTRAINT FK_LoomStatus_LoomMaster FOREIGN KEY (LoomNo) REFERENCES LoomMaster(LoomNo),
+    CONSTRAINT FK_LoomStatus_SortMaster FOREIGN KEY (SortNo) REFERENCES SortMaster(SortNo),
+    CONSTRAINT UQ_LoomStatus_Date_Loom UNIQUE (ProductionDate, LoomNo)
+);
+GO
+
+-- Indexes for performance
+CREATE INDEX IX_LoomStatus_ProductionDate ON LoomStatus(ProductionDate);
+CREATE INDEX IX_LoomStatus_LoomNo ON LoomStatus(LoomNo);
+CREATE INDEX IX_LoomStatus_SortNo ON LoomStatus(SortNo);
+GO

@@ -9,6 +9,7 @@ interface ReportContainerProps {
   title: string;
   description?: string;
   children: ReactNode;
+  actions?: ReactNode;
   chartView?: ReactNode;
   tableView?: ReactNode;
   onExport?: () => void;
@@ -21,6 +22,7 @@ export function ReportContainer({
   title,
   description,
   children,
+  actions,
   chartView,
   tableView,
   onExport,
@@ -72,6 +74,7 @@ export function ReportContainer({
                 Print
               </Button>
             )}
+            {actions}
           </div>
         </div>
 

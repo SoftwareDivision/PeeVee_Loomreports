@@ -70,7 +70,9 @@ async function runTests() {
                 console.log('✅ OK');
                 passedCount++;
             } else {
+                const text = await res.text();
                 console.log(`❌ FAILED (Status: ${res.status})`);
+                console.log(`   Response: ${text}`);
                 failedEndpoints.push(`${report.title}: ${res.status}`);
             }
         } catch (err) {
