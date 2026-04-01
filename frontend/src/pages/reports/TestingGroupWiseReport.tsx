@@ -118,6 +118,7 @@ interface TestingReportData {
   groups: TestingGroupDetail[];
   shiftSummaries: TestingGroupDetail[];
   plantAverages: TestingGroupDetail[];
+  loomDetails: TestingGroupDetail[];
   rawData: RawDataSource;
   generatedAt: string;
 }
@@ -499,6 +500,103 @@ export default function TestingGroupWiseReport() {
                         </React.Fragment>
                       );
                     })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* LOOM-WISE CALCULATION TABLE (NEW) */}
+        <Card className="border-border/50 shadow-sm backdrop-blur-sm bg-card/50">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg flex items-center gap-2 font-bold text-primary">
+              <Calculator className="h-5 w-5" />
+              Loom-Wise Calculation Table
+            </CardTitle>
+            <CardDescription>
+              Detailed breakdown for each individual loom across all groups.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-md border border-border/40 overflow-hidden">
+              <Table>
+                <TableHeader className="bg-muted/50">
+                  <TableRow>
+                    <TableHead className="w-[80px]">Date</TableHead>
+                    <TableHead className="text-center w-[60px]">Shift</TableHead>
+                    <TableHead className="font-bold w-[100px]">Group</TableHead>
+                    <TableHead className="text-center w-[80px]">Loom No</TableHead>
+                    <TableHead className="text-left w-[120px]">Sort No</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">Run</TableHead>
+                    <TableHead className="text-right">RPM</TableHead>
+                    <TableHead className="text-right">Actual</TableHead>
+                    <TableHead className="text-right">EPI</TableHead>
+                    <TableHead className="text-right">PPI</TableHead>
+                    <TableHead className="text-right font-bold text-primary">Calc Prod</TableHead>
+                    <TableHead className="text-right font-bold text-emerald-600">Eff %</TableHead>
+                    <TableHead className="w-[40px]"></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data?.loomDetails && data.loomDetails.length > 0 ? (
+                    data.loomDetails.map((loom, idx) => {
+                      const expandedKey = `${loom.date}-${loom.groupName}-${loom.shift}-${loom.loomNo}-${loom.sortNo}`;
+                      const isExpanded = expandedGroups[expandedKey];
+
+                      return (
+                        <React.Fragment key={`${expandedKey}-${idx}`}>
+                          <TableRow className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="text-xs font-mono">{format(new Date(loom.date), 'dd/MM')}</TableCell>
+                            <TableCell className="text-center">
+                              <Badge variant="outline" className="font-mono text-[10px]">{loom.shift}</Badge>
+                            </TableCell>
+                            <TableCell className="font-semibold text-xs">{loom.groupName}</TableCell>
+                            <TableCell className="text-center text-xs font-mono font-bold text-blue-600">{loom.loomNo}</TableCell>
+                            <TableCell className="text-left text-xs font-mono text-muted-foreground">{loom.sortNo}</TableCell>
+                            <TableCell className="text-right font-mono text-xs">{loom.totalLooms}</TableCell>
+                            <TableCell className="text-right font-mono text-blue-600 font-medium text-xs">{loom.runningLooms}</TableCell>
+                            <TableCell className="text-right font-mono text-xs">{loom.avgRPM.toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-mono text-xs">{loom.actualProduction.toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-mono text-xs">{loom.avgEPI.toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-mono text-xs">{loom.avgPPI.toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-mono font-bold text-primary text-xs">{loom.calculatedProduction.toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-mono font-bold text-emerald-600 text-xs">{loom.efficiency.toFixed(2)}%</TableCell>
+                            <TableCell>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-7 w-7 p-0"
+                                onClick={() => toggleGroup(loom.date, loom.groupName, loom.shift, loom.loomNo, loom.sortNo)}
+                              >
+                                {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                          
+                          {isExpanded && (
+                            <TableRow className="bg-muted/20 border-l-4 border-l-primary/40">
+                              <TableCell colSpan={14} className="p-0">
+                                <div className="p-6 space-y-4 animate-in slide-in-from-top-2 duration-300">
+                                  <h4 className="text-sm font-bold flex items-center gap-2 text-foreground/70">
+                                    <Calculator className="h-4 w-4" />
+                                    Loom {loom.loomNo} Calculation Walkthrough
+                                  </h4>
+                                  <AuditWalkthrough steps={loom.steps} />
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </React.Fragment>
+                      );
+                    })
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={14} className="h-24 text-center text-muted-foreground">
+                        No individual loom data available for the selected criteria.
+                      </TableCell>
+                    </TableRow>
                   )}
                 </TableBody>
               </Table>

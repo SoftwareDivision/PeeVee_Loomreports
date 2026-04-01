@@ -64,6 +64,53 @@ namespace PeeVee.API.Controllers
                     var shiftRecords = groupRecords.Where(x => x.Prod.ShiftName == s).ToList();
                     var runningLoomsList = shiftRecords.Where(x => (x.Prod.RPM ?? 0) > 0).ToList();
 
+                    foreach (var x in shiftRecords)
+                    {
+                        var loomDetail = new TestingGroupDetailDto
+                        {
+                            GroupName = groupName,
+                            Date = targetDate,
+                            Shift = s,
+                            LoomNo = x.Prod.LoomNo,
+                            SortNo = x.Prod.SortNo ?? "",
+                            TotalLooms = 1,
+                            RunningLooms = (x.Prod.RPM ?? 0) > 0 ? 1 : 0,
+                            AvgRPM = (decimal)(x.Prod.RPM ?? 0),
+                            ActualProduction = Math.Round(x.Prod.ProductionMeters ?? 0, 2),
+                            AvgEPI = (decimal)(x.Prod.EPI ?? 0),
+                            AvgPPI = (decimal)(x.Prod.PPI ?? 0)
+                        };
+
+                        if (loomDetail.AvgPPI > 1.25m && loomDetail.RunningLooms > 0)
+                        {
+                            var calcProd = (60.0 * 8.0 * (double)loomDetail.AvgRPM * 1.0) / (39.37 * ((double)loomDetail.AvgPPI - 1.25));
+                            loomDetail.CalculatedProduction = (decimal)Math.Round(calcProd, 2, MidpointRounding.AwayFromZero);
+                            if (loomDetail.CalculatedProduction > 0)
+                            {
+                                loomDetail.Efficiency = Math.Round((loomDetail.ActualProduction / loomDetail.CalculatedProduction) * 100, 2, MidpointRounding.AwayFromZero);
+                            }
+
+                            loomDetail.Steps.Add(new CalculationStepDto
+                            {
+                                Number = 1, Title = "Loom Capacity (100%)",
+                                Formula = "(60 * 8 * RPM * 1) / (39.37 * (PPI - 1.25))",
+                                Substitution = $"(480 * {loomDetail.AvgRPM} * 1) / (39.37 * ({loomDetail.AvgPPI} - 1.25))",
+                                Result = loomDetail.CalculatedProduction.ToString("N2") + " Mtrs",
+                                Description = "Theoretical capacity for this specific loom and shift."
+                            });
+
+                            loomDetail.Steps.Add(new CalculationStepDto
+                            {
+                                Number = 2, Title = "Loom Efficiency",
+                                Formula = "(Actual / Capacity) * 100",
+                                Substitution = $"({loomDetail.ActualProduction} / {loomDetail.CalculatedProduction}) * 100",
+                                Result = loomDetail.Efficiency.ToString("N2") + "%",
+                                Description = "Performance of this specific loom."
+                            });
+                        }
+                        result.LoomDetails.Add(loomDetail);
+                    }
+
                     var detail = new TestingGroupDetailDto
                     {
                         GroupName = groupName,

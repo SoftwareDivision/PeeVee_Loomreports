@@ -9,6 +9,7 @@ namespace PeeVee.API.DTOs
         public List<TestingGroupDetailDto> Groups { get; set; } = new();
         public List<TestingGroupDetailDto> ShiftSummaries { get; set; } = new();
         public List<TestingGroupDetailDto> PlantAverages { get; set; } = new();
+        public List<TestingGroupDetailDto> LoomDetails { get; set; } = new();
         public RawDataSourceDto RawData { get; set; } = new();
         public DateTime GeneratedAt { get; set; } = DateTime.UtcNow;
     }
