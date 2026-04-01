@@ -20,7 +20,10 @@ builder.Services.AddScoped<PeeVee.API.Services.IAuditService, PeeVee.API.Service
 // Register HttpClient with SSL certificate bypass (for development)
 builder.Services.AddHttpClient("ExternalApi", (sp, client) =>
 {
-    client.BaseAddress = new Uri("http://localhost:7089");
+    var baseUrl = builder.Configuration["ExternalApi:ReportBaseUrl"] ?? "http://localhost:7089";
+    // Ensure the base URL ends with a slash for proper relative path combining
+    if (!baseUrl.EndsWith("/")) baseUrl += "/";
+    client.BaseAddress = new Uri(baseUrl);
 })
 .ConfigurePrimaryHttpMessageHandler(() =>
 {
@@ -70,16 +73,16 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"),
         sqlOptions => sqlOptions.UseCompatibilityLevel(120)));
 
-// Add CORS - Allow any origin (for development convenience)
+// Add CORS - Allow any origin (for IIS and development convenience)
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll",
-        builder =>
+        policy =>
         {
-            builder.SetIsOriginAllowed(origin => true) // Allow any origin
+            policy.SetIsOriginAllowed(origin => true) // Allow any origin dynamically
                 .AllowAnyMethod()
                 .AllowAnyHeader()
-                .AllowCredentials(); // Allow cookies/auth headers
+                .AllowCredentials(); // Required for cookies or Auth headers
         });
 });
 
@@ -90,6 +93,30 @@ builder.Services.AddSwaggerGen();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+// Handle OPTIONS (Preflight) requests manually to bypass IIS blocks
+app.Use(async (context, next) =>
+{
+    if (context.Request.Method == "OPTIONS")
+    {
+        var origin = context.Request.Headers["Origin"].ToString();
+        if (!string.IsNullOrEmpty(origin))
+        {
+            context.Response.Headers.Append("Access-Control-Allow-Origin", origin);
+        }
+        else
+        {
+            context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
+        }
+        
+        context.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-CSRF-Token");
+        context.Response.Headers.Append("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH");
+        context.Response.Headers.Append("Access-Control-Allow-Credentials", "true");
+        context.Response.StatusCode = 204; // No Content
+        return;
+    }
+    await next();
+});
+
 // Always enable Swagger (including Production)
 app.UseSwagger();
 app.UseSwaggerUI();
@@ -122,7 +149,7 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<AppDbContext>();
-        // context.Database.Migrate(); // Apply migrations safely
+        context.Database.Migrate(); // Apply migrations safely
         await DbInitializer.Initialize(context);
     }
     catch (Exception ex)

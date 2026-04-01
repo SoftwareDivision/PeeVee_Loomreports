@@ -363,56 +363,41 @@ namespace PeeVee.API.Controllers
             
             try
             {
-                // Use the pre-configured HttpClient (configured for HTTP in Program.cs)
+                // Use the pre-configured HttpClient (configured in Program.cs)
                 var client = _httpClientFactory.CreateClient("ExternalApi");
                 
-                Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Fetching from external API...");
+                // Set Accept header to ensure JSON is returned
+                client.DefaultRequestHeaders.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
                 
-                HttpResponseMessage response;
-                try
-                {
-                    response = await client.GetAsync("/api/Report/GetAllSortMasters");
-                }
-                catch (HttpRequestException httpEx)
-                {
-                    Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] HTTPS connection failed: {httpEx.Message}");
-                    Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Trying fallback to HTTP...");
-                    
-                    // Try fallback to HTTP if HTTPS fails
-                    var fallbackClient = _httpClientFactory.CreateClient();
-                    fallbackClient.BaseAddress = new Uri("http://localhost:7089");
-                    Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Attempting fallback URL: http://localhost:7089/api/Report/GetAllSortMasters");
-                    
-                    try
-                    {
-                        response = await fallbackClient.GetAsync("/api/Report/GetAllSortMasters");
-                    }
-                    catch (HttpRequestException fallbackEx)
-                    {
-                        Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Fallback also failed: {fallbackEx.Message}");
-                        Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] ERROR: External API is not accessible at either HTTP or HTTPS on port 7089");
-                        
-                        return StatusCode(503, new { 
-                            message = "External API service is unavailable",
-                            error = "Connection failed",
-                            details = $"Cannot connect to external API. Please ensure the external backend is running on port 7089.",
-                            exceptionMessage = fallbackEx.Message
-                        });
-                    }
-                }
+                var response = await client.GetAsync("GetAllSortMasters");
                 
                 if (!response.IsSuccessStatusCode)
                 {
+                    var errorContent = await response.Content.ReadAsStringAsync();
                     Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Failed with status code: {response.StatusCode}");
+                    Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Error body: {errorContent.Substring(0, Math.Min(500, errorContent.Length))}");
                     return StatusCode(500, new { 
                         message = "Failed to fetch data from external API",
                         statusCode = (int)response.StatusCode,
-                        reason = response.ReasonPhrase
+                        reason = response.ReasonPhrase,
+                        url = $"{client.BaseAddress}GetAllSortMasters",
+                        errorSnippet = errorContent.Substring(0, Math.Min(200, errorContent.Length))
                     });
                 }
                 
                 var externalSortsJson = await response.Content.ReadAsStringAsync();
                 Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Received {externalSortsJson.Length / 1024}KB data from external API");
+                
+                // Check if content is HTML (common sign of error page or redirect)
+                if (externalSortsJson.TrimStart().StartsWith("<"))
+                {
+                    Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] ERROR: Received HTML instead of JSON. Content snippet: {externalSortsJson.Substring(0, Math.Min(500, externalSortsJson.Length))}");
+                    return StatusCode(500, new { 
+                        message = "External API returned HTML instead of JSON",
+                        url = $"{client.BaseAddress}GetAllSortMasters",
+                        snippet = externalSortsJson.Substring(0, Math.Min(500, externalSortsJson.Length))
+                    });
+                }
                 
                 // Deserialize to DTO first (matches external API format with camelCase and string values)
                 var externalDtos = System.Text.Json.JsonSerializer.Deserialize<List<ExternalSortMasterDto>>(externalSortsJson);

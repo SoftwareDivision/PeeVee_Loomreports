@@ -453,31 +453,14 @@ namespace PeeVee.API.Controllers
 
             try
             {
-                // Use fallback HttpClient approach
-                var client = _httpClientFactory.CreateClient();
-                client.BaseAddress = new Uri("http://localhost:7089");
+                // Use the pre-configured HttpClient (configured in Program.cs)
+                var client = _httpClientFactory.CreateClient("ExternalApi");
                 
                 // Build query string with date and shift
                 var queryString = $"?date={date?.ToString("yyyy-MM-dd") ?? DateTime.UtcNow.Date.ToString("yyyy-MM-dd")}&shift={shift}";
-                Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Fetching from external API: /api/Report/GetLoomStatusByShift{queryString}");
+                Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Fetching from external API: {client.BaseAddress}GetLoomStatusByShift{queryString}");
                 
-                HttpResponseMessage response;
-                
-                try
-                {
-                    response = await client.GetAsync($"/api/Report/GetLoomStatusByShift{queryString}");
-                }
-                catch (HttpRequestException httpEx)
-                {
-                    Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Connection failed: {httpEx.Message}");
-                    
-                    return StatusCode(503, new { 
-                        message = "External API service is unavailable",
-                        error = "Connection failed",
-                        details = $"Cannot connect to external API at http://localhost:7089. Please ensure the external backend is running.",
-                        exceptionMessage = httpEx.Message
-                    });
-                }
+                var response = await client.GetAsync($"GetLoomStatusByShift{queryString}");
                 
                 if (!response.IsSuccessStatusCode)
                 {

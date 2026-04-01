@@ -200,12 +200,18 @@ namespace PeeVee.API.Controllers
             [FromQuery] DateOnly? date,
             [FromQuery] string? shift)
         {
+            try
+            {
                 var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
                 var startOfMonth = new DateOnly(targetDate.Year, targetDate.Month, 1);
                 
                 var groups = await _context.LoomGroups.ToListAsync();
                 var sorts = await _context.SortMaster.ToListAsync();
-                var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
+                
+                // Use GroupBy to safely handle duplicate SortNo in SortMaster
+                var sortLookup = sorts.Where(s => !string.IsNullOrEmpty(s.SortNo))
+                                    .GroupBy(s => s.SortNo)
+                                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
 
 
@@ -272,8 +278,11 @@ namespace PeeVee.API.Controllers
                     // Parse Loom Ranges
                     var groupLoomNos = ParseLoomRanges(group.LoomRanges);
 
-                    var groupToday = todayProdData.Where(p => groupLoomNos.Contains(int.Parse(p.LoomNo))).ToList();
-                    var groupMtd = mtdProdData.Where(p => groupLoomNos.Contains(int.Parse(p.LoomNo))).ToList();
+                    // Use TryParse to safely handle non-numeric LoomNo values in DailyProduction
+                    var groupToday = todayProdData.Where(p => 
+                        int.TryParse(p.LoomNo, out int lNo) && groupLoomNos.Contains(lNo)).ToList();
+                    var groupMtd = mtdProdData.Where(p => 
+                        int.TryParse(p.LoomNo, out int lNo) && groupLoomNos.Contains(lNo)).ToList();
                     
                     // Helper to get LoomStatus key - convert string LoomNo to int for matching
                     var GetStatusKey = (DailyProduction p) => new { LoomNo = int.Parse(p.LoomNo), Shift = p.ShiftName };
@@ -830,7 +839,20 @@ namespace PeeVee.API.Controllers
 
                 return Ok(result);
             }
-        
+            catch (Exception ex)
+            {
+                // Detailed logging to help identify why it crashes on IIS
+                Console.WriteLine($"[ReportsController] GetGroupWiseReport ERROR: {ex.Message}");
+                Console.WriteLine($"[ReportsController] Stack Trace: {ex.StackTrace}");
+                
+                return StatusCode(500, new 
+                { 
+                    message = "An error occurred while generating the report. Please contact support.",
+                    error = ex.Message,
+                    detail = ex.InnerException?.Message
+                });
+            }
+        }
         [HttpPost("additional-info")]
         [PeeVee.API.Attributes.PagePermission("Group Wise Report")]
         public async Task<IActionResult> SaveAdditionalInfo([FromBody] ReportAdditionalInfo input)
