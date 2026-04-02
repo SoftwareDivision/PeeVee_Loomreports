@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ReportProps } from '@/types/reports';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
@@ -89,20 +90,28 @@ interface GroupWiseReportData {
   plantUnitUpToDate?: number;
 }
 
-
 const MIN_CHART_WIDTH = 800;
 
-export default function EShedJacquardReport() {
+export default function EShedJacquardReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<GroupWiseReportData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
+  const [date, setDate] = useState<Date>(propDate || subDays(new Date(), 1));
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date())
   });
   // Filters
-  const [shift, setShift] = useState<string>('All');
+  const [shift, setShift] = useState<string>(propShift || 'All');
+
+  // Sync with props
+  useEffect(() => {
+    if (propDate) setDate(propDate);
+  }, [propDate]);
+
+  useEffect(() => {
+    if (propShift) setShift(propShift);
+  }, [propShift]);
   const [frameFilter, setFrameFilter] = useState('');
   const [sortFilter, setSortFilter] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -252,7 +261,7 @@ export default function EShedJacquardReport() {
       <div className="mb-6">
         <ReportFilterBar
           filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
+          onFilterModeChange={isPrintHub ? undefined : setFilterMode}
           date={date}
           onDateChange={setDate}
           dateRange={dateRange}
@@ -261,10 +270,11 @@ export default function EShedJacquardReport() {
           onShiftChange={setShift}
           onRefresh={fetchData}
           loading={loading}
-          showShift={true}
+          showShift={!isPrintHub}
+          showSearch={!isPrintHub}
           onSearchChange={setSearchTerm}
           searchPlaceholder="Search Loom Type..."
-          extraFilters={
+          extraFilters={!isPrintHub ? (
             <div className="flex gap-2">
               <input
                 placeholder="Frame No"
@@ -279,7 +289,7 @@ export default function EShedJacquardReport() {
                 className="h-8 w-24 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               />
             </div>
-          }
+          ) : null}
         />
       </div>
 

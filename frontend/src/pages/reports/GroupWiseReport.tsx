@@ -71,19 +71,30 @@ interface GroupWiseReportData {
   plantUnitUpToDate?: number;
 }
 
-export default function GroupWiseReport() {
+import { ReportProps } from '@/types/reports';
+
+export default function GroupWiseReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<GroupWiseReportData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
+  const [date, setDate] = useState<Date>(propDate || subDays(new Date(), 1));
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date())
   });
-  const [shift, setShift] = useState<string>('All');
+  const [shift, setShift] = useState<string>(propShift || 'All');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isDetentionOpen, setIsDetentionOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Sync with props
+  useEffect(() => {
+    if (propDate) setDate(propDate);
+  }, [propDate]);
+
+  useEffect(() => {
+    if (propShift) setShift(propShift);
+  }, [propShift]);
 
   // Inline edit state for Remarks
   const [remarksEditing, setRemarksEditing] = useState(false);
@@ -926,25 +937,29 @@ export default function GroupWiseReport() {
       <div className="mb-3 flex flex-col sm:flex-row items-center justify-between gap-2">
         <ReportFilterBar
           filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
+          onFilterModeChange={isPrintHub ? undefined : setFilterMode}
           date={date}
           onDateChange={setDate}
           dateRange={dateRange}
           onDateRangeChange={setDateRange}
+          showShift={!isPrintHub}
           shift={shift}
           onShiftChange={setShift}
           onRefresh={fetchData}
           loading={loading}
-          showShift={true}
-          showSearch={true}
+          showSearch={!isPrintHub}
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
           searchPlaceholder="Search group..."
           className="flex-1"
         />
-        <Button onClick={() => setIsAddOpen(true)} size="sm" className="whitespace-nowrap h-8">
-          <Plus className="h-3 w-3 mr-1" /> Add Group
-        </Button>
+        {!isPrintHub && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => setIsAddOpen(true)} size="sm" className="whitespace-nowrap h-8">
+              <Plus className="h-3 w-3 mr-1" /> Add Group
+            </Button>
+          </div>
+        )}
       </div>
 
       {loading ? (

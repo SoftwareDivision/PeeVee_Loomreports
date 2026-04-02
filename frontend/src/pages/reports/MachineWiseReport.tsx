@@ -40,19 +40,31 @@ interface MachineProductionData {
   isManualEntry: boolean;
 }
 
-export default function MachineWiseReport() {
+import { ReportProps } from '@/types/reports';
+
+export default function MachineWiseReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<MachineProductionData[]>([]);
   const [summary, setSummary] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
+  const [date, setDate] = useState<Date>(propDate || subDays(getUtcNow(), 1));
+  const [shift, setShift] = useState<string>(propShift || 'All');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(getUtcNow()),
     to: endOfMonth(getUtcNow())
   });
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Sync with props
+  useEffect(() => {
+    if (propDate) setDate(propDate);
+  }, [propDate]);
+
+  useEffect(() => {
+    if (propShift) setShift(propShift);
+  }, [propShift]);
 
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -536,33 +548,35 @@ export default function MachineWiseReport() {
         <div className="flex flex-col xl:flex-row items-center justify-between gap-4 p-4 bg-muted/30 rounded-xl border border-border/50">
           <ReportFilterBar
             filterMode={filterMode}
-            onFilterModeChange={setFilterMode}
+            onFilterModeChange={isPrintHub ? undefined : setFilterMode}
             date={date}
             onDateChange={setDate}
             dateRange={dateRange}
             onDateRangeChange={setDateRange}
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}
-            showSearch={true}
+            showSearch={!isPrintHub}
             onRefresh={fetchData}
             loading={loading}
             showShift={false}
             className="flex-1 w-full"
           />
 
-          <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
-            {filterMode === 'current' && (
-              <Button variant="destructive" size="sm" onClick={handleDeleteSheet} disabled={!canWrite} className="whitespace-nowrap">
-                <Trash2 className="h-4 w-4 mr-2" /> Delete Sheet
+          {!isPrintHub && (
+            <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
+              {filterMode === 'current' && (
+                <Button variant="destructive" size="sm" onClick={handleDeleteSheet} disabled={!canWrite} className="whitespace-nowrap">
+                  <Trash2 className="h-4 w-4 mr-2" /> Delete Sheet
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+                <Upload className="h-4 w-4 mr-2" /> Import Excel
               </Button>
-            )}
-            <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
-              <Upload className="h-4 w-4 mr-2" /> Import Excel
-            </Button>
-            <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
-              <Plus className="h-4 w-4 mr-2" /> Add Entry
-            </Button>
-          </div>
+              <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+                <Plus className="h-4 w-4 mr-2" /> Add Entry
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 

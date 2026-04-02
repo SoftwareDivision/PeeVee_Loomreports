@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { ReportProps } from '@/types/reports';
 import { RefreshCw, Download, Printer, Gauge } from 'lucide-react';
 import { getUtcNow, getUtcPayloadDateString } from '@/utils/dateUtils';
 import { Button } from '@/components/ui/button';
@@ -33,16 +34,28 @@ interface LoomGroup {
   loomRanges: string;
 }
 
-export default function ShiftWiseRPMReport() {
+
+export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<ShiftWiseRPMData[]>([]);
   const [groups, setGroups] = useState<LoomGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalAverageMeter, setTotalAverageMeter] = useState<number>(0);
   const [totalAverageEfficiency, setTotalAverageEfficiency] = useState<number>(0);
+  
+  const [date, setDate] = useState<Date>(propDate || subDays(getUtcNow(), 1));
+  const [shift, setShift] = useState<string>(propShift || 'All');
+
+  // Sync with props
+  useEffect(() => {
+    if (propDate) setDate(propDate);
+  }, [propDate]);
+
+  useEffect(() => {
+    if (propShift) setShift(propShift);
+  }, [propShift]);
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(getUtcNow()),
     to: endOfMonth(getUtcNow())
@@ -399,7 +412,7 @@ export default function ShiftWiseRPMReport() {
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
         <ReportFilterBar
           filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
+          onFilterModeChange={isPrintHub ? undefined : setFilterMode}
           date={date}
           onDateChange={setDate}
           dateRange={dateRange}
@@ -409,7 +422,7 @@ export default function ShiftWiseRPMReport() {
           loading={loading}
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
-          showSearch={true}
+          showSearch={!isPrintHub}
           className="flex-1"
         />
       </div>

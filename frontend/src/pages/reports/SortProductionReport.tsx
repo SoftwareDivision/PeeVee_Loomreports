@@ -14,6 +14,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { DateRange } from 'react-day-picker';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import { ReportProps } from '@/types/reports';
 
 interface SortProductionData {
   id: number;
@@ -32,13 +33,23 @@ interface SortProductionData {
   description?: string;
 }
 
-export default function SortProductionReport() {
+export default function SortProductionReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<SortProductionData[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
+  const [date, setDate] = useState<Date>(propDate || subDays(getUtcNow(), 1));
+  const [shift, setShift] = useState<string>(propShift || 'All');
+
+  // Sync with props
+  useEffect(() => {
+    if (propDate) setDate(propDate);
+  }, [propDate]);
+
+  useEffect(() => {
+    if (propShift) setShift(propShift);
+  }, [propShift]);
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(getUtcNow()),
     to: endOfMonth(getUtcNow())
@@ -46,6 +57,13 @@ export default function SortProductionReport() {
   const [searchTerm, setSearchTerm] = useState('');
 
   const { canAccessReport } = useAuth();
+
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<SortProductionData | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -244,7 +262,7 @@ export default function SortProductionReport() {
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
         <ReportFilterBar
           filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
+          onFilterModeChange={isPrintHub ? undefined : setFilterMode}
           date={date}
           onDateChange={setDate}
           dateRange={dateRange}
@@ -252,9 +270,9 @@ export default function SortProductionReport() {
           onRefresh={fetchData}
           loading={loading}
           showShift={false}
+          showSearch={!isPrintHub}
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
-          showSearch={true}
           className="flex-1"
         />
       </div>

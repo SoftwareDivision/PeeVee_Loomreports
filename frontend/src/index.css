@@ -623,3 +623,75 @@
     print-color-adjust: exact !important;
   }
 }
+
+/* ===== PRINT REPORTS HUB (DISPATCH DASHBOARD) ===== */
+
+/* 
+ * HUB SCREEN (DISPATCH VIEW): 
+ * Hides all interactive tabs/charts to provide a clean dashboard 
+ * focused on report selection and date filtering. 
+ */
+.print-hub-report {
+  @apply rounded-2xl mb-6 p-4 lg:p-6 transition-all duration-300;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border) / 0.7);
+  box-shadow: 0 4px 24px -12px hsl(var(--primary) / 0.1);
+}
+
+.dark .print-hub-report {
+  background: hsl(var(--card) / 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid hsl(var(--border) / 0.4);
+  box-shadow: 0 8px 32px -16px hsl(var(--primary) / 0.2);
+}
+
+.print-hub-report:hover {
+  border-color: hsl(var(--primary) / 0.4);
+  transform: translateY(-2px);
+}
+
+/* Hide interactive components on Dispatch Screen */
+.print-hub-report [data-orientation="horizontal"],
+.print-hub-report .recharts-wrapper,
+.print-hub-report [class*="Dashboard"],
+.print-hub-report .chart-view {
+  display: none !important;
+}
+
+/* Hide the condensed print-only tables on screen */
+.print-hub-report .hidden.print\:block {
+  display: none !important;
+}
+
+/* HUB PRINT SETTINGS */
+@media print {
+  .print-reports-grid {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  /* Reset hub cards for physical paper */
+  .print-hub-report {
+    display: block !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  /* Force tables to show on paper */
+  .print-hub-report .hidden.print\:block {
+    display: block !important;
+  }
+
+  /* Hide Hub action buttons in printout */
+  .print-hub-report button,
+  .print-hub-report [role="tablist"] {
+    display: none !important;
+  }
+}

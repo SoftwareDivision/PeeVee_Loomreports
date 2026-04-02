@@ -12,6 +12,8 @@ import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { DateRange } from 'react-day-picker';
 
+import { ReportProps } from '@/types/reports';
+
 interface ShiftWiseData {
     shift: string;
     todayProduction: number;
@@ -24,7 +26,7 @@ interface DefaultResponse {
     shifts: ShiftWiseData[];
 }
 
-export default function ShiftWiseReport() {
+export default function ShiftWiseReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
     const [data, setData] = useState<ShiftWiseData[]>([]);
     const [overallTodayEff, setOverallTodayEff] = useState(0);
     const [overallMtdEff, setOverallMtdEff] = useState(0);
@@ -32,10 +34,14 @@ export default function ShiftWiseReport() {
     const [error, setError] = useState<string | null>(null);
 
     const yesterday = subDays(new Date(), 1);
-    const [date, setDate] = useState<Date>(yesterday);
+    const [date, setDate] = useState<Date>(propDate || yesterday);
     const [filterMode, setFilterMode] = useState<FilterMode>('current');
     const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
     const [searchTerm, setSearchTerm] = useState('');
+
+    useEffect(() => {
+        if (propDate) setDate(propDate);
+    }, [propDate]);
 
     useEffect(() => {
         fetchData();
@@ -245,12 +251,12 @@ export default function ShiftWiseReport() {
             <div className="mb-4">
                 <ReportFilterBar
                     filterMode={filterMode}
-                    onFilterModeChange={setFilterMode}
+                    onFilterModeChange={isPrintHub ? undefined : setFilterMode}
                     date={date}
                     onDateChange={setDate}
                     dateRange={dateRange}
                     onDateRangeChange={setDateRange}
-                    showSearch={true}
+                    showSearch={!isPrintHub}
                     searchTerm={searchTerm}
                     onSearchChange={setSearchTerm}
                     searchPlaceholder="Search shift..."

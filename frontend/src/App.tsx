@@ -45,6 +45,7 @@ import LoomDetailsReportPage from "./pages/reports/LoomDetailsReportPage";
 import SortRPMReport from "./pages/reports/SortRPMReport";
 import MajorDetentionsReport from "./pages/reports/MajorDetentionsReport";
 import ShiftEfficiencyReport from "./pages/reports/ShiftEfficiencyReport";
+import PrintReportsPage from "./pages/reports/PrintReportsPage";
 
 // Placeholder for routes with no dedicated page yet
 import PlaceholderReport from "./pages/reports/PlaceholderReport";
@@ -77,6 +78,7 @@ const App = () => (
               <Route element={<MainLayout />}>
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/reports" element={<Reports />} />
+                <Route path="/reports/print" element={<PrintReportsPage />} />
                 <Route path="/users" element={<UserManagement />} />
                 <Route path="/roles" element={<RoleManagement />} />
                 <Route path="/profile" element={<Profile />} />

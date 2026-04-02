@@ -28,6 +28,7 @@ import {
   LogOut,
   Lock,
   ClipboardList,
+  Printer,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -217,6 +218,7 @@ export function Sidebar({ className }: SidebarProps) {
       <div className="px-2 mb-2">
         <NavLink
           to="/"
+          end
           onClick={() => setMobileOpen(false)}
           className={cn(
             'nav-link',
@@ -235,6 +237,7 @@ export function Sidebar({ className }: SidebarProps) {
           return (
             <NavLink
               to={allowed ? '/reports' : '#'}
+              end
               onClick={(e) => {
                 if (!allowed) { e.preventDefault(); return; }
                 setMobileOpen(false);
@@ -251,6 +254,36 @@ export function Sidebar({ className }: SidebarProps) {
             >
               <FileSpreadsheet className="h-5 w-5 flex-shrink-0" />
               {!collapsed && <span className="flex-1">Reports</span>}
+              {!allowed && <Lock className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
+            </NavLink>
+          );
+        })()}
+      </div>
+
+      {/* Print Reports Link */}
+      <div className="px-2 mb-2">
+        {(() => {
+          const allowed = canViewPage('/reports/print');
+          return (
+            <NavLink
+              to={allowed ? '/reports/print' : '#'}
+              end
+              onClick={(e) => {
+                if (!allowed) { e.preventDefault(); return; }
+                setMobileOpen(false);
+              }}
+              aria-disabled={!allowed}
+              title={!allowed ? 'Access restricted' : 'Print Reports'}
+              className={({ isActive }) => cn(
+                'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors relative',
+                isActive && allowed
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                !allowed && 'opacity-60 cursor-not-allowed hover:bg-transparent hover:text-muted-foreground'
+              )}
+            >
+              <Printer className="h-5 w-5 flex-shrink-0" />
+              {!collapsed && <span className="flex-1">Print Reports</span>}
               {!allowed && <Lock className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
             </NavLink>
           );
@@ -294,6 +327,7 @@ export function Sidebar({ className }: SidebarProps) {
                         <NavLink
                           key={item.to}
                           to={allowed ? item.to : '#'}
+                          end
                           onClick={(e) => {
                             if (!allowed) { e.preventDefault(); return; }
                             setMobileOpen(false);
@@ -367,6 +401,7 @@ export function Sidebar({ className }: SidebarProps) {
           return (
             <NavLink
               to={allowed ? '/users' : '#'}
+              end
               onClick={(e) => {
                 if (!allowed) { e.preventDefault(); return; }
                 setMobileOpen(false);
@@ -394,6 +429,7 @@ export function Sidebar({ className }: SidebarProps) {
           return (
             <NavLink
               to={allowed ? '/roles' : '#'}
+              end
               onClick={(e) => {
                 if (!allowed) { e.preventDefault(); return; }
                 setMobileOpen(false);
@@ -421,6 +457,7 @@ export function Sidebar({ className }: SidebarProps) {
           return (
             <NavLink
               to={allowed ? '/user-logs' : '#'}
+              end
               onClick={(e) => {
                 if (!allowed) { e.preventDefault(); return; }
                 setMobileOpen(false);

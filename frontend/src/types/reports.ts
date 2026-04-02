@@ -99,3 +99,9 @@ export const CATEGORY_LABELS: Record<ReportCategory, string> = {
   'count-loom': 'Count & Loom Details',
   summary: 'Summary Reports',
 };
+
+export interface ReportProps {
+  date?: Date;
+  shift?: string;
+  isPrintHub?: boolean;
+}
