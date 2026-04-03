@@ -73,7 +73,7 @@ export function MachineWiseForm({ isOpen, onClose, onSubmit, initialData }: Mach
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                    <DialogTitle>{initialData ? 'Edit Machine Production' : 'Add Machine Production'}</DialogTitle>
+                <DialogTitle>{initialData ? 'Edit Sizing & Warping Production' : 'Add Sizing & Warping Production'}</DialogTitle>
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">

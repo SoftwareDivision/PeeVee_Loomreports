@@ -78,7 +78,7 @@ export default function LoomMasterPage() {
 
     // Form State
     const [formData, setFormData] = useState<LoomMaster>({
-        loomNo: 0,
+        loomNo: '',
         wvgShed: '',
         loomType: '',
         loomWidth: '',
@@ -138,7 +138,7 @@ export default function LoomMasterPage() {
     const handleAdd = () => {
         setEditingLoom(null);
         setFormData({
-            loomNo: 0,
+            loomNo: '',
             wvgShed: '',
             loomType: '',
             loomWidth: '',
@@ -220,6 +220,26 @@ export default function LoomMasterPage() {
         setCurrentPage(1);
     };
 
+    const handleDownloadTemplate = () => {
+        const templateData = [
+            {
+                'LoomId': '1',
+                'NoOfFrames': '16',
+                'LoomNo': '101',
+                'Ags': 'No',
+                'LoomType': 'Airjet',
+                'LoomWidth': '190',
+                'WvgShed': 'Shed 1'
+            }
+        ];
+
+        exportToExcel({
+            data: templateData,
+            columns: Object.keys(templateData[0]).map(key => ({ key, header: key })),
+            filename: 'loom-master-template',
+            sheetName: 'Template'
+        });
+    };
     const handleExport = () => {
         if (!filteredLooms.length) return;
         exportToExcel({
@@ -450,11 +470,13 @@ export default function LoomMasterPage() {
                                 handleImportConfirm(data);
                                 setIsImportOpen(false);
                             }}
+                            onDownloadSample={handleDownloadTemplate}
                             title="Import Loom Master"
                         />
                     </div>
                 </DialogContent>
             </Dialog>
+
             {/* Permission Alert Dialog */}
             <PermissionDeniedDialog
                 open={isPermissionAlertOpen}

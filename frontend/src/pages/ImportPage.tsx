@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ExcelUpload } from '@/components/import/ExcelUpload';
 import { GlassCard } from '@/components/ui/glass-card';
-import { FileSpreadsheet, Info, CheckCircle2, Edit2, Save, X, Search, Loader2, ArrowLeft } from 'lucide-react';
+import { FileSpreadsheet, Info, CheckCircle2, Edit2, Save, X, Search, Loader2, ArrowLeft, Trash2 } from 'lucide-react';
 import type { ExcelImportResult, DailyProduction } from '@/types';
 import { toast } from 'sonner';
-import { getProductions, updateProduction } from '@/services/productionService';
+import { getProductions, updateProduction, deleteShiftData } from '@/services/productionService';
 import {
   Table,
   TableBody,
@@ -26,6 +26,16 @@ import {
 } from "@/components/ui/select";
 import { format } from 'date-fns';
 import { TablePagination } from '@/components/ui/table-pagination';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function ImportPage() {
   // Production Data State
@@ -41,6 +51,9 @@ export default function ImportPage() {
   // Editing State
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<DailyProduction | null>(null);
+
+  // Dialog State
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   const fetchProductions = async () => {
     try {
@@ -95,6 +108,29 @@ export default function ImportPage() {
       setEditForm(null);
     } catch (error) {
       toast.error('Failed to update record');
+    }
+  };
+
+  const handleDeleteShift = async () => {
+    if (shiftFilter === 'all') {
+      toast.error('Please select a specific shift to delete.');
+      return;
+    }
+
+    setShowDeleteDialog(true);
+  };
+
+  const confirmDeleteShift = async () => {
+    try {
+      setLoading(true);
+      await deleteShiftData(dateFilter, shiftFilter);
+      toast.success('Shift data deleted successfully');
+      await fetchProductions();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to delete shift data');
+    } finally {
+      setLoading(false);
+      setShowDeleteDialog(false);
     }
   };
 
@@ -154,20 +190,20 @@ export default function ImportPage() {
                 </div>
 
                 {/* Filters */}
-                <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto mt-4 sm:mt-0">
-                  <div className="flex-1 sm:flex-none">
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="min-w-[130px] sm:w-[150px]">
                     <Label htmlFor="date-filter" className="sr-only">Date</Label>
                     <Input
                       id="date-filter"
                       type="date"
                       value={dateFilter}
                       onChange={(e) => setDateFilter(e.target.value)}
-                      className="w-full sm:w-[150px]"
+                      className="h-9"
                     />
                   </div>
-                  <div className="flex-1 sm:flex-none">
+                  <div className="min-w-[100px] sm:w-[120px]">
                     <Select value={shiftFilter} onValueChange={setShiftFilter}>
-                      <SelectTrigger className="w-full sm:w-[100px]">
+                      <SelectTrigger className="h-9">
                         <SelectValue placeholder="Shift" />
                       </SelectTrigger>
                       <SelectContent>
@@ -178,9 +214,23 @@ export default function ImportPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <Button variant="outline" size="icon" className="shrink-0" onClick={fetchProductions} disabled={loading}>
-                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                  </Button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button variant="outline" size="sm" className="h-9 px-3" onClick={fetchProductions} disabled={loading}>
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Search className="h-4 w-4 mr-2" />}
+                      Search
+                    </Button>
+                    
+                    <Button 
+                      variant="destructive" 
+                      size="icon" 
+                      className="h-9 w-9 shrink-0" 
+                      onClick={handleDeleteShift} 
+                      disabled={loading || shiftFilter === 'all' || productions.length === 0}
+                      title="Delete all records for this date and shift"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
 
@@ -196,6 +246,8 @@ export default function ImportPage() {
                         <TableHead>Eff (%)</TableHead>
                         <TableHead>Prod (Mtr)</TableHead>
                         <TableHead>Picks</TableHead>
+                        <TableHead>EPI</TableHead>
+                        <TableHead>PPI</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -266,6 +318,24 @@ export default function ImportPage() {
                                     className="w-24 h-8"
                                   />
                                 </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    step="0.1"
+                                    value={editForm?.epi || 0}
+                                    onChange={(e) => handleInputChange('epi', parseFloat(e.target.value) || 0)}
+                                    className="w-16 h-8"
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    step="0.1"
+                                    value={editForm?.ppi || 0}
+                                    onChange={(e) => handleInputChange('ppi', parseFloat(e.target.value) || 0)}
+                                    className="w-16 h-8"
+                                  />
+                                </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex justify-end gap-2">
                                     <Button size="icon" variant="ghost" className="h-8 w-8 text-success" onClick={handleSaveEdit}>
@@ -293,6 +363,8 @@ export default function ImportPage() {
                                 </TableCell>
                                 <TableCell>{row.productionMeters?.toFixed(2)}</TableCell>
                                 <TableCell>{row.productionPick?.toLocaleString()}</TableCell>
+                                <TableCell>{(row.epi !== null && row.epi !== undefined) ? row.epi : '-'}</TableCell>
+                                <TableCell>{(row.ppi !== null && row.ppi !== undefined) ? row.ppi : '-'}</TableCell>
                                 <TableCell className="text-right">
                                   <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEdit(row)}>
                                     <Edit2 className="h-4 w-4" />
@@ -396,6 +468,27 @@ export default function ImportPage() {
           </motion.div>
         </div>
       </div>
+
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete all production
+              data for <span className="font-semibold text-foreground">{dateFilter}</span>, Shift <span className="font-semibold text-foreground">{shiftFilter}</span>.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteShift}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

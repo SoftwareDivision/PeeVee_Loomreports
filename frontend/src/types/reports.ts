@@ -24,13 +24,15 @@ export const CORE_REPORTS: ReportDefinition[] = [
   { id: 'group-wise', title: 'Group-wise Report', shortTitle: 'Group-wise', href: '/reports/group-wise', icon: 'Users', category: 'core', requiredPermission: 'view:group-wise' },
   { id: 'e-shed-jacquard', title: 'E-Shed & Jacquard', shortTitle: 'E-Shed', href: '/reports/e-shed-jacquard', icon: 'Layers', category: 'core', requiredPermission: 'view:e-shed-jacquard' },
   { id: 'knotting-gaitting', title: 'Knotting and Gaitting', shortTitle: 'Knotting', href: '/reports/knotting-gaitting', icon: 'Link2', category: 'core', requiredPermission: 'view:knotting-gaitting' },
-  { id: 'machine-wise', title: 'Machine-wise Production', shortTitle: 'Machine-wise', href: '/reports/machine-wise', icon: 'Cpu', category: 'core', requiredPermission: 'view:machine-wise' },
-  { id: 'detentions', title: 'Detention Report', shortTitle: 'Detentions', href: '/reports/detentions', icon: 'Timer', category: 'core', requiredPermission: 'view:detentions' },
+  { id: 'machine-wise', title: 'Sizing & Warping Production', shortTitle: 'Sizing & Warping', href: '/reports/machine-wise', icon: 'Cpu', category: 'core', requiredPermission: 'view:machine-wise' },
+  { id: 'detentions', title: 'Monthly Detention Report', shortTitle: 'Monthly Detentions', href: '/reports/detentions', icon: 'Timer', category: 'core', requiredPermission: 'view:detentions' },
   { id: 'monthly-loom', title: 'Monthly Loom Production', shortTitle: 'Monthly Loom', href: '/reports/monthly-loom', icon: 'Factory', category: 'core', requiredPermission: 'view:monthly-loom' },
   { id: 'sort-production', title: 'Sort Production Report', shortTitle: 'Sort Prod', href: '/reports/sort-production', icon: 'Package', category: 'core', requiredPermission: 'view:sort-production' },
   { id: 'sort-wise-production', title: 'Sort Wise Production Report', shortTitle: 'Sort Wise', href: '/reports/sort-wise-production', icon: 'BarChart3', category: 'core', requiredPermission: 'view:sort-wise-production' },
-  { id: 'shift-wise-rpm', title: 'Shift-wise RPM Report', shortTitle: 'Shift RPM', href: '/reports/shift-wise-rpm', icon: 'Gauge', category: 'core', requiredPermission: 'view:shift-wise-rpm' },
-  { id: 'shift-wise', title: 'Shift Wise Production', shortTitle: 'Shift Wise', href: '/reports/shift-wise', icon: 'Clock', category: 'core', requiredPermission: 'view:shift-wise' },
+  { id: 'shift-wise-rpm', title: 'Shift-wise Report', shortTitle: 'Shift-wise', href: '/reports/shift-wise-rpm', icon: 'Gauge', category: 'core', requiredPermission: 'view:shift-wise-rpm' },
+  { id: 'shift-wise', title: 'Shift Production Report', shortTitle: 'Shift Prod', href: '/reports/shift-wise', icon: 'Clock', category: 'core', requiredPermission: 'view:shift-wise' },
+  { id: 'testing-group-wise', title: 'Testing Group-Wise Report', shortTitle: 'Test Group-Wise Report', href: '/reports/testing-group-wise', icon: 'Calculator', category: 'core', requiredPermission: 'view:group-wise' },
+  { id: 'testing-eshed-jacquard', title: 'Testing E-Shed & Jacquard Report', shortTitle: 'Test E-Shed/Jacq Report', href: '/reports/testing-eshed-jacquard', icon: 'Calculator', category: 'core', requiredPermission: 'view:e-shed-jacquard' },
 ];
 
 // Average Reports (8-16) - Combined into one page with tabs
@@ -98,3 +100,9 @@ export const CATEGORY_LABELS: Record<ReportCategory, string> = {
   'count-loom': 'Count & Loom Details',
   summary: 'Summary Reports',
 };
+
+export interface ReportProps {
+  date?: Date;
+  shift?: string;
+  isPrintHub?: boolean;
+}

@@ -57,6 +57,34 @@ namespace PeeVee.API.Controllers
                 .ToListAsync();
         }
         
+        // GET: api/Formulas/debug?name=CalculatedProduction&date=2026-03-10
+        // Returns all rows and which one would be selected for the given date (bypasses cache)
+        [HttpGet("debug")]
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+        public async Task<IActionResult> DebugFormula([FromQuery] string name, [FromQuery] DateOnly? date)
+        {
+            var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+
+            var allRows = await _context.FormulaMaster
+                .Where(f => f.Name == name)
+                .OrderByDescending(f => f.EffectiveFrom)
+                .ThenByDescending(f => f.CreatedAt)
+                .ToListAsync();
+
+            // Simulate what GetEffectiveFormulasAsync picks (Global scope)
+            var selected = allRows
+                .Where(f => f.EffectiveFrom.Date <= targetDate.ToDateTime(TimeOnly.MinValue) && string.IsNullOrEmpty(f.Scope))
+                .FirstOrDefault();
+
+            return Ok(new
+            {
+                QueryDate = targetDate,
+                TotalRows = allRows.Count,
+                AllRows = allRows.Select(f => new { f.Id, f.Name, f.Expression, f.Scope, EffectiveFrom = f.EffectiveFrom.ToString("yyyy-MM-dd"), f.CreatedAt }),
+                SelectedFormula = selected == null ? null : new { selected.Id, selected.Name, selected.Expression, selected.Scope, EffectiveFrom = selected.EffectiveFrom.ToString("yyyy-MM-dd"), selected.CreatedAt }
+            });
+        }
+
         // GET: api/Formulas/DistinctNames
         [HttpGet("names")]
         public async Task<ActionResult<IEnumerable<string>>> GetDistinctNames()
@@ -93,6 +121,8 @@ namespace PeeVee.API.Controllers
             _context.FormulaMaster.Add(formula);
             await _context.SaveChangesAsync();
 
+            _formulaService.ClearCache();
+
             await _audit.LogAsync("Create", $"Created formula '{formula.Name}' (Scope={formula.Scope ?? "Global"})");
             return CreatedAtAction(nameof(GetFormulaHistory), new { name = formula.Name }, formula);
         }
@@ -124,6 +154,8 @@ namespace PeeVee.API.Controllers
 
             _context.FormulaMaster.Remove(formula);
             await _context.SaveChangesAsync();
+
+            _formulaService.ClearCache();
 
             await _audit.LogAsync("Delete", $"Deleted formula '{formula.Name}' (ID={id})");
             return NoContent();
@@ -160,10 +192,19 @@ namespace PeeVee.API.Controllers
             if (updateCount > 0)
             {
                 await _context.SaveChangesAsync();
+                _formulaService.ClearCache();
                 await _audit.LogAsync("Update", $"Bulk updated {updateCount} formulas");
             }
 
             return Ok(new { Message = $"Successfully updated {updateCount} formulas" });
+        }
+
+        // POST: api/Formulas/refresh
+        [HttpPost("refresh")]
+        public IActionResult RefreshCache()
+        {
+            _formulaService.ClearCache();
+            return Ok(new { Message = "Formula cache cleared successfully" });
         }
     }
 

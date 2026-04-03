@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ReportProps } from '@/types/reports';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
@@ -89,20 +90,28 @@ interface GroupWiseReportData {
   plantUnitUpToDate?: number;
 }
 
-
 const MIN_CHART_WIDTH = 800;
 
-export default function EShedJacquardReport() {
+export default function EShedJacquardReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<GroupWiseReportData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
+  const [date, setDate] = useState<Date>(propDate || subDays(new Date(), 1));
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date())
   });
   // Filters
-  const [shift, setShift] = useState<string>('All');
+  const [shift, setShift] = useState<string>(propShift || 'All');
+
+  // Sync with props
+  useEffect(() => {
+    if (propDate) setDate(propDate);
+  }, [propDate]);
+
+  useEffect(() => {
+    if (propShift) setShift(propShift);
+  }, [propShift]);
   const [frameFilter, setFrameFilter] = useState('');
   const [sortFilter, setSortFilter] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -114,6 +123,14 @@ export default function EShedJacquardReport() {
   const [plantEditing, setPlantEditing] = useState(false);
   const [plantTodayDraft, setPlantTodayDraft] = useState<number>(0);
   const [plantUpToDateDraft, setPlantUpToDateDraft] = useState<number>(0);
+  
+  const formatMinsToTime = (minsStr: string) => {
+    const mins = parseInt(minsStr, 10);
+    if (isNaN(mins)) return minsStr;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -244,7 +261,7 @@ export default function EShedJacquardReport() {
       <div className="mb-6">
         <ReportFilterBar
           filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
+          onFilterModeChange={isPrintHub ? undefined : setFilterMode}
           date={date}
           onDateChange={setDate}
           dateRange={dateRange}
@@ -253,10 +270,11 @@ export default function EShedJacquardReport() {
           onShiftChange={setShift}
           onRefresh={fetchData}
           loading={loading}
-          showShift={true}
+          showShift={!isPrintHub}
+          showSearch={!isPrintHub}
           onSearchChange={setSearchTerm}
           searchPlaceholder="Search Loom Type..."
-          extraFilters={
+          extraFilters={!isPrintHub ? (
             <div className="flex gap-2">
               <input
                 placeholder="Frame No"
@@ -271,11 +289,11 @@ export default function EShedJacquardReport() {
                 className="h-8 w-24 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               />
             </div>
-          }
+          ) : null}
         />
       </div>
 
-      <div className="space-y-8">
+      <div className="space-y-8 no-print">
         {/* Top KPI Dashboard Row */}
         {data?.shiftSummary && data.shiftSummary.length > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
@@ -481,7 +499,7 @@ export default function EShedJacquardReport() {
             </button>
 
             {filteredGroups.filter(g => g.groupName === selectedGroupName).map((group, idx) => (
-              <GlassCard key={idx} className="p-0 overflow-hidden border border-slate-300 dark:border-slate-700 shadow-sm print:break-inside-avoid">
+              <GlassCard key={idx} className="p-0 overflow-hidden border border-slate-300 dark:border-slate-700 shadow-sm">
                 {/* Header */}
                 <div className="bg-slate-100 dark:bg-slate-800 px-4 py-3 border-b border-slate-300 dark:border-slate-700 flex justify-between items-center">
                   <h3 className="font-bold text-lg text-slate-800 dark:text-slate-100">{group.groupName}</h3>
@@ -561,8 +579,8 @@ export default function EShedJacquardReport() {
                           {group.detentions?.filter(m => !m.excludeFromTotal).map((d, i) => (
                             <tr key={i} className="hover:bg-muted/5 transition-colors">
                               <td className="px-3 py-2 font-medium text-foreground">{d.reason}</td>
-                              <td className="px-3 py-2 text-right font-mono text-rose-600 dark:text-rose-400">{d.today}</td>
-                              <td className="px-3 py-2 text-right font-mono text-slate-500">{d.upToDate}</td>
+                              <td className="px-3 py-2 text-right font-mono text-rose-600 dark:text-rose-400">{formatMinsToTime(d.today)}</td>
+                              <td className="px-3 py-2 text-right font-mono text-slate-500">{formatMinsToTime(d.upToDate)}</td>
                             </tr>
                           ))}
 
@@ -575,7 +593,7 @@ export default function EShedJacquardReport() {
                                   const val = parseInt(curr[key] || "0", 10);
                                   return acc + (isNaN(val) ? 0 : val);
                                 }, 0);
-                              return totalMinutes.toString();
+                              return formatMinsToTime(totalMinutes.toString());
                             };
 
                             return (
@@ -702,6 +720,319 @@ export default function EShedJacquardReport() {
             <p className="text-xs text-muted-foreground mt-1">Try adjusting the filters or selecting a different date.</p>
           </div>
         )}
+      </div>
+
+      {/* PRINT VIEW - Compact Layout */}
+      <div className="hidden print:block print:overflow-visible">
+        <style dangerouslySetInnerHTML={{
+          __html: `
+          @media print {
+            * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+            body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+            .print\\:block { display: block !important; }
+            .break-inside-avoid { break-inside: avoid !important; }
+            @page { size: landscape !important; margin: 0.1cm !important; }
+            .print-text { font-size: 5.5pt !important; }
+            .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+            .print-table th, .print-table td { border: 0.5pt solid black; padding: 1px 2px; line-height: 1.1; }
+            /* Extra tightening */
+            .space-y-6 > * + * { margin-top: 0 !important; }
+            [class*="ReportContainer"] div.print\\:block { margin-top: 0.1cm !important; }
+          }
+        `}} />
+
+        {/* Global Summaries Row - 3 Columns */}
+        <div className="grid grid-cols-3 gap-1 mb-2">
+          {/* 1. Shift Summary */}
+          <table className="print-table print-text">
+            <thead>
+              <tr className="bg-gray-200">
+                <th className="text-left w-6">Shift</th>
+                <th className="text-right">Today's Prod</th>
+                <th className="text-right">Upto Date Prod</th>
+                <th className="text-right">Today's Effi</th>
+                <th className="text-right">Upto Dt Effi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data?.shiftSummary.map(s => (
+                <tr key={s.shift}>
+                  <td className="font-bold text-center bg-gray-50">{s.shift}</td>
+                  <td className="text-right">{s.production.today.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                  <td className="text-right">{s.production.upToDate.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                  <td className="text-right font-bold">{s.efficiency.today.toFixed(2)}</td>
+                  <td className="text-right">{s.efficiency.upToDate.toFixed(2)}</td>
+                </tr>
+              ))}
+              {data?.shiftSummary && data.shiftSummary.length > 0 && (
+                <tr className="bg-gray-100 font-bold">
+                  <td className="text-center">Total</td>
+                  <td className="text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.today, 0) || 0).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                  <td className="text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.upToDate, 0) || 0).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                  <td className="text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.efficiency.today, 0) / (data?.shiftSummary.length || 1) || 0).toFixed(2)}</td>
+                  <td className="text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.efficiency.upToDate, 0) / (data?.shiftSummary.length || 1) || 0).toFixed(2)}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+
+          {/* 2. Plant Averages */}
+          <table className="print-table print-text">
+            <thead>
+              <tr className="bg-gray-200">
+                <th className="text-left"> </th>
+                <th className="text-right">Today's</th>
+                <th className="text-right">Upto Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="font-medium bg-gray-50">Avg Pick</td>
+                <td className="text-right font-bold">{data?.plantAvg?.avgPick.today.toFixed(2)}</td>
+                <td className="text-right">{data?.plantAvg?.avgPick.upToDate.toFixed(2)}</td>
+              </tr>
+              <tr>
+                <td className="font-medium bg-gray-50">Avg EPI</td>
+                <td className="text-right font-bold">{data?.plantAvg?.avgEPI.today.toFixed(2)}</td>
+                <td className="text-right">{data?.plantAvg?.avgEPI.upToDate.toFixed(2)}</td>
+              </tr>
+              <tr>
+                <td className="font-medium bg-gray-50">Avg RPM</td>
+                <td className="text-right font-bold">{data?.plantAvg?.avgRPM.today.toFixed(2)}</td>
+                <td className="text-right">{data?.plantAvg?.avgRPM.upToDate.toFixed(2)}</td>
+              </tr>
+              <tr className="bg-gray-100 font-bold">
+                <td>Total Pick</td>
+                <td className="text-right">{data?.plantAvg?.totalPick.today.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                <td className="text-right">{data?.plantAvg?.totalPick.upToDate.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          {/* 3. Units & Remarks */}
+          <div className="flex flex-col gap-1">
+            <table className="print-table print-text">
+              <thead>
+                <tr className="bg-gray-200">
+                  <th className="text-left w-1/2">UNITS</th>
+                  <th className="text-center">WVG PLANT</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="font-medium bg-gray-50 uppercase">TDSY</td>
+                  <td className="text-center font-bold">{data?.plantUnitToday?.toLocaleString() || '0'}</td>
+                </tr>
+                <tr>
+                  <td className="font-medium bg-gray-50 uppercase">UPDT</td>
+                  <td className="text-center font-bold">{data?.plantUnitUpToDate?.toLocaleString() || '0'}</td>
+                </tr>
+              </tbody>
+            </table>
+            {data?.remarks && (
+              <div className="border border-black p-0.5 print-text leading-tight w-full mt-auto">
+                <span className="font-bold uppercase">Remarks:</span> {data.remarks}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Groups Grid - 1 Group per row sequentially */}
+        <div className="flex flex-col gap-4 mt-2">
+          {filteredGroups.map((group, idx) => (
+            <div key={idx} className="border border-black/20 p-2 relative">
+              <div className="absolute top-[-10px] left-2 bg-white px-2 print-text font-bold z-10 border border-black text-sm">
+                {group.groupName} ({group.loomRanges})
+              </div>
+
+              {/* 4 Tables side-by-side within the group for optimal landscape packing */}
+              <div className="flex flex-row flex-wrap items-start gap-4 mt-2 w-full">
+                {/* Table 1: Shift Matrix */}
+                <table className="print-table print-text self-start min-w-[150px] max-w-fit">
+                  <thead>
+                    <tr className="bg-gray-50">
+                      <th className="w-12"></th>
+                      <th className="text-center">A</th>
+                      <th className="text-center">B</th>
+                      <th className="text-center">C</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="font-medium bg-gray-50">Prod.</td>
+                      <td className="text-right">{group.shiftA.production.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                      <td className="text-right">{group.shiftB.production.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                      <td className="text-right">{group.shiftC.production.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                    </tr>
+                    <tr>
+                      <td className="font-medium bg-gray-50">Effi.</td>
+                      <td className="text-right">{group.shiftA.efficiency.toFixed(1)}</td>
+                      <td className="text-right">{group.shiftB.efficiency.toFixed(1)}</td>
+                      <td className="text-right">{group.shiftC.efficiency.toFixed(1)}</td>
+                    </tr>
+                    <tr>
+                      <td className="font-medium bg-gray-50">Loss Eff</td>
+                      <td className="text-right">{group.shiftA.lossEfficiency.toFixed(1)}</td>
+                      <td className="text-right">{group.shiftB.lossEfficiency.toFixed(1)}</td>
+                      <td className="text-right">{group.shiftC.lossEfficiency.toFixed(1)}</td>
+                    </tr>
+                    <tr className="bg-gray-100 font-bold">
+                      <td>Total</td>
+                      <td className="text-right">{group.shiftA.totalEfficiency.toFixed(1)}</td>
+                      <td className="text-right">{group.shiftB.totalEfficiency.toFixed(1)}</td>
+                      <td className="text-right">{group.shiftC.totalEfficiency.toFixed(1)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* Table 2: Group Summary Metrics */}
+                <table className="print-table print-text self-start min-w-[150px] max-w-fit">
+                  <thead>
+                    <tr className="bg-gray-50">
+                      <th className="text-left w-14">Metric</th>
+                      <th className="text-right">Today</th>
+                      <th className="text-right">Upto Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="font-medium">Total Mtr</td>
+                      <td className="text-right font-bold">{group.totalMeters.today.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                      <td className="text-right">{group.totalMeters.upToDate.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                    </tr>
+                    <tr>
+                      <td className="font-medium">Avg Effi</td>
+                      <td className="text-right font-bold">{group.averageEfficiency.today.toFixed(1)}</td>
+                      <td className="text-right">{group.averageEfficiency.upToDate.toFixed(1)}</td>
+                    </tr>
+                    <tr>
+                      <td className="font-medium">Avg EPI</td>
+                      <td className="text-right font-bold">{group.avgEPI.today.toFixed(1)}</td>
+                      <td className="text-right">{group.avgEPI.upToDate.toFixed(1)}</td>
+                    </tr>
+                    <tr>
+                      <td className="font-medium">Avg Pick</td>
+                      <td className="text-right font-bold">{group.avgPick.today.toFixed(1)}</td>
+                      <td className="text-right">{group.avgPick.upToDate.toFixed(1)}</td>
+                    </tr>
+                    <tr>
+                      <td className="font-medium">Avg RPM</td>
+                      <td className="text-right font-bold">{group.avgRPM.today.toFixed(0)}</td>
+                      <td className="text-right">{group.avgRPM.upToDate.toFixed(0)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* Table 3: Sort Wise Production */}
+                {group.sortProduction && group.sortProduction.length > 0 && (() => {
+                  const ROWS_PER_COL = 10;
+                  const chunks: any[][] = [];
+                  for (let i = 0; i < group.sortProduction.length; i += ROWS_PER_COL) {
+                    chunks.push(group.sortProduction.slice(i, i + ROWS_PER_COL));
+                  }
+                  
+                  return (
+                    <div className="w-full">
+                      <table className="print-table print-text self-start mt-2">
+                        <thead>
+                          <tr className="bg-gray-50">
+                            {chunks.map((_, chunkIdx) => [
+                              <th key={`th1-${chunkIdx}`} className="text-left w-24 overflow-hidden text-ellipsis whitespace-nowrap">Sort</th>,
+                              <th key={`th2-${chunkIdx}`} className="text-right">Spd</th>,
+                              <th key={`th3-${chunkIdx}`} className="text-right">Tdy</th>,
+                              <th key={`th4-${chunkIdx}`} className="text-right">UPDT</th>
+                            ])}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {Array.from({ length: Math.min(ROWS_PER_COL, Math.max(...chunks.map(c => c.length))) }).map((_, rowIdx) => (
+                            <tr key={`tr-${rowIdx}`}>
+                              {chunks.map((chunk, chunkIdx) => {
+                                const s = chunk[rowIdx];
+                                if (s) {
+                                  return [
+                                    <td key={`td1-${chunkIdx}-${rowIdx}`} className="w-24 max-w-[96px] overflow-hidden text-ellipsis whitespace-nowrap" title={s.sortName}>{s.sortName}</td>,
+                                    <td key={`td2-${chunkIdx}-${rowIdx}`} className="text-right">{s.avgSpeed}</td>,
+                                    <td key={`td3-${chunkIdx}-${rowIdx}`} className="text-right font-bold">{s.todayMeters.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>,
+                                    <td key={`td4-${chunkIdx}-${rowIdx}`} className="text-right">{s.upToDateMeters.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                                  ];
+                                } else {
+                                  return [
+                                    <td key={`tde1-${chunkIdx}-${rowIdx}`}></td>,
+                                    <td key={`tde2-${chunkIdx}-${rowIdx}`}></td>,
+                                    <td key={`tde3-${chunkIdx}-${rowIdx}`}></td>,
+                                    <td key={`tde4-${chunkIdx}-${rowIdx}`}></td>
+                                  ];
+                                }
+                              })}
+                            </tr>
+                          ))}
+                          <tr className="bg-gray-100 font-bold">
+                            {chunks.map((_, chunkIdx) => {
+                              if (chunkIdx === chunks.length - 1) {
+                                return [
+                                  <td key={`total1-${chunkIdx}`} colSpan={2}>Total</td>,
+                                  <td key={`total2-${chunkIdx}`} className="text-right">{group.sortProduction.reduce((acc, s) => acc + s.todayMeters, 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>,
+                                  <td key={`total3-${chunkIdx}`} className="text-right">{group.sortProduction.reduce((acc, s) => acc + s.upToDateMeters, 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                                ];
+                              } else {
+                                return [
+                                  <td key={`totale1-${chunkIdx}`} colSpan={4}></td>
+                                ];
+                              }
+                            })}
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
+
+                {/* Table 4: Major Detentions */}
+                {group.detentions && group.detentions.length > 0 && (
+                  <table className="print-table print-text self-start min-w-[150px] max-w-fit">
+                    <thead>
+                      <tr className="bg-gray-50">
+                        <th className="text-left">Reason</th>
+                        <th className="text-right">Tdy</th>
+                        <th className="text-right">UPDT</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.detentions.filter(m => !m.excludeFromTotal).map((d, i) => (
+                        <tr key={i}>
+                          <td>{d.reason}</td>
+                          <td className="text-right">{formatMinsToTime(d.today)}</td>
+                          <td className="text-right">{formatMinsToTime(d.upToDate)}</td>
+                        </tr>
+                      ))}
+                      {group.detentions.some(m => !m.excludeFromTotal) && (
+                        <tr className="bg-gray-100 font-bold">
+                          <td>Total</td>
+                          <td className="text-right">{(() => {
+                            const total = group.detentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.today || "0", 10)), 0);
+                            return formatMinsToTime(total.toString());
+                          })()}</td>
+                          <td className="text-right">{(() => {
+                            const total = group.detentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.upToDate || "0", 10)), 0);
+                            return formatMinsToTime(total.toString());
+                          })()}</td>
+                        </tr>
+                      )}
+                      {group.detentions.filter(m => m.excludeFromTotal).map((m, i) => (
+                        <tr key={`exc-${i}`} className="italic text-gray-700">
+                          <td>{m.reason}</td>
+                          <td className="text-right">{m.today}</td>
+                          <td className="text-right">{m.upToDate}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       <MajorDetentionForm

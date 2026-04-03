@@ -69,6 +69,8 @@ export interface DailyProduction {
   stopMinutes?: number;
   productionPick?: number;
   productionMeters?: number;
+  epi?: number;
+  ppi?: number;
   createdAt?: string;
 }
 

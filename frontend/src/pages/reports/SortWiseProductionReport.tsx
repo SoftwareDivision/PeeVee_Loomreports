@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { ReportProps } from '@/types/reports';
 import { RefreshCw, Download, Printer, BarChart3 } from 'lucide-react';
 import { getUtcNow, getUtcPayloadDateString } from '@/utils/dateUtils';
 import { Button } from '@/components/ui/button';
@@ -21,15 +22,26 @@ interface SortWiseProductionData {
   upToDateMeters: number;
 }
 
-export default function SortWiseProductionReport() {
+export default function SortWiseProductionReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<SortWiseProductionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalTodayMeters, setTotalTodayMeters] = useState<number>(0);
   const [totalUpToDateMeters, setTotalUpToDateMeters] = useState<number>(0);
+  
+  const [date, setDate] = useState<Date>(propDate || subDays(getUtcNow(), 1));
+  const [shift, setShift] = useState<string>(propShift || 'All');
+
+  // Sync with props
+  useEffect(() => {
+    if (propDate) setDate(propDate);
+  }, [propDate]);
+
+  useEffect(() => {
+    if (propShift) setShift(propShift);
+  }, [propShift]);
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(getUtcNow()),
     to: endOfMonth(getUtcNow())
@@ -114,6 +126,20 @@ export default function SortWiseProductionReport() {
     { key: 'upToDateMeters' as const, header: 'Up To Date Meter', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
   ];
 
+  // Split data into columns for print (side-by-side tables) - 6 columns as requested
+  const printChunks = useMemo(() => {
+    const totalCount = filteredData.length;
+    const chunkSize = Math.ceil(totalCount / 6);
+    const chunks = [];
+    
+    for (let i = 0; i < 6; i++) {
+      const startIndex = i * chunkSize;
+      const chunk = filteredData.slice(startIndex, startIndex + chunkSize);
+      chunks.push(chunk.map((val, idx) => ({ ...val, originalIndex: startIndex + idx + 1 })));
+    }
+    return chunks;
+  }, [filteredData]);
+
   return (
     <ReportContainer
       title="Sort Wise Production Report"
@@ -158,19 +184,85 @@ export default function SortWiseProductionReport() {
         </div>
       }
       tableView={
-        <div>
-          <DataTable
-            data={filteredData}
-            columns={[
-              { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
-              { key: 'sortName', header: 'Sort Name', sortable: true },
-              { key: 'avgSpeed', header: 'Avg Speed (RPM)', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'todayMeters', header: 'Today\'s Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'upToDateMeters', header: 'Up To Date Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-            ]}
-            keyField="sortName"
-          />
-          <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border">
+        <div className="space-y-4">
+          <div className="hidden print:block print:overflow-visible">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: landscape !important; margin: 0.3cm !important; }
+                .print-text { font-size: 5.5pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.4pt solid black; }
+                .print-table th, .print-table td { border: 0.4pt solid black; padding: 1px 2px !important; line-height: 1.0; }
+              }
+            `}} />
+          </div>
+
+          <div className="print:hidden">
+            <DataTable
+              data={filteredData}
+              columns={[
+                { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
+                { key: 'sortName', header: 'Sort Name', sortable: true },
+                { key: 'avgSpeed', header: 'Avg Speed (RPM)', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                { key: 'todayMeters', header: 'Today\'s Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                { key: 'upToDateMeters', header: 'Up To Date Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+              ]}
+              keyField="sortName"
+            />
+          </div>
+
+          <div className="hidden print:block">
+            <div className="grid grid-cols-6 gap-x-2 gap-y-2">
+              {printChunks.map((chunk, chunkIdx) => (
+                <div key={chunkIdx} className="break-inside-avoid">
+                  {chunk.length > 0 && (
+                    <table className="print-table print-text">
+                      <thead>
+                        <tr className="bg-gray-100 font-bold uppercase">
+                          <th className="text-center w-[10%]">Sr</th>
+                          <th className="text-left w-[36%]">Sort</th>
+                          <th className="text-right w-[16%]">Spd</th>
+                          <th className="text-right w-[18%]">Tdy</th>
+                          <th className="text-right w-[20%]">UTD</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chunk.map((row) => (
+                          <tr key={`${row.sortName}-${row.originalIndex}`}>
+                            <td className="text-center font-bold text-gray-500">{row.originalIndex}</td>
+                            <td className="font-medium truncate">{row.sortName}</td>
+                            <td className="text-right">{Number(row.avgSpeed || 0).toLocaleString()}</td>
+                            <td className="text-right">{Number(row.todayMeters || 0).toLocaleString()}</td>
+                            <td className="text-right">{Number(row.upToDateMeters || 0).toLocaleString()}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Print Totals Summary - Single wide row at the bottom */}
+            <div className="mt-4 flex justify-end">
+              <div className="grid grid-cols-2 gap-4 w-1/2 print-text border-t-2 border-black pt-2">
+                <div className="flex justify-between font-bold">
+                  <span>Today Total:</span>
+                  <span>{totalTodayMeters.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
+                </div>
+                <div className="flex justify-between font-bold">
+                  <span>UTD Total:</span>
+                  <span>{totalUpToDateMeters.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border print:hidden">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-semibold">
               <div className="flex justify-between items-center">
                 <span>Total Today's Meters:</span>
@@ -188,7 +280,7 @@ export default function SortWiseProductionReport() {
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
         <ReportFilterBar
           filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
+          onFilterModeChange={isPrintHub ? undefined : setFilterMode}
           date={date}
           onDateChange={setDate}
           dateRange={dateRange}
@@ -196,9 +288,9 @@ export default function SortWiseProductionReport() {
           onRefresh={fetchData}
           loading={loading}
           showShift={false}
+          showSearch={!isPrintHub}
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
-          showSearch={true}
           className="flex-1"
         />
       </div>

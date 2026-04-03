@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { ReportProps } from '@/types/reports';
 import { RefreshCw, Download, Printer, Gauge } from 'lucide-react';
 import { getUtcNow, getUtcPayloadDateString } from '@/utils/dateUtils';
 import { Button } from '@/components/ui/button';
@@ -27,15 +28,34 @@ interface ShiftWiseRPMData {
   averageEfficiency: number;
 }
 
-export default function ShiftWiseRPMReport() {
+interface LoomGroup {
+  groupId: number;
+  groupName: string;
+  loomRanges: string;
+}
+
+
+export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<ShiftWiseRPMData[]>([]);
+  const [groups, setGroups] = useState<LoomGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalAverageMeter, setTotalAverageMeter] = useState<number>(0);
   const [totalAverageEfficiency, setTotalAverageEfficiency] = useState<number>(0);
+  
+  const [date, setDate] = useState<Date>(propDate || subDays(getUtcNow(), 1));
+  const [shift, setShift] = useState<string>(propShift || 'All');
+
+  // Sync with props
+  useEffect(() => {
+    if (propDate) setDate(propDate);
+  }, [propDate]);
+
+  useEffect(() => {
+    if (propShift) setShift(propShift);
+  }, [propShift]);
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(getUtcNow()),
     to: endOfMonth(getUtcNow())
@@ -60,7 +80,11 @@ export default function ShiftWiseRPMReport() {
         queryParams = `date=${getUtcPayloadDateString(getUtcNow())}`;
       }
 
-      const res = await api.get(`/api/Reports/shift-wise-rpm?${queryParams}`);
+      const [res, groupsRes] = await Promise.all([
+        api.get(`/api/Reports/shift-wise-rpm?${queryParams}`),
+        api.get('/api/LoomGroups')
+      ]);
+
       if (res.ok) {
         const json = await res.json();
         setData(json.data || []);
@@ -69,6 +93,11 @@ export default function ShiftWiseRPMReport() {
       } else {
         const errorText = await res.text();
         throw new Error(errorText || 'Failed to fetch report data');
+      }
+
+      if (groupsRes.ok) {
+        const groupsJson = await groupsRes.json();
+        setGroups(groupsJson);
       }
     } catch (error) {
       console.error(error);
@@ -85,15 +114,80 @@ export default function ShiftWiseRPMReport() {
     fetchData();
   }, [date, filterMode, dateRange]);
 
-  // Client-side filtering
+  // Helper for numeric loom sorting
+  const numericSort = (a: string, b: string) => {
+    const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
+    const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
+    if (numA !== numB) return numA - numB;
+    return a.localeCompare(b);
+  };
+
+  // Client-side filtering and numeric sorting
   const filteredData = useMemo(() => {
-    if (!searchTerm) return data;
-    const lower = searchTerm.toLowerCase();
-    return data.filter(item =>
-      item.loomNo.toLowerCase().includes(lower) ||
-      item.varietyPick.toLowerCase().includes(lower)
-    );
+    let result = data;
+    if (searchTerm) {
+      const lower = searchTerm.toLowerCase();
+      result = result.filter(item =>
+        item.loomNo.toLowerCase().includes(lower) ||
+        item.varietyPick.toLowerCase().includes(lower)
+      );
+    }
+    return [...result].sort((a, b) => numericSort(a.loomNo, b.loomNo));
   }, [data, searchTerm]);
+
+  // Group Data by Loom Groups (parsing ranges)
+  const groupedData = useMemo(() => {
+    const parseRanges = (rangesStr: string): Set<string> => {
+      const set = new Set<string>();
+      if (!rangesStr) return set;
+      rangesStr.split(',').forEach(part => {
+        const p = part.trim();
+        if (p.includes('-')) {
+          const [start, end] = p.split('-').map(n => parseInt(n.trim(), 10));
+          if (!isNaN(start) && !isNaN(end)) {
+            for (let i = start; i <= end; i++) set.add(i.toString());
+          }
+        } else if (p) {
+          set.add(p);
+        }
+      });
+      return set;
+    };
+
+    const groupMap: Record<string, { groupName: string, loomRanges: string, looms: ShiftWiseRPMData[] }> = {};
+    
+    // Initialize groups
+    groups.forEach(g => {
+      groupMap[g.groupName] = { groupName: g.groupName, loomRanges: g.loomRanges, looms: [] };
+    });
+
+    const unassignedGroup = "Other Looms";
+    groupMap[unassignedGroup] = { groupName: unassignedGroup, loomRanges: "", looms: [] };
+
+    filteredData.forEach(item => {
+      let foundGroup = false;
+      for (const group of groups) {
+        const set = parseRanges(group.loomRanges);
+        if (set.has(item.loomNo)) {
+          groupMap[group.groupName].looms.push(item);
+          foundGroup = true;
+          break;
+        }
+      }
+      if (!foundGroup) {
+        groupMap[unassignedGroup].looms.push(item);
+      }
+    });
+
+    // Remove empty groups and sort
+    return Object.values(groupMap)
+      .filter(g => g.looms.length > 0)
+      .sort((a, b) => {
+        if (a.groupName === unassignedGroup) return 1;
+        if (b.groupName === unassignedGroup) return -1;
+        return a.groupName.localeCompare(b.groupName);
+      });
+  }, [filteredData, groups]);
 
   const handleExport = () => {
     if (!filteredData.length) return;
@@ -111,12 +205,13 @@ export default function ShiftWiseRPMReport() {
         { key: 'averageMeter', header: 'Average Meter' },
         { key: 'averageEfficiency', header: 'Average Eff (%)' },
       ],
-      filename: `shift-wise-rpm-${format(date, 'yyyy-MM-dd')}`,
+      filename: `shift-wise-${format(date, 'yyyy-MM-dd')}`,
+      sheetName: 'Shift-wise',
     });
   };
 
   const handlePrint = () => handlePrintReport({
-    title: 'Shift-wise RPM Report',
+    title: 'Shift-wise Report',
     dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'
   });
 
@@ -135,7 +230,7 @@ export default function ShiftWiseRPMReport() {
 
   return (
     <ReportContainer
-      title="Shift-wise RPM Report"
+      title="Shift-wise Report"
       description={`Shift-wise production analysis with RPM and efficiency metrics • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
@@ -179,25 +274,127 @@ export default function ShiftWiseRPMReport() {
         </div>
       }
       tableView={
-        <div>
-          <DataTable
-            data={filteredData}
-            columns={[
-              { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
-              { key: 'loomNo', header: 'Loom No', sortable: true },
-              { key: 'varietyPick', header: 'Variety/Pick', sortable: true },
-              { key: 'shiftAMeter', header: 'Shift A Meter', align: 'right', sortable: true, render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'shiftBMeter', header: 'Shift B Meter', align: 'right', sortable: true, render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'shiftCMeter', header: 'Shift C Meter', align: 'right', sortable: true, render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'shiftAEff', header: 'Shift A Eff (%)', align: 'right', sortable: true, render: (v) => `${Number(v || 0).toFixed(2)}%` },
-              { key: 'shiftBEff', header: 'Shift B Eff (%)', align: 'right', sortable: true, render: (v) => `${Number(v || 0).toFixed(2)}%` },
-              { key: 'shiftCEff', header: 'Shift C Eff (%)', align: 'right', sortable: true, render: (v) => `${Number(v || 0).toFixed(2)}%` },
-              { key: 'averageMeter', header: 'Average Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-              { key: 'averageEfficiency', header: 'Average Eff (%)', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
-            ]}
-            keyField="loomNo"
-          />
-          <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border">
+        <div className="space-y-4">
+          <div className="hidden print:block print:overflow-visible">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: landscape !important; margin: 0.5cm !important; }
+                .print-text { font-size: 6pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+              }
+            `}} />
+          </div>
+
+          <div className="print:hidden space-y-8">
+            {groupedData.map((group) => (
+              <div key={group.groupName} className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <div className="h-4 w-1 bg-primary rounded-full" />
+                  <h3 className="text-lg font-bold text-foreground">
+                    {group.groupName} {group.loomRanges && `(${group.loomRanges})`}
+                  </h3>
+                  <span className="text-sm text-muted-foreground ml-2">
+                    ({group.looms.length} Looms)
+                  </span>
+                </div>
+                <DataTable
+                  data={group.looms}
+                  columns={[
+                    { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
+                    { key: 'loomNo', header: 'Loom No' },
+                    { key: 'varietyPick', header: 'Variety/Pick' },
+                    { key: 'shiftAMeter', header: 'Shift A Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                    { key: 'shiftBMeter', header: 'Shift B Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                    { key: 'shiftCMeter', header: 'Shift C Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                    { key: 'shiftAEff', header: 'Shift A Eff (%)', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
+                    { key: 'shiftBEff', header: 'Shift B Eff (%)', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
+                    { key: 'shiftCEff', header: 'Shift C Eff (%)', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
+                    { key: 'averageMeter', header: 'Average Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                    { key: 'averageEfficiency', header: 'Average Eff (%)', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
+                  ]}
+                  keyField="loomNo"
+                  pageSize={100}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden print:block space-y-6">
+            {groupedData.map((group) => (
+              <div key={group.groupName} className="space-y-2">
+                <h3 className="text-xs font-bold uppercase border-b border-black pb-1">
+                  {group.groupName} {group.loomRanges && `(${group.loomRanges})`}
+                </h3>
+                <table className="print-table print-text">
+                  <thead>
+                    <tr className="bg-gray-100 font-bold uppercase">
+                      <th className="text-center w-8">Sr No.</th>
+                      <th className="text-left w-16">Loom No</th>
+                      <th className="text-left w-24">Variety/Pick</th>
+                      <th className="text-right w-16">Shift A Meter</th>
+                      <th className="text-right w-16">Shift B Meter</th>
+                      <th className="text-right w-16">Shift C Meter</th>
+                      <th className="text-right w-16">Shift A Eff (%)</th>
+                      <th className="text-right w-16">Shift B Eff (%)</th>
+                      <th className="text-right w-16">Shift C Eff (%)</th>
+                      <th className="text-right w-20">Average Meter</th>
+                      <th className="text-right w-20">Average Eff (%)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {group.looms.map((row, index) => (
+                      <tr key={row.loomNo + index.toString()}>
+                        <td className="text-center">{index + 1}</td>
+                        <td>{row.loomNo}</td>
+                        <td>{row.varietyPick}</td>
+                        <td className="text-right">{Number(row.shiftAMeter || 0).toLocaleString()}</td>
+                        <td className="text-right">{Number(row.shiftBMeter || 0).toLocaleString()}</td>
+                        <td className="text-right">{Number(row.shiftCMeter || 0).toLocaleString()}</td>
+                        <td className="text-right">{Number(row.shiftAEff || 0).toFixed(2)}%</td>
+                        <td className="text-right">{Number(row.shiftBEff || 0).toFixed(2)}%</td>
+                        <td className="text-right">{Number(row.shiftCEff || 0).toFixed(2)}%</td>
+                        <td className="text-right font-bold">{Number(row.averageMeter || 0).toLocaleString()}</td>
+                        <td className="text-right font-bold">{Number(row.averageEfficiency || 0).toFixed(2)}%</td>
+                      </tr>
+                    ))}
+                    <tr className="bg-gray-50 font-bold">
+                        <td colSpan={3} className="text-right uppercase">Group Sub-Total:</td>
+                        <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftAMeter, 0).toLocaleString()}</td>
+                        <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftBMeter, 0).toLocaleString()}</td>
+                        <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftCMeter, 0).toLocaleString()}</td>
+                        <td colSpan={3}></td>
+                        <td className="text-right">{group.looms.reduce((acc, l) => acc + l.averageMeter, 0).toLocaleString()}</td>
+                        <td className="text-right">{(group.looms.reduce((acc, l) => acc + l.averageEfficiency, 0) / group.looms.length).toFixed(2)}%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            ))}
+
+            <div className="mt-4">
+              <table className="print-table print-text">
+                <tfoot>
+                  <tr className="bg-gray-100 font-bold">
+                    <td colSpan={9} className="text-right uppercase p-2 text-sm">Grand Total Average:</td>
+                    <td className="text-right bg-yellow-100 p-2 text-sm">
+                      {totalAverageMeter.toLocaleString()}
+                    </td>
+                    <td className="text-right bg-yellow-100 p-2 text-sm">
+                      {totalAverageEfficiency.toFixed(2)}%
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border print:hidden">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-semibold">
               <div className="flex justify-between items-center">
                 <span>Total Average Meter:</span>
@@ -215,7 +412,7 @@ export default function ShiftWiseRPMReport() {
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
         <ReportFilterBar
           filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
+          onFilterModeChange={isPrintHub ? undefined : setFilterMode}
           date={date}
           onDateChange={setDate}
           dateRange={dateRange}
@@ -225,7 +422,7 @@ export default function ShiftWiseRPMReport() {
           loading={loading}
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
-          showSearch={true}
+          showSearch={!isPrintHub}
           className="flex-1"
         />
       </div>

@@ -105,6 +105,7 @@ namespace PeeVee.API.Data
                     ("Sort Master", "/masters/sort"),
                     ("Shift Master", "/masters/shift"),
                     ("Formula Master", "/masters/formula"),
+                    ("Loom Status", "/masters/loomstatus"),
                     ("User Logs", "/user-logs")
                 };
     
@@ -164,7 +165,7 @@ namespace PeeVee.API.Data
                     new FormulaMaster
                     {
                         Name = "TotalMajorDetention",
-                        Expression = "TotalMinutes - HandShortage - PowerFailure",
+                        Expression = "TotalMinutes - HandShortage",
                         EffectiveFrom = new DateTime(2000, 1, 1),
                         Description = "Calculate Major Detention Minutes excluding specific allowed detentions",
                         CreatedAt = DateTime.UtcNow
@@ -282,9 +283,6 @@ namespace PeeVee.API.Data
             try {
                 var reasons = new List<DetentionReason>
                 {
-                    new DetentionReason { ReasonName = "POWER FAILURE/TRIP", Sequence = 1, ExcludeFromTotal = false },
-                    new DetentionReason { ReasonName = "LABOUR SHORT", Sequence = 2, ExcludeFromTotal = false },
-                    new DetentionReason { ReasonName = "COMPRESSOR", Sequence = 3, ExcludeFromTotal = false },
                     new DetentionReason { ReasonName = "Hand Short(No of Looms Shift)", Sequence = 4, ExcludeFromTotal = true },
                     new DetentionReason { ReasonName = "No. of Power Failuers", Sequence = 5, ExcludeFromTotal = true }
                 };
@@ -306,8 +304,50 @@ namespace PeeVee.API.Data
                 await context.SaveChangesAsync();
             } catch (Exception ex) { Console.WriteLine($"Detention reason seeding error: {ex.Message}"); }
 
+            // 7. Seed Machine Production Data for Testing
+            try {
+                await SeedMachineProductionData(context);
+            } catch (Exception ex) { Console.WriteLine($"Machine production seeding error: {ex.Message}"); }
+
             // Shift Master data is managed via the ShiftMaster CRUD API (/masters/shift).
             // No seed data is inserted here to avoid overwriting user-configured shift records.
+        }
+
+        private static async Task SeedMachineProductionData(AppDbContext context)
+        {
+            if (await context.MachineProductionData.AnyAsync()) return;
+
+            var machines = new[] { "Sizing Machine 1", "Warping Machine 1" };
+            var remarks = new[] { "Sizing", "Warping" };
+            var data = new List<MachineProductionData>();
+
+            // Seed for first 21 days of March 2026
+            for (int day = 1; day <= 21; day++)
+            {
+                var date = new DateOnly(2026, 3, day);
+                for (int m = 0; m < machines.Length; m++)
+                {
+                    var shiftA = 100 + day + m * 5;
+                    var shiftB = 110 + day + m * 5;
+                    var shiftC = 120 + day + m * 5;
+                    var total = shiftA + shiftB + shiftC;
+
+                    data.Add(new MachineProductionData
+                    {
+                        Date = date,
+                        MachineName = machines[m],
+                        ShiftA = shiftA,
+                        ShiftB = shiftB,
+                        ShiftC = shiftC,
+                        TotalProduction = total,
+                        Remarks = remarks[m],
+                        IsManualEntry = true
+                    });
+                }
+            }
+
+            context.MachineProductionData.AddRange(data);
+            await context.SaveChangesAsync();
         }
 
         // Duplicate the hash logic from AuthController for consistency

@@ -58,6 +58,11 @@ namespace PeeVee.API.DTOs
         public decimal Efficiency { get; set; } // Eff %
         public decimal LossEfficiency { get; set; } // Loss Eff
         public decimal TotalEfficiency { get; set; } // Total (Net)
+        public decimal EPI { get; set; } // EPI for this shift
+        public decimal Pick { get; set; } // Pick for this shift
+        public decimal RPM { get; set; } // RPM for this shift
+        public decimal CalculatedProduction { get; set; } // Theoretical 100%
+        public int RunningLooms { get; set; } // Running looms count for this shift
     }
 
     public class ShiftSummaryDto

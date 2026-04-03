@@ -57,12 +57,18 @@ namespace PeeVee.API.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal?>("EPI")
+                        .HasColumnType("decimal(18, 2)");
+
                     b.Property<decimal?>("Efficiency")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("LoomNo")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal?>("PPI")
+                        .HasColumnType("decimal(18, 2)");
 
                     b.Property<DateOnly>("ProductionDate")
                         .HasColumnType("date");
@@ -114,9 +120,6 @@ namespace PeeVee.API.Migrations
                     b.Property<decimal?>("BeamKnotting")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<decimal?>("Compressor")
-                        .HasColumnType("decimal(18, 2)");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -126,30 +129,23 @@ namespace PeeVee.API.Migrations
                     b.Property<decimal?>("Electrical")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<decimal?>("General")
-                        .HasColumnType("decimal(18, 2)");
-
                     b.Property<bool>("IsManualEntry")
                         .HasColumnType("bit");
-
-                    b.Property<decimal?>("LabourShort")
-                        .HasColumnType("decimal(18, 2)");
 
                     b.Property<string>("LoomNo")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<decimal?>("Maintenance")
+                        .HasColumnType("decimal(18, 2)");
+
                     b.Property<decimal?>("Other")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<decimal?>("PowerFailure")
+                    b.Property<decimal?>("ReedChange")
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<string>("Remarks")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Shift")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("TotalDetention")
@@ -350,6 +346,57 @@ namespace PeeVee.API.Migrations
                     b.HasIndex("WvgShed");
 
                     b.ToTable("LoomMaster");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.Domain.LoomStatus", b =>
+                {
+                    b.Property<int>("LoomStatusId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("LoomStatusId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("EPI")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("LoomNo")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("PPI")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("ProductionDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Shift")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SortNo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("LoomStatusId");
+
+                    b.HasIndex("LoomNo");
+
+                    b.HasIndex("ProductionDate");
+
+                    b.HasIndex("SortNo");
+
+                    b.HasIndex("ProductionDate", "LoomNo")
+                        .IsUnique();
+
+                    b.ToTable("LoomStatus");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.MachineProductionData", b =>
@@ -666,6 +713,63 @@ namespace PeeVee.API.Migrations
                     b.ToTable("SortMaster");
                 });
 
+            modelBuilder.Entity("PeeVee.API.Models.Domain.TestingGroupWiseReport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("ActualProduction")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<decimal>("AvgEPI")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<decimal>("AvgPPI")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<decimal>("AvgRPM")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<decimal>("CalculatedProduction")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Efficiency")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<string>("GroupName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LoomNo")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly>("ReportDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("RunningLooms")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Shift")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SortNo")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TotalLooms")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TestingGroupWiseReports");
+                });
+
             modelBuilder.Entity("PeeVee.API.Models.Domain.UserLog", b =>
                 {
                     b.Property<int>("Id")
@@ -742,6 +846,26 @@ namespace PeeVee.API.Migrations
                     b.HasIndex("RoleId");
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.Domain.LoomStatus", b =>
+                {
+                    b.HasOne("PeeVee.API.Models.Domain.LoomMaster", "LoomMaster")
+                        .WithMany()
+                        .HasForeignKey("LoomNo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PeeVee.API.Models.Domain.SortMaster", "SortMaster")
+                        .WithMany()
+                        .HasForeignKey("SortNo")
+                        .HasPrincipalKey("SortNo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("LoomMaster");
+
+                    b.Navigation("SortMaster");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.MajorDetentionEntry", b =>

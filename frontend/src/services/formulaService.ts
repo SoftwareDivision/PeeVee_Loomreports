@@ -44,5 +44,11 @@ export const formulaService = {
         const response = await api.put('/api/Formulas/bulk', formulas);
         if (!response.ok) throw new Error('Failed to bulk update formulas');
         return await response.json();
+    },
+
+    refresh: async () => {
+        const response = await api.post('/api/Formulas/refresh');
+        if (!response.ok) throw new Error('Failed to refresh formulas');
+        return await response.json();
     }
 };

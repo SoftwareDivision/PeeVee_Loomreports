@@ -27,7 +27,16 @@ namespace PeeVee.API.Data
         public DbSet<UserLog> UserLogs { get; set; }
         public DbSet<ReportAdditionalInfo> ReportAdditionalInfo { get; set; }
         public DbSet<ImportHistory> ImportHistories { get; set; }
+        public DbSet<LoomStatus> LoomStatus { get; set; }
+        public DbSet<TestingGroupWiseReport> TestingGroupWiseReports { get; set; }
 
+
+
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
+            configurationBuilder.Properties<decimal?>().HavePrecision(18, 2);
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -82,19 +91,25 @@ namespace PeeVee.API.Data
             modelBuilder.Entity<DetentionData>()
                 .Property(p => p.BeamGaitting).HasColumnType("decimal(18, 2)");
             modelBuilder.Entity<DetentionData>()
+                .Property(p => p.ReedChange).HasColumnType("decimal(18, 2)");
+            modelBuilder.Entity<DetentionData>()
                 .Property(p => p.Electrical).HasColumnType("decimal(18, 2)");
             modelBuilder.Entity<DetentionData>()
-                .Property(p => p.General).HasColumnType("decimal(18, 2)");
-            modelBuilder.Entity<DetentionData>()
-                .Property(p => p.PowerFailure).HasColumnType("decimal(18, 2)");
-            modelBuilder.Entity<DetentionData>()
-                .Property(p => p.Compressor).HasColumnType("decimal(18, 2)");
-            modelBuilder.Entity<DetentionData>()
-                .Property(p => p.LabourShort).HasColumnType("decimal(18, 2)");
+                .Property(p => p.Maintenance).HasColumnType("decimal(18, 2)");
             modelBuilder.Entity<DetentionData>()
                 .Property(p => p.Other).HasColumnType("decimal(18, 2)");
             modelBuilder.Entity<DetentionData>()
                 .Property(p => p.TotalDetention).HasColumnType("decimal(18, 2)");
+
+            modelBuilder.Entity<TestingGroupWiseReport>(entity => {
+                entity.Property(p => p.AvgRPM).HasColumnType("decimal(18, 2)");
+                entity.Property(p => p.ActualProduction).HasColumnType("decimal(18, 2)");
+                entity.Property(p => p.AvgEPI).HasColumnType("decimal(18, 2)");
+                entity.Property(p => p.AvgPPI).HasColumnType("decimal(18, 2)");
+                entity.Property(p => p.CalculatedProduction).HasColumnType("decimal(18, 2)");
+                entity.Property(p => p.Efficiency).HasColumnType("decimal(18, 2)");
+            });
+
 
             // UserLog configuration
             modelBuilder.Entity<UserLog>()
@@ -108,6 +123,33 @@ namespace PeeVee.API.Data
 
             modelBuilder.Entity<UserLog>()
                 .HasIndex(ul => ul.Timestamp);
+
+            // LoomStatus relationships and indexes
+            modelBuilder.Entity<LoomStatus>()
+                .HasOne(ls => ls.LoomMaster)
+                .WithMany()
+                .HasForeignKey(ls => ls.LoomNo)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<LoomStatus>()
+                .HasOne(ls => ls.SortMaster)
+                .WithMany()
+                .HasForeignKey(ls => ls.SortNo)
+                .HasPrincipalKey(sm => sm.SortNo)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Unique index per loom per date
+            modelBuilder.Entity<LoomStatus>()
+                .HasIndex(ls => new { ls.ProductionDate, ls.LoomNo })
+                .IsUnique();
+
+            // Performance indexes
+            modelBuilder.Entity<LoomStatus>()
+                .HasIndex(ls => ls.ProductionDate);
+            modelBuilder.Entity<LoomStatus>()
+                .HasIndex(ls => ls.LoomNo);
+            modelBuilder.Entity<LoomStatus>()
+                .HasIndex(ls => ls.SortNo);
 
             // Global UTC conversion for all DateTime properties
             var dateTimeConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(

@@ -19,13 +19,12 @@ namespace PeeVee.API.Controllers
         [PeeVee.API.Attributes.PagePermission("Detention Report")]
         public async Task<ActionResult<IEnumerable<DetentionData>>> GetDetentionReport(
             [FromQuery] DateOnly? date,
-            [FromQuery] string? shift,
             [FromQuery] DateOnly? startDate,
             [FromQuery] DateOnly? endDate)
         {
             var spec = date.HasValue
-                ? new DetentionFilterSpecification(date, shift)
-                : new DetentionFilterSpecification(null, shift, startDate, endDate);
+                ? new DetentionFilterSpecification(date)
+                : new DetentionFilterSpecification(null, startDate, endDate);
                 
             var result = await _detentionRepo.ListAsync(spec);
             return Ok(result);
@@ -37,12 +36,11 @@ namespace PeeVee.API.Controllers
         [HttpGet("major-detentions")]
         [PeeVee.API.Attributes.PagePermission("Group Wise Report")]
         public async Task<ActionResult<IEnumerable<MajorDetentionEntry>>> GetMajorDetentions(
-            [FromQuery] DateOnly date,
-            [FromQuery] string shift)
+            [FromQuery] DateOnly date)
         {
             var data = await _context.MajorDetentionEntries
                 .Include(d => d.Reason)
-                .Where(d => d.Date == date && d.Shift == shift)
+                .Where(d => d.Date == date)
                 .ToListAsync();
             return Ok(data);
         }

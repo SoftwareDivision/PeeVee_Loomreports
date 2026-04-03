@@ -80,8 +80,7 @@ export default function ShedWiseSummaryReport() {
 
     const handlePrint = () => handlePrintReport({
         title: 'Shed-Wise Summary Report',
-        dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
-        filters: shift !== "All" ? { Shift: shift } : undefined,
+        dateLabel: `${format(new Date(), 'dd.MM.yyyy')}`,
     });
 
     // Chart Data Preparation
@@ -114,7 +113,7 @@ export default function ShedWiseSummaryReport() {
             onExport={handleExport}
             onPrint={handlePrint}
             chartView={
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 h-[400px]">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 h-[400px] print:hidden">
                     {/* Efficiency Chart */}
                     <div className="bg-card/50 rounded-lg p-2 border flex flex-col">
                         <h3 className="text-sm font-medium mb-4 text-center">Efficiency by Shed</h3>
@@ -129,12 +128,12 @@ export default function ShedWiseSummaryReport() {
                                             cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
                                             contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
                                         />
-                                        <Bar dataKey="Efficiency" barSize={20} radius={[0, 4, 4, 0]}>
-                                            {effChartData.map((entry, index) => (
-                                                <Cell key={`cell-${index}`} fill={entry.Efficiency < 80 ? '#ef4444' : entry.Efficiency < 90 ? '#f59e0b' : '#22c55e'} />
-                                            ))}
-                                            <LabelList dataKey="Efficiency" position="right" formatter={(val: number) => `${val.toFixed(1)}%`} />
-                                        </Bar>
+                                                <Bar dataKey="Efficiency" barSize={20} radius={[0, 4, 4, 0]}>
+                                                    {effChartData.map((entry, index) => (
+                                                        <Cell key={`cell-${index}`} fill={entry.Efficiency < 80 ? '#ef4444' : entry.Efficiency < 90 ? '#f59e0b' : '#22c55e'} />
+                                                    ))}
+                                                    <LabelList dataKey="Efficiency" position="right" formatter={(val: number) => `${val.toFixed(1)}%`} fontSize={10} style={{ fill: 'hsl(var(--foreground))' }} />
+                                                </Bar>
                                     </BarChart>
                                 </ResponsiveContainer>
                             </div>
@@ -157,16 +156,16 @@ export default function ShedWiseSummaryReport() {
                                         />
                                         <Legend />
                                         <Bar dataKey="Knotting" stackId="a" fill="#3b82f6">
-                                            <LabelList dataKey="Knotting" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} />
+                                            <LabelList dataKey="Knotting" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} angle={-90} />
                                         </Bar>
                                         <Bar dataKey="Electrical" stackId="a" fill="#f59e0b">
-                                            <LabelList dataKey="Electrical" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} />
+                                            <LabelList dataKey="Electrical" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} angle={-90} />
                                         </Bar>
                                         <Bar dataKey="Mechanical" stackId="a" fill="#ef4444">
-                                            <LabelList dataKey="Mechanical" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} />
+                                            <LabelList dataKey="Mechanical" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} angle={-90} />
                                         </Bar>
                                         <Bar dataKey="Other" stackId="a" fill="#64748b">
-                                            <LabelList dataKey="Other" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} />
+                                            <LabelList dataKey="Other" position="center" fill="white" fontSize={10} formatter={(val: number) => val > 0 ? val.toFixed(0) : ''} angle={-90} />
                                         </Bar>
                                     </BarChart>
                                 </ResponsiveContainer>
@@ -177,10 +176,22 @@ export default function ShedWiseSummaryReport() {
             }
             tableView={<DataTable data={data?.sheds || []} columns={columns} />}
         >
+            <style dangerouslySetInnerHTML={{
+                __html: `
+                @media print {
+                  @page { size: landscape; margin: 10mm; }
+                  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                  .print-table { border-collapse: collapse; width: 100%; border: 1px solid black !important; }
+                  .print-table th, .print-table td { border: 1px solid black !important; padding: 4px 8px; font-size: 10pt; }
+                  .print-text { font-size: 10pt; color: black !important; }
+                  .print\\:hidden { display: none !important; }
+                  .print\\:block { display: block !important; }
+                }
+              `}} />
             <div className="space-y-6">
                 {/* KPI Cards */}
                 {data?.overall && (
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 print:hidden">
                         <Card>
                             <CardHeader className="pb-2">
                                 <CardTitle className="text-sm font-medium text-muted-foreground">Overall Efficiency</CardTitle>
@@ -234,7 +245,7 @@ export default function ShedWiseSummaryReport() {
                     showShift={true}
                     shift={shift}
                     onShiftChange={setShift}
-                    className=""
+                    className="print:hidden"
                 />
             </div>
         </ReportContainer>

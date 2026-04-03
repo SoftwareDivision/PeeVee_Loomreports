@@ -15,19 +15,26 @@ import { DetentionForm } from '@/components/reports/forms/DetentionForm';
 import { DateRange } from 'react-day-picker';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface DetentionData {
   id: number;
   date: string;
-  shift: string;
   loomNo: string;
   beamKnotting: number;
   beamGaitting: number;
+  reedChange: number;
   electrical: number;
-  general: number;
-  powerFailure: number;
-  compressor: number;
-  labourShort: number;
+  maintenance: number;
   other: number;
   totalDetention: number;
   remarks: string;
@@ -36,25 +43,40 @@ interface DetentionData {
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
 
-export default function DetentionReport() {
+import { ReportProps } from '@/types/reports';
+
+export default function DetentionReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<DetentionData[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
+  const [date, setDate] = useState<Date>(propDate || subDays(new Date(), 1));
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date())
   });
-  const [shift, setShift] = useState<string>("All");
+  const [shift, setShift] = useState<string>(propShift || "All");
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Sync with props
+  useEffect(() => {
+    if (propDate) setDate(propDate);
+  }, [propDate]);
+
+  useEffect(() => {
+    if (propShift) setShift(propShift);
+  }, [propShift]);
 
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<DetentionData | null>(null);
+
+  // Deletion Dialog States
+  const [deleteEntryId, setDeleteEntryId] = useState<number | null>(null);
+  const [showDeleteSheetDialog, setShowDeleteSheetDialog] = useState(false);
 
   const { canAccessReport } = useAuth();
   const canWrite = canAccessReport('write:detention') || true;
@@ -111,21 +133,22 @@ export default function DetentionReport() {
       data: filteredData as unknown as Record<string, unknown>[],
       columns: [
         { key: 'date', header: 'Date' },
-        { key: 'shift', header: 'Shift' },
         { key: 'loomNo', header: 'Loom No' },
-        { key: 'beamKnotting', header: 'Beam Knotting' },
-        { key: 'electrical', header: 'Electrical' },
-        { key: 'mechanical', header: 'Mechanical' },
+        { key: 'beamKnotting', header: 'Ktg' },
+        { key: 'beamGaitting', header: 'Gtg' },
+        { key: 'reedChange', header: 'Reed Change' },
+        { key: 'electrical', header: 'Ele.' },
+        { key: 'maintenance', header: 'Maint.' },
         { key: 'other', header: 'Other' },
         { key: 'totalDetention', header: 'Total' },
         { key: 'remarks', header: 'Remarks' },
       ],
-      filename: `detention-report-${format(date, 'yyyy-MM-dd')}`,
+      filename: `monthly-detention-report-${format(date, 'yyyy-MM-dd')}`,
     });
   };
 
   const handlePrint = () => handlePrintReport({
-    title: 'Detention Report',
+    title: 'Monthly Detention Report',
     dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
     filters: { Shift: shift },
   });
@@ -159,14 +182,11 @@ export default function DetentionReport() {
           ...d,
           date: dateStr,
           loomNo: String(d.loomNo).trim(),
-          shift: String(d.shift || '').trim().toUpperCase(),
           beamKnotting: Number(d.beamKnotting || 0),
           beamGaitting: Number(d.beamGaitting || 0),
+          reedChange: Number(d.reedChange || 0),
           electrical: Number(d.electrical || 0),
-          general: Number(d.general || 0),
-          powerFailure: Number(d.powerFailure || 0),
-          compressor: Number(d.compressor || 0),
-          labourShort: Number(d.labourShort || 0),
+          maintenance: Number(d.maintenance || 0),
           other: Number(d.other || 0),
           remarks: d.remarks || "",
           isManualEntry: false,
@@ -178,10 +198,6 @@ export default function DetentionReport() {
         const row = payload[i];
         if (!row.loomNo || !validLooms.has(row.loomNo)) {
           toast.error(`Invalid Loom No '${row.loomNo}' at row ${i + 1}`);
-          return;
-        }
-        if (!['A', 'B', 'C'].includes(row.shift)) {
-          toast.error(`Invalid Shift '${row.shift}' at row ${i + 1}. Must be A, B, or C.`);
           return;
         }
       }
@@ -210,11 +226,9 @@ export default function DetentionReport() {
         loomNo: String(entryData.loomNo),
         beamKnotting: Number(entryData.beamKnotting || 0),
         beamGaitting: Number(entryData.beamGaitting || 0),
+        reedChange: Number(entryData.reedChange || 0),
         electrical: Number(entryData.electrical || 0),
-        general: Number(entryData.general || 0),
-        powerFailure: Number(entryData.powerFailure || 0),
-        compressor: Number(entryData.compressor || 0),
-        labourShort: Number(entryData.labourShort || 0),
+        maintenance: Number(entryData.maintenance || 0),
         other: Number(entryData.other || 0),
       };
 
@@ -231,10 +245,14 @@ export default function DetentionReport() {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure you want to delete this entry?")) return;
+  const handleDelete = (id: number) => {
+    setDeleteEntryId(id);
+  };
+
+  const confirmDeleteEntry = async () => {
+    if (!deleteEntryId) return;
     try {
-      const res = await api.delete(`/api/Reports/detentions/${id}`);
+      const res = await api.delete(`/api/Reports/detentions/${deleteEntryId}`);
       if (res.ok) {
         toast.success("Entry deleted successfully");
         fetchData();
@@ -244,12 +262,39 @@ export default function DetentionReport() {
     } catch (e) {
       console.error(e);
       toast.error("Failed to delete entry");
+    } finally {
+      setDeleteEntryId(null);
     }
   };
 
   const handleEdit = (entry: DetentionData) => {
     setEditingEntry(entry);
     setIsEditOpen(true);
+  };
+
+  const handleDeleteSheet = async () => {
+    setShowDeleteSheetDialog(true);
+  };
+
+  const confirmDeleteSheet = async () => {
+    const dateStr = format(date, 'yyyy-MM-dd');
+    try {
+      setLoading(true);
+      const res = await api.delete(`/api/Reports/detentions/sheet?date=${dateStr}`);
+      if (res.ok) {
+        toast.success("Sheet data deleted successfully");
+        fetchData();
+      } else {
+        const errorData = await res.json();
+        toast.error(errorData.message || "Failed to delete sheet data");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to delete sheet data");
+    } finally {
+      setLoading(false);
+      setShowDeleteSheetDialog(false);
+    }
   };
 
   const handleAddEntry = async (entryData: any) => {
@@ -261,11 +306,9 @@ export default function DetentionReport() {
         loomNo: String(entryData.loomNo),
         beamKnotting: Number(entryData.beamKnotting || 0),
         beamGaitting: Number(entryData.beamGaitting || 0),
+        reedChange: Number(entryData.reedChange || 0),
         electrical: Number(entryData.electrical || 0),
-        general: Number(entryData.general || 0),
-        powerFailure: Number(entryData.powerFailure || 0),
-        compressor: Number(entryData.compressor || 0),
-        labourShort: Number(entryData.labourShort || 0),
+        maintenance: Number(entryData.maintenance || 0),
         other: Number(entryData.other || 0),
         isManualEntry: true,
       };
@@ -285,27 +328,22 @@ export default function DetentionReport() {
 
   // Chart Data (using filtered data)
   const chartData = [
-    { name: 'Beam Knotting', value: filteredData.reduce((acc, curr) => acc + curr.beamKnotting, 0) },
-    { name: 'Beam Gaitting', value: filteredData.reduce((acc, curr) => acc + curr.beamGaitting, 0) },
-    { name: 'Electrical', value: filteredData.reduce((acc, curr) => acc + curr.electrical, 0) },
-    { name: 'General', value: filteredData.reduce((acc, curr) => acc + curr.general, 0) },
-    { name: 'Power Failure', value: filteredData.reduce((acc, curr) => acc + curr.powerFailure, 0) },
-    { name: 'Compressor', value: filteredData.reduce((acc, curr) => acc + curr.compressor, 0) },
-    { name: 'Labour Short', value: filteredData.reduce((acc, curr) => acc + curr.labourShort, 0) },
+    { name: 'Ktg', value: filteredData.reduce((acc, curr) => acc + curr.beamKnotting, 0) },
+    { name: 'Gtg', value: filteredData.reduce((acc, curr) => acc + curr.beamGaitting, 0) },
+    { name: 'Reed Change', value: filteredData.reduce((acc, curr) => acc + curr.reedChange, 0) },
+    { name: 'Ele.', value: filteredData.reduce((acc, curr) => acc + curr.electrical, 0) },
+    { name: 'Maint.', value: filteredData.reduce((acc, curr) => acc + curr.maintenance, 0) },
     { name: 'Other', value: filteredData.reduce((acc, curr) => acc + curr.other, 0) },
   ].filter(d => d.value > 0);
 
   const columns = [
     { key: 'date' as const, header: 'Date', render: (val: unknown) => format(new Date((val as string).includes('T') ? val as string : `${val}T00:00:00`), 'dd-MMM-yyyy') },
-    { key: 'shift' as const, header: 'Shift' },
     { key: 'loomNo' as const, header: 'Loom No', sortable: true },
-    { key: 'beamKnotting' as const, header: 'Beam Knotting', align: 'right' as const },
-    { key: 'beamGaitting' as const, header: 'Beam Gaitting', align: 'right' as const },
-    { key: 'electrical' as const, header: 'Electrical', align: 'right' as const },
-    { key: 'general' as const, header: 'General', align: 'right' as const },
-    { key: 'powerFailure' as const, header: 'Power Failure', align: 'right' as const },
-    { key: 'compressor' as const, header: 'Compressor', align: 'right' as const },
-    { key: 'labourShort' as const, header: 'Labour Short', align: 'right' as const },
+    { key: 'beamKnotting' as const, header: 'Ktg', align: 'right' as const },
+    { key: 'beamGaitting' as const, header: 'Gtg', align: 'right' as const },
+    { key: 'reedChange' as const, header: 'Reed Change', align: 'right' as const },
+    { key: 'electrical' as const, header: 'Ele.', align: 'right' as const },
+    { key: 'maintenance' as const, header: 'Maint.', align: 'right' as const },
     { key: 'other' as const, header: 'Other', align: 'right' as const },
     { key: 'totalDetention' as const, header: 'Total (Min)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(0) },
     { key: 'remarks' as const, header: 'Remarks' },
@@ -333,8 +371,8 @@ export default function DetentionReport() {
 
   return (
     <ReportContainer
-      title="Detention Report"
-      description={`Daily activity log • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
+      title="Monthly Detention Report"
+      description={`Shift-wise detention analysis • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
@@ -379,58 +417,69 @@ export default function DetentionReport() {
       }
       tableView={
         <div className="space-y-4">
+          <div className="hidden print:block print:overflow-visible">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: landscape !important; margin: 0.5cm !important; }
+                .print-text { font-size: 6pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+                .space-y-4 > * + * { margin-top: 0 !important; }
+              }
+            `}} />
+          </div>
           <div className="print:hidden">
             <DataTable data={filteredData} columns={columns} className="print-compact" />
           </div>
 
           <div className="hidden print:block">
-            <table className="w-full border-collapse border border-gray-300 print-compact-table">
+            <table className="print-table print-text">
               <thead>
-                <tr className="bg-gray-100 uppercase text-[10px] tracking-wider">
-                  <th className="border border-gray-300 p-1 text-left">Date</th>
-                  <th className="border border-gray-300 p-1 text-center">Shift</th>
-                  <th className="border border-gray-300 p-1 text-center">Loom</th>
-                  <th className="border border-gray-300 p-1 text-right">Knotting</th>
-                  <th className="border border-gray-300 p-1 text-right">Gaitting</th>
-                  <th className="border border-gray-300 p-1 text-right">Elec.</th>
-                  <th className="border border-gray-300 p-1 text-right">Gen.</th>
-                  <th className="border border-gray-300 p-1 text-right">Power</th>
-                  <th className="border border-gray-300 p-1 text-right">Comp.</th>
-                  <th className="border border-gray-300 p-1 text-right">Labour</th>
-                  <th className="border border-gray-300 p-1 text-right font-bold">Total</th>
-                  <th className="border border-gray-300 p-1 text-left">Remarks</th>
+                <tr className="bg-gray-100 uppercase font-bold">
+                  <th className="text-left w-24">Date</th>
+                  <th className="text-center w-16">Loom</th>
+                  <th className="text-right w-16">Ktg</th>
+                  <th className="text-right w-16">Gtg</th>
+                  <th className="text-right w-16">Reed</th>
+                  <th className="text-right w-16">Elec.</th>
+                  <th className="text-right w-16">Maint.</th>
+                  <th className="text-right w-16">Other</th>
+                  <th className="text-right font-bold w-16">Total</th>
+                  <th className="text-left">Remarks</th>
                 </tr>
               </thead>
-              <tbody className="text-[10px]">
+              <tbody>
                 {filteredData.map((row, i) => (
-                  <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                    <td className="border border-gray-300 p-1">{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
-                    <td className="border border-gray-300 p-1 text-center">{row.shift}</td>
-                    <td className="border border-gray-300 p-1 text-center">{row.loomNo}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.beamKnotting}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.beamGaitting}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.electrical}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.general}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.powerFailure}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.compressor}</td>
-                    <td className="border border-gray-300 p-1 text-right">{row.labourShort}</td>
-                    <td className="border border-gray-300 p-1 text-right font-bold">{row.totalDetention.toFixed(0)}</td>
-                    <td className="border border-gray-300 p-1 text-[9px]">{row.remarks}</td>
+                  <tr key={i}>
+                    <td>{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
+                    <td className="text-center">{row.loomNo}</td>
+                    <td className="text-right">{row.beamKnotting}</td>
+                    <td className="text-right">{row.beamGaitting}</td>
+                    <td className="text-right">{row.reedChange}</td>
+                    <td className="text-right">{row.electrical}</td>
+                    <td className="text-right">{row.maintenance}</td>
+                    <td className="text-right">{row.other}</td>
+                    <td className="text-right font-bold">{row.totalDetention.toFixed(0)}</td>
+                    <td>{row.remarks}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr className="bg-gray-100 font-bold border-t-2 border-gray-400">
-                  <td colSpan={3} className="border border-gray-300 p-1 text-right">Total:</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.beamKnotting, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.beamGaitting, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.electrical, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.general, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.powerFailure, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.compressor, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{filteredData.reduce((s, r) => s + r.labourShort, 0)}</td>
-                  <td className="border border-gray-300 p-1 text-right">{totalMins.toFixed(0)}</td>
-                  <td className="border border-gray-300 p-1"></td>
+                <tr className="bg-gray-100 font-bold border-t-2">
+                  <td colSpan={2} className="text-right uppercase">Total:</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.beamKnotting, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.beamGaitting, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.reedChange, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.electrical, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.maintenance, 0)}</td>
+                  <td className="text-right">{filteredData.reduce((s, r) => s + r.other, 0)}</td>
+                  <td className="text-right bg-yellow-100">{totalMins.toFixed(0)}</td>
+                  <td></td>
                 </tr>
               </tfoot>
             </table>
@@ -463,7 +512,7 @@ export default function DetentionReport() {
         <div className="flex flex-col xl:flex-row items-center justify-between gap-4 p-4 bg-muted/30 rounded-xl border border-border/50">
           <ReportFilterBar
             filterMode={filterMode}
-            onFilterModeChange={setFilterMode}
+            onFilterModeChange={isPrintHub ? undefined : setFilterMode}
             date={date}
             onDateChange={setDate}
             dateRange={dateRange}
@@ -472,21 +521,28 @@ export default function DetentionReport() {
             onShiftChange={setShift}
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}
-            showSearch={true}
+            showSearch={!isPrintHub}
             onRefresh={fetchData}
             loading={loading}
-            showShift={true}
+            showShift={false}
             className="flex-1 w-full"
           />
 
-          <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
-            <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
-              <Upload className="h-4 w-4 mr-2" /> Import Excel
-            </Button>
-            <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
-              <Plus className="h-4 w-4 mr-2" /> Add Entry
-            </Button>
-          </div>
+          {!isPrintHub && (
+            <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
+              {filterMode === 'current' && (
+                <Button variant="destructive" size="sm" onClick={handleDeleteSheet} disabled={!canWrite} className="whitespace-nowrap">
+                  <Trash2 className="h-4 w-4 mr-2" /> Delete Sheet
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+                <Upload className="h-4 w-4 mr-2" /> Import Excel
+              </Button>
+              <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+                <Plus className="h-4 w-4 mr-2" /> Add Entry
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -497,7 +553,7 @@ export default function DetentionReport() {
         onUpload={handleImport}
         title="Import Detention Data"
         sampleFileLink="/templates/Detention_Report_Template.xlsx"
-        expectedColumns={['date', 'shift', 'loomNo', 'beamKnotting', 'beamGaitting', 'electrical', 'general', 'powerFailure', 'compressor', 'labourShort', 'other', 'remarks']}
+        expectedColumns={['date', 'loomNo', 'beamKnotting', 'beamGaitting', 'reedChange', 'electrical', 'maintenance', 'other', 'remarks']}
         validationRules={[
           "File cannot be empty.",
           "Loom numbers must be valid and exist in the system.",
@@ -521,6 +577,49 @@ export default function DetentionReport() {
         initialData={editingEntry}
         onSubmit={handleUpdateEntry}
       />
+
+      {/* Delete Single Entry Confirmation */}
+      <AlertDialog open={deleteEntryId !== null} onOpenChange={(open) => !open && setDeleteEntryId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this detention entry. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteEntry}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Sheet Confirmation */}
+      <AlertDialog open={showDeleteSheetDialog} onOpenChange={setShowDeleteSheetDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Entire Sheet?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <span className="font-bold">ALL</span> detention records for 
+              Date: <span className="font-semibold text-foreground">{format(date, 'yyyy-MM-dd')}</span>? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteSheet}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete Everything
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ReportContainer>
   );
 }

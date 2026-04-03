@@ -9,12 +9,30 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllers();
 builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient(); // Register HttpClient for external API calls
 
 // Register Repositories
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 builder.Services.AddScoped<PeeVee.API.Services.IFormulaService, PeeVee.API.Services.FormulaService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<PeeVee.API.Services.IAuditService, PeeVee.API.Services.AuditService>();
+
+// Register HttpClient with SSL certificate bypass (for development)
+builder.Services.AddHttpClient("ExternalApi", (sp, client) =>
+{
+    var baseUrl = builder.Configuration["ExternalApi:ReportBaseUrl"] ?? "http://localhost:7089";
+    // Ensure the base URL ends with a slash for proper relative path combining
+    if (!baseUrl.EndsWith("/")) baseUrl += "/";
+    client.BaseAddress = new Uri(baseUrl);
+})
+.ConfigurePrimaryHttpMessageHandler(() =>
+{
+    return new HttpClientHandler
+    {
+        ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
+        SslProtocols = System.Security.Authentication.SslProtocols.Tls12 | System.Security.Authentication.SslProtocols.Tls13
+    };
+});
 
 // Add Authentication
 builder.Services.AddAuthentication(options =>
@@ -52,17 +70,19 @@ builder.WebHost.ConfigureKestrel(options =>
 
 // Add Database Context
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"),
+        sqlOptions => sqlOptions.UseCompatibilityLevel(120)));
 
-// Add CORS
+// Add CORS - Allow any origin (for IIS and development convenience)
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll",
-        builder =>
+        policy =>
         {
-            builder.AllowAnyOrigin()
-                   .AllowAnyMethod()
-                   .AllowAnyHeader();
+            policy.SetIsOriginAllowed(origin => true) // Allow any origin dynamically
+                .AllowAnyMethod()
+                .AllowAnyHeader()
+                .AllowCredentials(); // Required for cookies or Auth headers
         });
 });
 
@@ -73,11 +93,33 @@ builder.Services.AddSwaggerGen();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+// Handle OPTIONS (Preflight) requests manually to bypass IIS blocks
+app.Use(async (context, next) =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+    if (context.Request.Method == "OPTIONS")
+    {
+        var origin = context.Request.Headers["Origin"].ToString();
+        if (!string.IsNullOrEmpty(origin))
+        {
+            context.Response.Headers.Append("Access-Control-Allow-Origin", origin);
+        }
+        else
+        {
+            context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
+        }
+        
+        context.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-CSRF-Token");
+        context.Response.Headers.Append("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH");
+        context.Response.Headers.Append("Access-Control-Allow-Credentials", "true");
+        context.Response.StatusCode = 204; // No Content
+        return;
+    }
+    await next();
+});
+
+// Always enable Swagger (including Production)
+app.UseSwagger();
+app.UseSwaggerUI();
 
 // app.UseHttpsRedirection();
 
@@ -90,6 +132,16 @@ app.UseMiddleware<PeeVee.API.Middleware.PermissionMiddleware>();
 
 app.MapControllers();
 
+// Add a landing page map
+app.MapGet("/", () => Results.Content(
+    @"<html>
+        <head><title>PeeVee API</title></head>
+        <body style='font-family: Arial, sans-serif; text-align: center; margin-top: 50px;'>
+            <h1 style='color: #4CAF50;'>PeeVee API is running successfully!</h1>
+            <p><a href='/swagger' style='color: #008CBA; text-decoration: none; font-size: 18px;'>Go to Swagger UI</a></p>
+        </body>
+      </html>", "text/html"));
+
 // Seed Database
 using (var scope = app.Services.CreateScope())
 {
@@ -97,7 +149,7 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<AppDbContext>();
-        // context.Database.Migrate(); // Apply migrations safely
+        context.Database.Migrate(); // Apply migrations safely
         await DbInitializer.Initialize(context);
     }
     catch (Exception ex)

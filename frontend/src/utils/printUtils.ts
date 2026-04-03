@@ -10,7 +10,7 @@ export type ReportTitle =
   | 'Sort Production Report'
   | 'Monthly Loom Production Report'
   | 'Loom Production Report (Group-wise)'
-  | 'Detention Report'
+  | 'Monthly Detention Report'
   | 'Knotting & Gaitting Report'
   | 'Shift Wise Production Report'
   | 'E-Shed Jacquard Report'
@@ -23,6 +23,8 @@ export type ReportTitle =
   | 'Reed Space Report'
   | 'Loom Details Report'
   | 'Shed Wise Summary Report'
+  | 'Shift-wise Report'
+  | 'Shift Production Report'
   | 'Shift Efficiency Report'
   | 'Sort RPM Report'
   | string;

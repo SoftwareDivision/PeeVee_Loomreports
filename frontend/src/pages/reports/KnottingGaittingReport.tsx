@@ -15,6 +15,16 @@ import { KnottingGaittingForm } from '@/components/reports/forms/KnottingGaittin
 import { DateRange } from 'react-day-picker';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface KnottingGaittingData {
   id: number;
@@ -29,7 +39,9 @@ interface KnottingGaittingData {
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
 
-export default function KnottingGaittingReport() {
+import { ReportProps } from '@/types/reports';
+
+export default function KnottingGaittingReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<KnottingGaittingData[]>([]);
   const [loading, setLoading] = useState(true);
   const [loomGroups, setLoomGroups] = useState<any[]>([]);
@@ -38,14 +50,23 @@ export default function KnottingGaittingReport() {
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(subDays(new Date(), 1));
+  const [date, setDate] = useState<Date>(propDate || subDays(new Date(), 1));
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date())
   });
 
-  const [shift, setShift] = useState<string>("All");
+  const [shift, setShift] = useState<string>(propShift || "All");
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Sync with props
+  useEffect(() => {
+    if (propDate) setDate(propDate);
+  }, [propDate]);
+
+  useEffect(() => {
+    if (propShift) setShift(propShift);
+  }, [propShift]);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
 
@@ -54,6 +75,10 @@ export default function KnottingGaittingReport() {
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<KnottingGaittingData | null>(null);
+
+  // Deletion Dialog States
+  const [deleteEntryId, setDeleteEntryId] = useState<number | null>(null);
+  const [showDeleteSheetDialog, setShowDeleteSheetDialog] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
@@ -287,10 +312,14 @@ export default function KnottingGaittingReport() {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure you want to delete this entry?")) return;
+  const handleDelete = (id: number) => {
+    setDeleteEntryId(id);
+  };
+
+  const confirmDeleteEntry = async () => {
+    if (!deleteEntryId) return;
     try {
-      const res = await api.delete(`/api/Reports/knotting-gaitting/${id}`);
+      const res = await api.delete(`/api/Reports/knotting-gaitting/${deleteEntryId}`);
       if (res.ok) {
         toast.success("Entry deleted successfully");
         fetchData();
@@ -300,6 +329,8 @@ export default function KnottingGaittingReport() {
     } catch (e) {
       console.error(e);
       toast.error("Failed to delete entry");
+    } finally {
+      setDeleteEntryId(null);
     }
   };
 
@@ -308,11 +339,62 @@ export default function KnottingGaittingReport() {
     setIsEditOpen(true);
   };
 
+  const handleDeleteSheet = async () => {
+    if (shift === "All") {
+      toast.error("Please select a specific shift to delete sheet data.");
+      return;
+    }
+
+    setShowDeleteSheetDialog(true);
+  };
+
+  const confirmDeleteSheet = async () => {
+    const dateStr = format(date, 'yyyy-MM-dd');
+    try {
+      setLoading(true);
+      const res = await api.delete(`/api/Reports/knotting-gaitting/sheet?date=${dateStr}&shift=${shift}`);
+      if (res.ok) {
+        toast.success("Sheet data deleted successfully");
+        fetchData();
+      } else {
+        const errorData = await res.json();
+        toast.error(errorData.message || "Failed to delete sheet data");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to delete sheet data");
+    } finally {
+      setLoading(false);
+      setShowDeleteSheetDialog(false);
+    }
+  };
+
 
   // Chart Data (dynamically grouped by category)
   const chartData = useMemo(() => {
+    // Shared sorting function
+    const getCategoryPos = (cat: string) => {
+      const lower = cat.toLowerCase();
+      if (lower.includes('knotting')) return 0;
+      if (lower.includes('gatting') || lower.includes('gaitting')) return 1;
+      if (lower.includes('reed')) return 2;
+      if (lower.includes('electr') || lower.includes('elecr')) return 3;
+      if (lower.includes('maint') || lower === 'general') return 4;
+      return 5;
+    };
+
     const categories = Array.from(new Set(filteredData.map(d => d.category)));
-    return categories.map(cat => ({
+    
+    // Sort categories explicitly
+    const sortedCategories = categories.sort((a, b) => {
+      const posA = getCategoryPos(a);
+      const posB = getCategoryPos(b);
+      
+      if (posA !== posB) return posA - posB;
+      return a.localeCompare(b);
+    });
+
+    return sortedCategories.map(cat => ({
       name: cat,
       value: filteredData.filter(d => d.category === cat).length
     })).filter(d => d.value > 0);
@@ -323,13 +405,20 @@ export default function KnottingGaittingReport() {
     { key: 'shift' as const, header: 'Shift' },
     { key: 'loomNo' as const, header: 'Loom No', sortable: true },
     {
-      key: 'category' as const, header: 'Category', render: (val: unknown) => (
-        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium 
-          ${val === 'Knotting & Gaitting' ? 'bg-blue-100 text-blue-800' :
-            val === 'Electricals' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800'}`}>
-          {val as string}
-        </span>
-      )
+      key: 'category' as const, header: 'Category', render: (val: unknown) => {
+        const cat = (val as string || '').toLowerCase();
+        return (
+          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium 
+            ${cat.includes('knotting') ? 'bg-blue-100 text-blue-800' :
+              (cat.includes('gatting') || cat.includes('gaitting')) ? 'bg-cyan-100 text-cyan-800' :
+              cat.includes('reed') ? 'bg-purple-100 text-purple-800' :
+              (cat.includes('electr') || cat.includes('elecr')) ? 'bg-yellow-100 text-yellow-800' :
+              (cat.includes('maint') || cat === 'general') ? 'bg-orange-100 text-orange-800' :
+              'bg-gray-100 text-gray-800'}`}>
+            {val as string}
+          </span>
+        );
+      }
     },
     { key: 'timeHours' as const, header: 'Time (Hrs)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(2) },
     { key: 'remarks' as const, header: 'Remarks' },
@@ -513,67 +602,108 @@ export default function KnottingGaittingReport() {
       }
       tableView={
         <div className="space-y-8">
-          {Array.from(new Set(filteredData.map(d => d.category))).sort().map(cat => {
-            const catData = filteredData.filter(d => d.category === cat);
-            const catTotalHours = calculateWeightedTotal(catData);
+          <div className="hidden print:block print:overflow-visible">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: landscape !important; margin: 0.5cm !important; }
+                .print-text { font-size: 6pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+                .space-y-8 > * + * { margin-top: 0 !important; }
+                .space-y-4 > * + * { margin-top: 0 !important; }
+              }
+            `}} />
+          </div>
+          {(() => {
+            // Define positions for categories (handling typos and legacy data)
+            const getCategoryPos = (cat: string) => {
+              const lower = cat.toLowerCase();
+              if (lower.includes('knotting')) return 0;
+              if (lower.includes('gatting') || lower.includes('gaitting')) return 1;
+              if (lower.includes('reed')) return 2;
+              if (lower.includes('electr') || lower.includes('elecr')) return 3; // Handles "Elecricals" typo
+              if (lower.includes('maint') || lower === 'general') return 4;
+              return 5;
+            };
 
-            return (
-              <div key={cat} className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
-                  <h3 className="text-lg font-bold text-foreground print:text-black print:mb-2">
-                    {cat}
-                  </h3>
-                  <span className="text-sm text-muted-foreground ml-2 print:hidden">
-                    ({catData.length} Records)
-                  </span>
-                </div>
+            const categories = Array.from(new Set(filteredData.map(d => d.category)));
+            
+            // Custom sort function
+            const sortedCategories = categories.sort((a, b) => {
+              const posA = getCategoryPos(a);
+              const posB = getCategoryPos(b);
+              
+              if (posA !== posB) return posA - posB;
+              return a.localeCompare(b);
+            });
 
-                {/* Web View Table */}
-                <div className="print:hidden">
-                  <DataTable
-                    columns={columns}
-                    data={catData}
-                    keyField="id"
-                    pageSize={50}
-                  />
-                </div>
+            return sortedCategories.map(cat => {
+              const catData = filteredData.filter(d => d.category === cat);
+              const catTotalHours = calculateWeightedTotal(catData);
 
-                {/* Print View Table */}
-                <div className="hidden print:block">
-                  <table className="w-full border-collapse border border-gray-300 print-compact-table text-[11px]">
-                    <thead>
-                      <tr className="bg-gray-100">
-                        <th className="border border-gray-300 p-1 text-left">Date</th>
-                        <th className="border border-gray-300 p-1 text-center">Shift</th>
-                        <th className="border border-gray-300 p-1 text-center">Loom</th>
-                        <th className="border border-gray-300 p-1 text-right">Time (Hrs)</th>
-                        <th className="border border-gray-300 p-1 text-left">Remarks</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {catData.map((row) => (
-                        <tr key={row.id}>
-                          <td className="border border-gray-300 p-1">{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
-                          <td className="border border-gray-300 p-1 text-center">{row.shift}</td>
-                          <td className="border border-gray-300 p-1 text-center">{row.loomNo}</td>
-                          <td className="border border-gray-300 p-1 text-right">{row.timeHours.toFixed(2)}</td>
-                          <td className="border border-gray-300 p-1">{row.remarks}</td>
+              return (
+                <div key={cat} className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
+                    <h3 className="text-lg font-bold text-foreground print:text-xs print:font-bold print:uppercase print:mb-1 print-text mt-2">
+                      {cat}
+                    </h3>
+                    <span className="text-sm text-muted-foreground ml-2 print:hidden">
+                      ({catData.length} Records)
+                    </span>
+                  </div>
+
+                  {/* Web View Table */}
+                  <div className="print:hidden">
+                    <DataTable
+                      columns={columns}
+                      data={catData}
+                      keyField="id"
+                      pageSize={50}
+                    />
+                  </div>
+
+                  {/* Print View Table */}
+                  <div className="hidden print:block">
+                    <table className="print-table print-text">
+                      <thead>
+                        <tr className="bg-gray-100 font-bold uppercase">
+                          <th className="text-left w-24">Date</th>
+                          <th className="text-center w-16">Shift</th>
+                          <th className="text-center w-24">Loom</th>
+                          <th className="text-right w-24">Time (Hrs)</th>
+                          <th className="text-left">Remarks</th>
                         </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="bg-gray-50 font-bold">
-                        <td colSpan={3} className="border border-gray-300 p-1 text-right">Total Hours:</td>
-                        <td className="border border-gray-300 p-1 text-right">{catTotalHours.toFixed(2)}</td>
-                        <td className="border border-gray-300 p-1"></td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {catData.map((row) => (
+                          <tr key={row.id}>
+                            <td>{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
+                            <td className="text-center">{row.shift}</td>
+                            <td className="text-center">{row.loomNo}</td>
+                            <td className="text-right">{row.timeHours.toFixed(2)}</td>
+                            <td>{row.remarks}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-gray-100 font-bold">
+                          <td colSpan={3} className="text-right uppercase">Total Hours:</td>
+                          <td className="text-right bg-yellow-100">{catTotalHours.toFixed(2)}</td>
+                          <td></td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            });
+          })()}
           {filteredData.length === 0 && (
             <div className="text-center p-8 text-muted-foreground border rounded-lg border-dashed">
               No data to display in table
@@ -607,7 +737,7 @@ export default function KnottingGaittingReport() {
         <div className="flex flex-col xl:flex-row items-center justify-between gap-4 p-4 bg-muted/30 rounded-xl border border-border/50">
           <ReportFilterBar
             filterMode={filterMode}
-            onFilterModeChange={setFilterMode}
+            onFilterModeChange={isPrintHub ? undefined : setFilterMode}
             date={date}
             onDateChange={setDate}
             dateRange={dateRange}
@@ -616,21 +746,28 @@ export default function KnottingGaittingReport() {
             onShiftChange={setShift}
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}
-            showSearch={true}
+            showSearch={!isPrintHub}
             onRefresh={fetchData}
             loading={loading}
-            showShift={true}
+            showShift={!isPrintHub}
             className="flex-1 w-full"
           />
 
-          <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
-            <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
-              <Upload className="h-4 w-4 mr-2" /> Import Excel
-            </Button>
-            <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
-              <Plus className="h-4 w-4 mr-2" /> Add Entry
-            </Button>
-          </div>
+          {!isPrintHub && (
+            <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
+              {filterMode === 'current' && (
+                <Button variant="destructive" size="sm" onClick={handleDeleteSheet} disabled={!canWrite} className="whitespace-nowrap">
+                  <Trash2 className="h-4 w-4 mr-2" /> Delete Sheet
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+                <Upload className="h-4 w-4 mr-2" /> Import Excel
+              </Button>
+              <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+                <Plus className="h-4 w-4 mr-2" /> Add Entry
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -665,6 +802,50 @@ export default function KnottingGaittingReport() {
         initialData={editingEntry}
         onSubmit={handleUpdateEntry}
       />
+
+      {/* Delete Single Entry Confirmation */}
+      <AlertDialog open={deleteEntryId !== null} onOpenChange={(open) => !open && setDeleteEntryId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this knotting/gaitting entry. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteEntry}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Sheet Confirmation */}
+      <AlertDialog open={showDeleteSheetDialog} onOpenChange={setShowDeleteSheetDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Entire Sheet?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <span className="font-bold">ALL</span> knotting/gaitting records for 
+              Date: <span className="font-semibold text-foreground">{format(date, 'yyyy-MM-dd')}</span> and 
+              Shift: <span className="font-semibold text-foreground">{shift}</span>? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteSheet}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete Everything
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ReportContainer>
   );
 }

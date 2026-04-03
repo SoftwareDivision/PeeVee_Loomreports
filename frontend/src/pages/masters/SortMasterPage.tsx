@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Plus, Search, Edit, Trash2, Download, Upload, Package, Layers, Printer, RefreshCw } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Download, Upload, Package, Layers, Printer, RefreshCw, Copy, Check } from 'lucide-react';
 import { format } from 'date-fns';
 import { getUtcNow } from '@/utils/dateUtils';
 import { exportToExcel } from '@/utils/excelExport';
@@ -73,6 +73,16 @@ export default function SortMasterPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
+    const [syncResult, setSyncResult] = useState<{
+        added: number;
+        updated: number;
+        total: number;
+        duplicatesInSource: number;
+        duplicateSortNos?: string[];
+        totalInDB?: number;
+    } | null>(null);
+    const [isSyncDialogOpen, setIsSyncDialogOpen] = useState(false);
+    const [copied, setCopied] = useState(false);
 
     // Pagination state
     const [currentPage, setCurrentPage] = useState(1);
@@ -185,7 +195,23 @@ export default function SortMasterPage() {
         setIsRefreshing(true);
         try {
             const result = await refreshSortMasters();
-            toast.success(result.message || "Sort Master refreshed from external database");
+            
+            // Fetch updated total from database
+            const allSorts = await getSortMasters();
+            
+            // Parse the response to extract detailed information
+            const syncData = {
+                added: result.added || 0,
+                updated: result.updated || 0,
+                total: result.total || 0,
+                duplicatesInSource: result.duplicatesInSource || 0,
+                duplicateSortNos: result.duplicateSortNos || [] as string[],
+                totalInDB: allSorts.length
+            };
+            
+            setSyncResult(syncData);
+            setIsSyncDialogOpen(true);
+            
             fetchSorts();
         } catch (error) {
             toast.error("Failed to refresh Sort Master");
@@ -196,9 +222,11 @@ export default function SortMasterPage() {
     };
 
     const filteredSorts = useMemo(() => {
+        const query = searchQuery.toLowerCase();
         return sorts.filter(s =>
-            s.sortNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (s.weave && s.weave.toLowerCase().includes(searchQuery.toLowerCase()))
+            (s.sortNo && String(s.sortNo).toLowerCase().includes(query)) ||
+            (s.weave && String(s.weave).toLowerCase().includes(query)) ||
+            (s.remarks && String(s.remarks).toLowerCase().includes(query))
         );
     }, [sorts, searchQuery]);
 
@@ -233,6 +261,56 @@ export default function SortMasterPage() {
         });
     };
 
+    const handleDownloadTemplate = () => {
+        const templateData = [
+            {
+                'SortId': '1',
+                'SortNo': 'JQVF1209',
+                'WarpCount1': '60',
+                'WarpYarnType1': 'cw compact',
+                'WarpMaterial1': 'COTTON',
+                'WarpBlendPer1': '1',
+                'WarpCount2': '',
+                'WarpYarnType2': '',
+                'WarpMaterial2': '',
+                'WarpBlendPer2': '',
+                'WeftCount1': '97',
+                'WeftYarnType1': 'D Lycra',
+                'WeftMaterial1': 'Polyester',
+                'WeftBlendPer1': '1',
+                'WeftCount2': '',
+                'WeftYarnType2': '',
+                'WeftMaterial2': '',
+                'WeftBlendPer2': '',
+                'WeftCount3': '',
+                'WeftYarnType3': '',
+                'WeftMaterial3': '',
+                'WeftBlendPer3': '',
+                'EndsInch1': '144.00',
+                'EndsInch2': '',
+                'ReedCount': 'AS',
+                'NoOfEndsDent': 'SET PAPER',
+                'PicksInch1': '96.00',
+                'PicksInch2': '',
+                'PicksInch3': '',
+                'ReedSpace': '82',
+                'Weave': 'JACQUARD',
+                'Direction': '',
+                'UnsizedGlm': '212.73',
+                'UnsizedGsm': '106.29',
+                'HsnCode': '52111290',
+                'Remarks': 'WITHOUT MONOGRAM SELVEDGE'
+            }
+        ];
+
+        exportToExcel({
+            data: templateData,
+            columns: Object.keys(templateData[0]).map(key => ({ key, header: key })),
+            filename: 'sort-master-template',
+            sheetName: 'Template'
+        });
+    };
+
     const handlePrint = () => handlePrintReport({
         title: 'Sort Master List',
         dateLabel: format(getUtcNow(), 'MMM d, yyyy'),
@@ -241,6 +319,42 @@ export default function SortMasterPage() {
     const handleItemsPerPageChange = (newItemsPerPage: number) => {
         setItemsPerPage(newItemsPerPage);
         setCurrentPage(1);
+    };
+
+    const handleCopySyncResult = async () => {
+        if (!syncResult) return;
+        
+        const message = generateSyncMessage(syncResult);
+        await navigator.clipboard.writeText(message);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    };
+
+    const generateSyncMessage = (result: {
+        added: number;
+        updated: number;
+        total: number;
+        duplicatesInSource: number;
+        duplicateSortNos?: string[];
+        totalInDB?: number;
+    }) => {
+        let message = `Sort Master Sync Report\n`;
+        message += `${'='.repeat(40)}\n\n`;
+        message += `Total Sorts in Database: ${result.totalInDB}\n\n`;
+        message += `Sync Summary:\n`;
+        message += `  • Added: ${result.added}\n`;
+        message += `  • Updated: ${result.updated}\n`;
+        message += `  • Duplicates Skipped: ${result.duplicatesInSource}\n`;
+        message += `  • Total Processed: ${result.total}\n`;
+        
+        if (result.duplicatesInSource > 0 && result.duplicateSortNos && result.duplicateSortNos.length > 0) {
+            message += `\nDuplicate Sort Nos (${result.duplicateSortNos.length}):\n`;
+            result.duplicateSortNos.forEach((sortNo) => {
+                message += `  - ${sortNo}\n`;
+            });
+        }
+        
+        return message;
     };
 
     return (
@@ -253,16 +367,14 @@ export default function SortMasterPage() {
                     <p className="text-muted-foreground">Manage fabric sorts and technical specifications</p>
                 </div>
                 <div className="flex gap-2">
-                    <Button
-                        variant="outline"
-                        onClick={() => checkPermission('edit', handleRefresh)}
+                    <Button variant="outline" onClick={() => checkPermission('edit', handleRefresh)}
                         disabled={isRefreshing}
                     >
                         <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                         {isRefreshing ? 'Refreshing...' : 'Refresh'}
                     </Button>
                     <Button variant="outline" onClick={() => checkPermission('edit', () => setIsImportOpen(true))}>
-                        <Upload className="mr-2 h-4 w-4" /> Import
+                        <Upload className="mr-2 h-4 w-4" /> Import/Update
                     </Button>
                     <Button variant="outline" onClick={handlePrint}>
                         <Printer className="mr-2 h-4 w-4" /> Print
@@ -446,7 +558,10 @@ export default function SortMasterPage() {
             <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
                 <DialogContent className="sm:max-w-[600px]">
                     <DialogHeader>
-                        <DialogTitle>Import Sort Master</DialogTitle>
+                        <DialogTitle>Import / Update Sort Master</DialogTitle>
+                        <p className="text-xs text-muted-foreground">
+                            Upload CSV/Excel file. Existing Sort Nos will be updated; new ones will be added.
+                        </p>
                     </DialogHeader>
                     <div className="py-4">
                         <MasterExcelUpload
@@ -455,6 +570,7 @@ export default function SortMasterPage() {
                                 handleImportConfirm(data);
                                 setIsImportOpen(false);
                             }}
+                            onDownloadSample={handleDownloadTemplate}
                             title="Import Sort Master"
                         />
                     </div>
@@ -465,6 +581,82 @@ export default function SortMasterPage() {
                 open={isPermissionAlertOpen}
                 onOpenChange={setIsPermissionAlertOpen}
             />
+            
+            {/* Sync Result Dialog */}
+            <Dialog open={isSyncDialogOpen} onOpenChange={setIsSyncDialogOpen}>
+                <DialogContent className="sm:max-w-[500px]">
+                    <DialogHeader>
+                        <DialogTitle>Sync Summary</DialogTitle>
+                    </DialogHeader>
+                    
+                    {syncResult && (
+                        <div className="space-y-4 py-4">
+                            {/* Simple Stats Grid */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-1">
+                                    <div className="text-sm text-muted-foreground">Total in Database</div>
+                                    <div className="text-2xl font-semibold">{syncResult.totalInDB}</div>
+                                </div>
+                                
+                                <div className="space-y-1">
+                                    <div className="text-sm text-muted-foreground">Added</div>
+                                    <div className="text-2xl font-semibold text-green-600 dark:text-green-500">{syncResult.added}</div>
+                                </div>
+                                
+                                <div className="space-y-1">
+                                    <div className="text-sm text-muted-foreground">Updated</div>
+                                    <div className="text-2xl font-semibold text-blue-600 dark:text-blue-500">{syncResult.updated}</div>
+                                </div>
+                                
+                                <div className="space-y-1">
+                                    <div className="text-sm text-muted-foreground">Duplicates Skipped</div>
+                                    <div className="text-2xl font-semibold text-orange-600 dark:text-orange-500">{syncResult.duplicatesInSource}</div>
+                                </div>
+                            </div>
+                            
+                            {/* Duplicate Sort Nos */}
+                            {syncResult.duplicatesInSource > 0 && syncResult.duplicateSortNos && syncResult.duplicateSortNos.length > 0 && (
+                                <div className="space-y-2">
+                                    <div className="text-sm font-medium">Duplicate Sort Numbers ({syncResult.duplicateSortNos.length})</div>
+                                    <div className="max-h-[400px] overflow-y-auto rounded-md border bg-muted/50 p-3">
+                                        <div className="space-y-1">
+                                            {syncResult.duplicateSortNos.map((sortNo) => (
+                                                <div key={sortNo} className="text-sm font-mono text-muted-foreground">
+                                                    {sortNo}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* Actions */}
+                            <DialogFooter>
+                                <Button 
+                                    variant="outline" 
+                                    onClick={handleCopySyncResult}
+                                    className="gap-2"
+                                >
+                                    {copied ? (
+                                        <>
+                                            <Check className="h-4 w-4" />
+                                            Copied!
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Copy className="h-4 w-4" />
+                                            Copy
+                                        </>
+                                    )}
+                                </Button>
+                                <Button onClick={() => setIsSyncDialogOpen(false)}>
+                                    Close
+                                </Button>
+                            </DialogFooter>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

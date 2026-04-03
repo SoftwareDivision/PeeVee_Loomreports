@@ -12,6 +12,8 @@ import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { DateRange } from 'react-day-picker';
 
+import { ReportProps } from '@/types/reports';
+
 interface ShiftWiseData {
     shift: string;
     todayProduction: number;
@@ -24,7 +26,7 @@ interface DefaultResponse {
     shifts: ShiftWiseData[];
 }
 
-export default function ShiftWiseReport() {
+export default function ShiftWiseReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
     const [data, setData] = useState<ShiftWiseData[]>([]);
     const [overallTodayEff, setOverallTodayEff] = useState(0);
     const [overallMtdEff, setOverallMtdEff] = useState(0);
@@ -32,10 +34,14 @@ export default function ShiftWiseReport() {
     const [error, setError] = useState<string | null>(null);
 
     const yesterday = subDays(new Date(), 1);
-    const [date, setDate] = useState<Date>(yesterday);
+    const [date, setDate] = useState<Date>(propDate || yesterday);
     const [filterMode, setFilterMode] = useState<FilterMode>('current');
     const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
     const [searchTerm, setSearchTerm] = useState('');
+
+    useEffect(() => {
+        if (propDate) setDate(propDate);
+    }, [propDate]);
 
     useEffect(() => {
         fetchData();
@@ -94,14 +100,14 @@ export default function ShiftWiseReport() {
                 { key: 'todayEfficiency', header: "Today's Efficiency (%)" },
                 { key: 'uptoDateEfficiency', header: 'Upto Date Efficiency (%)' },
             ],
-            filename: `shift-wise-${format(date, 'yyyy-MM-dd')}`,
-            sheetName: 'Shift Wise',
+            filename: `shift-production-${format(date, 'yyyy-MM-dd')}`,
+            sheetName: 'Shift Production',
         });
     };
 
     const handlePrint = () => {
         handlePrintReport({
-            title: 'Shift Wise Production',
+            title: 'Shift Production Report',
             dateLabel: `Date: ${format(date, 'dd MMM yyyy')}`,
         });
     };
@@ -130,7 +136,7 @@ export default function ShiftWiseReport() {
 
     return (
         <ReportContainer
-            title="Shift Wise Production Report"
+            title="Shift Production Report"
             description={`Production summary by shift • ${format(date, 'MMM d, yyyy')}`}
             onExport={handleExport}
             onPrint={handlePrint}
@@ -155,17 +161,102 @@ export default function ShiftWiseReport() {
                     </ResponsiveContainer>
                 </div>
             }
-            tableView={<DataTable data={filteredData} columns={columns} keyField="shift" />}
+            tableView={
+                <div className="space-y-4">
+                    <div className="hidden print:block print:overflow-visible">
+                        <style dangerouslySetInnerHTML={{
+                            __html: `
+                            @media print {
+                                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                                .print\\:block { display: block !important; }
+                                .break-inside-avoid { break-inside: avoid !important; }
+                                @page { size: portrait !important; margin: 0.5cm !important; }
+                                .print-text { font-size: 6.5pt !important; }
+                                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+                            }
+                        `}} />
+                    </div>
+
+                    <div className="print:hidden">
+                        <DataTable data={filteredData} columns={columns} keyField="shift" />
+                    </div>
+
+                    <div className="hidden print:block">
+                        <table className="print-table print-text">
+                            <thead>
+                                <tr className="bg-gray-100 font-bold uppercase">
+                                    <th className="text-left w-32">Shift</th>
+                                    <th className="text-right w-32">Today's Production</th>
+                                    <th className="text-right w-32">Upto Date Production</th>
+                                    <th className="text-right w-32">Today's Effi (%)</th>
+                                    <th className="text-right w-32">Upto Date Effi (%)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {filteredData.map((row, index) => (
+                                    <tr key={row.shift + index.toString()}>
+                                        <td>{row.shift}</td>
+                                        <td className="text-right">{Number(row.todayProduction || 0).toLocaleString()}</td>
+                                        <td className="text-right">{Number(row.uptoDateProduction || 0).toLocaleString()}</td>
+                                        <td className="text-right">{formatEfficiency(Number(row.todayEfficiency || 0))}</td>
+                                        <td className="text-right">{formatEfficiency(Number(row.uptoDateEfficiency || 0))}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            <tfoot>
+                                <tr className="bg-gray-100 font-bold">
+                                    <td className="text-right uppercase">Total / Average:</td>
+                                    <td className="text-right bg-yellow-100">
+                                        {totalTodayProd.toLocaleString()}
+                                    </td>
+                                    <td className="text-right bg-yellow-100">
+                                        {totalUptoDateProd.toLocaleString()}
+                                    </td>
+                                    <td className="text-right bg-yellow-100">
+                                        {formatEfficiency(avgTodayEff)}
+                                    </td>
+                                    <td className="text-right bg-yellow-100">
+                                        {formatEfficiency(avgUptoDateEff)}
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border print:hidden">
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 font-semibold text-sm">
+                            <div className="flex flex-col gap-1">
+                                <span className="text-muted-foreground">Total Today's Prod:</span>
+                                <span className="text-primary text-lg">{totalTodayProd.toLocaleString()}</span>
+                            </div>
+                            <div className="flex flex-col gap-1">
+                                <span className="text-muted-foreground">Total Upto Date Prod:</span>
+                                <span className="text-primary text-lg">{totalUptoDateProd.toLocaleString()}</span>
+                            </div>
+                            <div className="flex flex-col gap-1">
+                                <span className="text-muted-foreground">Avg Today's Effi:</span>
+                                <span className="text-primary text-lg">{formatEfficiency(avgTodayEff)}</span>
+                            </div>
+                            <div className="flex flex-col gap-1">
+                                <span className="text-muted-foreground">Avg Upto Date Effi:</span>
+                                <span className="text-primary text-lg">{formatEfficiency(avgUptoDateEff)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
         >
             <div className="mb-4">
                 <ReportFilterBar
                     filterMode={filterMode}
-                    onFilterModeChange={setFilterMode}
+                    onFilterModeChange={isPrintHub ? undefined : setFilterMode}
                     date={date}
                     onDateChange={setDate}
                     dateRange={dateRange}
                     onDateRangeChange={setDateRange}
-                    showSearch={true}
+                    showSearch={!isPrintHub}
                     searchTerm={searchTerm}
                     onSearchChange={setSearchTerm}
                     searchPlaceholder="Search shift..."

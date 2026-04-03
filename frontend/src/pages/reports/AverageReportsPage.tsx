@@ -142,7 +142,7 @@ export default function AverageReportsPage() {
             onExport={handleExport}
             onPrint={handlePrint}
             chartView={
-                <div className="bg-card/50 rounded-lg p-6 border h-[400px]">
+                <div className="bg-card/50 rounded-lg p-6 border h-[400px] print:hidden">
                     <h3 className="text-sm font-medium mb-6 text-center">Warp vs Weft Comparison</h3>
                     <ResponsiveContainer width="100%" height="90%">
                         <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
@@ -173,9 +173,21 @@ export default function AverageReportsPage() {
             }
             tableView={<DataTable data={filteredTableData} columns={columns} keyField="id" />}
         >
+            <style dangerouslySetInnerHTML={{
+                __html: `
+                @media print {
+                  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                  .print\\:hidden { display: none !important; }
+                  .print\\:block { display: block !important; }
+                  .print-table { border-collapse: collapse; width: 100%; border: 1px solid black; }
+                  .print-table th, .print-table td { border: 1px solid black; padding: 4px 8px; text-align: right; }
+                  .print-table th.text-left, .print-table td.text-left { text-align: left; }
+                }
+              `}} />
+
             <div className="space-y-6">
-                {/* KPI Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* KPI Cards screen view */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 print:hidden">
                     <Card>
                         <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
                             <CardTitle className="text-sm font-medium text-muted-foreground">Avg GLM</CardTitle>
@@ -220,22 +232,24 @@ export default function AverageReportsPage() {
                     </Card>
                 </div>
 
-                <ReportFilterBar
-                    filterMode={filterMode}
-                    onFilterModeChange={setFilterMode}
-                    date={date}
-                    onDateChange={setDate}
-                    dateRange={dateRange}
-                    onDateRangeChange={setDateRange}
-                    showSearch={true}
-                    searchTerm={searchTerm}
-                    onSearchChange={setSearchTerm}
-                    searchPlaceholder="Search metric..."
-                    onRefresh={fetchData}
-                    loading={loading}
-                    showShift={false}
-                    className=""
-                />
+                <div className="print:hidden">
+                    <ReportFilterBar
+                        filterMode={filterMode}
+                        onFilterModeChange={setFilterMode}
+                        date={date}
+                        onDateChange={setDate}
+                        dateRange={dateRange}
+                        onDateRangeChange={setDateRange}
+                        showSearch={true}
+                        searchTerm={searchTerm}
+                        onSearchChange={setSearchTerm}
+                        searchPlaceholder="Search metric..."
+                        onRefresh={fetchData}
+                        loading={loading}
+                        showShift={false}
+                        className=""
+                    />
+                </div>
             </div>
         </ReportContainer>
     );

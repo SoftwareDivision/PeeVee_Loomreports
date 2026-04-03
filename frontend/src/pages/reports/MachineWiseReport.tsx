@@ -17,6 +17,16 @@ import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface MachineProductionData {
   id: number;
@@ -30,24 +40,40 @@ interface MachineProductionData {
   isManualEntry: boolean;
 }
 
-export default function MachineWiseReport() {
+import { ReportProps } from '@/types/reports';
+
+export default function MachineWiseReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<MachineProductionData[]>([]);
   const [summary, setSummary] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
-  const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
+  const [date, setDate] = useState<Date>(propDate || subDays(getUtcNow(), 1));
+  const [shift, setShift] = useState<string>(propShift || 'All');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(getUtcNow()),
     to: endOfMonth(getUtcNow())
   });
   const [searchTerm, setSearchTerm] = useState('');
 
+  // Sync with props
+  useEffect(() => {
+    if (propDate) setDate(propDate);
+  }, [propDate]);
+
+  useEffect(() => {
+    if (propShift) setShift(propShift);
+  }, [propShift]);
+
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<MachineProductionData | null>(null);
+
+  // Deletion Dialog States
+  const [deleteEntryId, setDeleteEntryId] = useState<number | null>(null);
+  const [showDeleteSheetDialog, setShowDeleteSheetDialog] = useState(false);
 
   const { canAccessReport } = useAuth();
   const canWrite = canAccessReport('write:machine-wise') || true;
@@ -69,9 +95,17 @@ export default function MachineWiseReport() {
         queryParams = `date=${getUtcPayloadDateString(getUtcNow())}`;
       }
 
+      // Calculate the date up to which we need the MTD summary
+      let summaryDate = date;
+      if (filterMode === 'month') {
+        summaryDate = endOfMonth(date);
+      } else if (filterMode === 'custom' && dateRange?.to) {
+        summaryDate = dateRange.to;
+      }
+
       const [res, summaryRes] = await Promise.all([
         api.get(`/api/Reports/machine-wise?${queryParams}`),
-        api.get(`/api/Reports/machine-production/summary?month=${date.getMonth() + 1}&year=${date.getFullYear()}`)
+        api.get(`/api/Reports/machine-production/summary?date=${format(summaryDate, 'yyyy-MM-dd')}`)
       ]);
 
       if (res.ok) {
@@ -140,7 +174,7 @@ export default function MachineWiseReport() {
   // ... existing print/import/add handlers ...
 
   const handlePrint = () => handlePrintReport({
-    title: 'Machine Production Report',
+    title: 'Sizing & Warping Production',
     dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
   });
 
@@ -242,10 +276,14 @@ export default function MachineWiseReport() {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure you want to delete this entry?")) return;
+  const handleDelete = (id: number) => {
+    setDeleteEntryId(id);
+  };
+
+  const confirmDeleteEntry = async () => {
+    if (!deleteEntryId) return;
     try {
-      const res = await api.delete(`/api/Reports/machine-wise/${id}`);
+      const res = await api.delete(`/api/Reports/machine-wise/${deleteEntryId}`);
       if (res.ok) {
         toast.success("Entry deleted successfully");
         fetchData();
@@ -255,12 +293,39 @@ export default function MachineWiseReport() {
     } catch (e) {
       console.error(e);
       toast.error("Failed to delete entry");
+    } finally {
+      setDeleteEntryId(null);
     }
   };
 
   const handleEdit = (entry: MachineProductionData) => {
     setEditingEntry(entry);
     setIsEditOpen(true);
+  };
+
+  const handleDeleteSheet = async () => {
+    setShowDeleteSheetDialog(true);
+  };
+
+  const confirmDeleteSheet = async () => {
+    const dateStr = format(date, 'yyyy-MM-dd');
+    try {
+      setLoading(true);
+      const res = await api.delete(`/api/Reports/machine-wise/sheet?date=${dateStr}`);
+      if (res.ok) {
+        toast.success("Sheet data deleted successfully");
+        fetchData();
+      } else {
+        const errorData = await res.json();
+        toast.error(errorData.message || "Failed to delete sheet data");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to delete sheet data");
+    } finally {
+      setLoading(false);
+      setShowDeleteSheetDialog(false);
+    }
   };
 
   // Chart Data: Production by Machine (using filtered data)
@@ -305,7 +370,7 @@ export default function MachineWiseReport() {
 
   return (
     <ReportContainer
-      title="Machine Production Report"
+      title="Sizing & Warping Production"
       description={`Production details per machine • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
@@ -347,6 +412,23 @@ export default function MachineWiseReport() {
       }
       tableView={
         <div className="space-y-8">
+          <div className="hidden print:block print:overflow-visible">
+            <style dangerouslySetInnerHTML={{
+              __html: `
+              @media print {
+                * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
+                body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+                .print\\:block { display: block !important; }
+                .break-inside-avoid { break-inside: avoid !important; }
+                @page { size: landscape !important; margin: 0.5cm !important; }
+                .print-text { font-size: 6pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+                .space-y-8 > * + * { margin-top: 0 !important; }
+                .space-y-4 > * + * { margin-top: 0 !important; }
+              }
+            `}} />
+          </div>
           {Object.entries(groupedData).map(([remark, groupItems]) => {
             // Calculate Summaries for this group
             const grandTotal = groupItems.reduce((acc, curr) => acc + (curr.totalProduction || ((curr.shiftA || 0) + (curr.shiftB || 0) + (curr.shiftC || 0))), 0);
@@ -362,7 +444,7 @@ export default function MachineWiseReport() {
               <div key={remark} className="space-y-4">
                 <div className="flex items-center gap-2">
                   <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
-                  <h3 className="text-lg font-bold text-foreground print:text-black print:mb-2 text-primary">
+                  <h3 className="text-lg font-bold text-foreground print:text-xs print:font-bold print:uppercase print:mb-1 print-text mt-2 text-primary">
                     {remark}
                   </h3>
                   <span className="text-sm text-muted-foreground ml-2 print:hidden">
@@ -377,69 +459,63 @@ export default function MachineWiseReport() {
 
                 {/* Print View Table (Simple Formal Format) */}
                 <div className="hidden print:block">
-                  <table className="w-full border-collapse border border-gray-300 print-compact-table text-[11px]">
+                  <table className="print-table print-text">
                     <thead>
-                      <tr className="bg-gray-100">
-                        <th className="border border-gray-300 p-1 text-left">Machine Name</th>
-                        <th className="border border-gray-300 p-1 text-right">Shift A</th>
-                        <th className="border border-gray-300 p-1 text-right">Shift B</th>
-                        <th className="border border-gray-300 p-1 text-right">Shift C</th>
-                        <th className="border border-gray-300 p-1 text-right font-bold">Total</th>
-                        <th className="border border-gray-300 p-1 text-left">Remarks</th>
+                      <tr className="bg-gray-100 uppercase font-bold">
+                        <th className="text-left">Machine Name</th>
+                        <th className="text-right">Shift A</th>
+                        <th className="text-right">Shift B</th>
+                        <th className="text-right">Shift C</th>
+                        <th className="text-right font-bold w-24">Total</th>
+                        <th className="text-left">Remarks</th>
                       </tr>
                     </thead>
                     <tbody>
                       {groupItems.map((row, i) => (
                         <tr key={i}>
-                          <td className="border border-gray-300 p-1">{row.machineName}</td>
-                          <td className="border border-gray-300 p-1 text-right">{row.shiftA?.toLocaleString() || '0'}</td>
-                          <td className="border border-gray-300 p-1 text-right">{row.shiftB?.toLocaleString() || '0'}</td>
-                          <td className="border border-gray-300 p-1 text-right">{row.shiftC?.toLocaleString() || '0'}</td>
-                          <td className="border border-gray-300 p-1 text-right font-bold">
+                          <td>{row.machineName}</td>
+                          <td className="text-right">{row.shiftA?.toLocaleString() || '0'}</td>
+                          <td className="text-right">{row.shiftB?.toLocaleString() || '0'}</td>
+                          <td className="text-right">{row.shiftC?.toLocaleString() || '0'}</td>
+                          <td className="text-right font-bold">
                             {(row.totalProduction || ((row.shiftA || 0) + (row.shiftB || 0) + (row.shiftC || 0))).toLocaleString()}
                           </td>
-                          <td className="border border-gray-300 p-1">{row.remarks}</td>
+                          <td>{row.remarks}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
-                      <tr className="bg-gray-50 font-bold border-t-2">
-                        <td className="border border-gray-300 p-1 text-right">Group Total:</td>
-                        <td className="border border-gray-300 p-1 text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftA || 0), 0).toLocaleString()}</td>
-                        <td className="border border-gray-300 p-1 text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftB || 0), 0).toLocaleString()}</td>
-                        <td className="border border-gray-300 p-1 text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftC || 0), 0).toLocaleString()}</td>
-                        <td className="border border-gray-300 p-1 text-right text-primary">{grandTotal.toLocaleString()}</td>
-                        <td className="border border-gray-300 p-1"></td>
+                      <tr className="bg-gray-100 font-bold border-t-2">
+                        <td className="text-right uppercase">Group Total:</td>
+                        <td className="text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftA || 0), 0).toLocaleString()}</td>
+                        <td className="text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftB || 0), 0).toLocaleString()}</td>
+                        <td className="text-right">{groupItems.reduce((acc, curr) => acc + (curr.shiftC || 0), 0).toLocaleString()}</td>
+                        <td className="text-right bg-yellow-100">{grandTotal.toLocaleString()}</td>
+                        <td></td>
                       </tr>
                     </tfoot>
                   </table>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-muted/30 p-4 rounded-xl border border-border/50 print:hidden">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Grand Total</Label>
-                    <Input
-                      readOnly
-                      value={grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      className="bg-background font-mono font-bold text-primary border-primary/20"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">UpToDate</Label>
-                    <Input
-                      readOnly
-                      value={upToDate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      className="bg-background font-mono font-bold text-blue-600 border-blue-600/20"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Avg Per Day</Label>
-                    <Input
-                      readOnly
-                      value={avgPerDay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      className="bg-background font-mono font-bold text-success border-success/20"
-                    />
-                  </div>
+                <div className="mt-1 overflow-hidden border border-border/50 rounded-md print:border-black print:rounded-none bg-muted/10 print:bg-transparent break-inside-avoid">
+                  <table className="w-full text-sm print:text-[6pt] border-collapse print-table">
+                    <tbody className="divide-x divide-border/50 print:divide-black">
+                      <tr>
+                        <td className="px-4 py-2 font-bold uppercase text-muted-foreground print:text-black w-1/6">Grand Total</td>
+                        <td className="px-4 py-2 font-bold text-primary print:text-black text-right bg-background print:bg-transparent w-1/6">
+                          {grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                        <td className="px-4 py-2 font-bold uppercase text-muted-foreground print:text-black w-1/6">UpToDate</td>
+                        <td className="px-4 py-2 font-bold text-blue-600 print:text-black text-right bg-background print:bg-transparent w-1/6">
+                          {upToDate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                        <td className="px-4 py-2 font-bold uppercase text-muted-foreground print:text-black w-1/6">Avg Per Day</td>
+                        <td className="px-4 py-2 font-bold text-success print:text-black text-right bg-background print:bg-transparent w-1/6">
+                          {avgPerDay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </div>
             );
@@ -472,28 +548,35 @@ export default function MachineWiseReport() {
         <div className="flex flex-col xl:flex-row items-center justify-between gap-4 p-4 bg-muted/30 rounded-xl border border-border/50">
           <ReportFilterBar
             filterMode={filterMode}
-            onFilterModeChange={setFilterMode}
+            onFilterModeChange={isPrintHub ? undefined : setFilterMode}
             date={date}
             onDateChange={setDate}
             dateRange={dateRange}
             onDateRangeChange={setDateRange}
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}
-            showSearch={true}
+            showSearch={!isPrintHub}
             onRefresh={fetchData}
             loading={loading}
             showShift={false}
             className="flex-1 w-full"
           />
 
-          <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
-            <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
-              <Upload className="h-4 w-4 mr-2" /> Import Excel
-            </Button>
-            <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
-              <Plus className="h-4 w-4 mr-2" /> Add Entry
-            </Button>
-          </div>
+          {!isPrintHub && (
+            <div className="flex items-center gap-2 w-full xl:w-auto justify-end">
+              {filterMode === 'current' && (
+                <Button variant="destructive" size="sm" onClick={handleDeleteSheet} disabled={!canWrite} className="whitespace-nowrap">
+                  <Trash2 className="h-4 w-4 mr-2" /> Delete Sheet
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => setIsImportOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+                <Upload className="h-4 w-4 mr-2" /> Import Excel
+              </Button>
+              <Button variant="default" size="sm" onClick={() => setIsAddOpen(true)} disabled={!canWrite} className="whitespace-nowrap">
+                <Plus className="h-4 w-4 mr-2" /> Add Entry
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -501,7 +584,7 @@ export default function MachineWiseReport() {
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
         onUpload={handleImport}
-        title="Import Machine Production Data"
+        title="Import Sizing & Warping Production Data"
         sampleFileLink="/templates/Machine_Wise_Template.xlsx"
         expectedColumns={['date', 'machineName', 'shiftA', 'shiftB', 'shiftC', 'remarks']}
         validationRules={[
@@ -527,6 +610,49 @@ export default function MachineWiseReport() {
         initialData={editingEntry}
         onSubmit={handleUpdateEntry}
       />
+
+      {/* Delete Single Entry Confirmation */}
+      <AlertDialog open={deleteEntryId !== null} onOpenChange={(open) => !open && setDeleteEntryId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this machine production entry. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteEntry}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Sheet Confirmation */}
+      <AlertDialog open={showDeleteSheetDialog} onOpenChange={setShowDeleteSheetDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Entire Sheet?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <span className="font-bold">ALL</span> production records for 
+              Date: <span className="font-semibold text-foreground">{format(date, 'yyyy-MM-dd')}</span>? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteSheet}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete Everything
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ReportContainer>
   );
 }

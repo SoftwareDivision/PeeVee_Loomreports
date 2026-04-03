@@ -26,6 +26,12 @@ namespace PeeVee.API.Models.Domain
         public decimal? ProductionPick { get; set; }
         public decimal? ProductionMeters { get; set; }
 
+        [Column(TypeName = "decimal(18, 2)")]
+        public decimal? EPI { get; set; }
+
+        [Column(TypeName = "decimal(18, 2)")]
+        public decimal? PPI { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 }

@@ -73,3 +73,29 @@ export interface MasterImportResult<T> {
     errors: { row: number; message: string }[];
     preview: T[];
 }
+
+export interface LoomStatus {
+    loomStatusId?: number;
+    productionDate: string;
+    shift: string;  // Added shift field
+    loomNo: number;
+    sortNo: string;
+    epi?: number;
+    ppi?: number;
+    description?: string;
+    createdAt?: string;
+    updatedAt?: string;
+    loomShed?: string;
+    loomType?: string;
+}
+
+export interface LoomStatusWithDetails extends LoomStatus {
+    sortDetails?: {
+        sortId: number;
+        sortNo: string;
+        endsInch1?: number;
+        picksInch1?: number;
+        weave?: string;
+        hsnCode?: string;
+    };
+}

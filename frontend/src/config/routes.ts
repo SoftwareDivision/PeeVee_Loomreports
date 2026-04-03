@@ -17,7 +17,7 @@ export const APP_ROUTES = [
     { name: "E-Shed & Jacquard", route: "/reports/e-shed-jacquard" },
     { name: "Knotting & Gaitting", route: "/reports/knotting-gaitting" },
     { name: "Machine Wise Production", route: "/reports/machine-wise" },
-    { name: "Detention Report", route: "/reports/detentions" },
+    { name: "Monthly Detention Report", route: "/reports/detentions" },
     { name: "Sort Production", route: "/reports/sort-production" },
 
     // Combined Reports
