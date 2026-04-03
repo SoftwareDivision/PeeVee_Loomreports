@@ -1,33 +1,40 @@
-# General
-.DS_Store
-.vscode/
-.idea/
-*.log
+# Strict .gitignore for PeeVee Loom Reports
+# Goal: Only track frontend/ and backend/ directories.
 
-# Dependencies
-node_modules/
+# Ignore everything by default
+/*
+!/frontend/
+!/backend/
+!/.gitignore
+
+# --- Backend (.NET) Specific Ignores ---
+backend/**/bin/
+backend/**/obj/
+backend/**/.vs/
+backend/**/Properties/launchSettings.json
+backend/**/*.user
+backend/**/*.suo
+backend/**/*.userosscache
+backend/**/*.sln.docstates
+
+# --- Frontend (React) Specific Ignores ---
 frontend/node_modules/
-
-# Build Output
-dist/
-build/
 frontend/dist/
+frontend/build/
+frontend/.env
+frontend/.env.local
+frontend/.env.development.local
+frontend/.env.test.local
+frontend/.env.production.local
+frontend/**/*.log
 
-# Backend (C# / .NET)
-bin/
-obj/
-backend/bin/
-backend/obj/
-.vs/
-backend/.vs/
-*.user
-*.suo
-*.userosscache
-*.sln.docstates
-
-# Environment Variables
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+# --- General System/Tool Ignores ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.antigravity/
+.qoder/
+*.log
+build_error*.txt
+build_output*.txt
