@@ -31,7 +31,8 @@ export const CORE_REPORTS: ReportDefinition[] = [
   { id: 'sort-wise-production', title: 'Sort Wise Production Report', shortTitle: 'Sort Wise', href: '/reports/sort-wise-production', icon: 'BarChart3', category: 'core', requiredPermission: 'view:sort-wise-production' },
   { id: 'shift-wise-rpm', title: 'Shift-wise Report', shortTitle: 'Shift-wise', href: '/reports/shift-wise-rpm', icon: 'Gauge', category: 'core', requiredPermission: 'view:shift-wise-rpm' },
   { id: 'shift-wise', title: 'Shift Production Report', shortTitle: 'Shift Prod', href: '/reports/shift-wise', icon: 'Clock', category: 'core', requiredPermission: 'view:shift-wise' },
-  { id: 'testing-group-wise', title: 'Testing Group-Wise Report', shortTitle: 'Testing Report', href: '/reports/testing-group-wise', icon: 'Calculator', category: 'core', requiredPermission: 'view:group-wise' },
+  { id: 'testing-group-wise', title: 'Testing Group-Wise Report', shortTitle: 'Test Group-Wise Report', href: '/reports/testing-group-wise', icon: 'Calculator', category: 'core', requiredPermission: 'view:group-wise' },
+  { id: 'testing-eshed-jacquard', title: 'Testing E-Shed & Jacquard Report', shortTitle: 'Test E-Shed/Jacq Report', href: '/reports/testing-eshed-jacquard', icon: 'Calculator', category: 'core', requiredPermission: 'view:e-shed-jacquard' },
 ];
 
 // Average Reports (8-16) - Combined into one page with tabs

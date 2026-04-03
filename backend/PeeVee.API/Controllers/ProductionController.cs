@@ -393,6 +393,8 @@ namespace PeeVee.API.Controllers
             existingProduction.StopMinutes = production.StopMinutes;
             existingProduction.ProductionPick = production.ProductionPick;
             existingProduction.ProductionMeters = production.ProductionMeters;
+            existingProduction.EPI = production.EPI;
+            existingProduction.PPI = production.PPI;
             // Note: We typically don't allow updating Date/Shift/Id here unless specifically requested, 
             // as those define the record's identity in this context.
 

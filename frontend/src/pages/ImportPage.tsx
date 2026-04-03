@@ -246,6 +246,8 @@ export default function ImportPage() {
                         <TableHead>Eff (%)</TableHead>
                         <TableHead>Prod (Mtr)</TableHead>
                         <TableHead>Picks</TableHead>
+                        <TableHead>EPI</TableHead>
+                        <TableHead>PPI</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -316,6 +318,24 @@ export default function ImportPage() {
                                     className="w-24 h-8"
                                   />
                                 </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    step="0.1"
+                                    value={editForm?.epi || 0}
+                                    onChange={(e) => handleInputChange('epi', parseFloat(e.target.value) || 0)}
+                                    className="w-16 h-8"
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    step="0.1"
+                                    value={editForm?.ppi || 0}
+                                    onChange={(e) => handleInputChange('ppi', parseFloat(e.target.value) || 0)}
+                                    className="w-16 h-8"
+                                  />
+                                </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex justify-end gap-2">
                                     <Button size="icon" variant="ghost" className="h-8 w-8 text-success" onClick={handleSaveEdit}>
@@ -343,6 +363,8 @@ export default function ImportPage() {
                                 </TableCell>
                                 <TableCell>{row.productionMeters?.toFixed(2)}</TableCell>
                                 <TableCell>{row.productionPick?.toLocaleString()}</TableCell>
+                                <TableCell>{(row.epi !== null && row.epi !== undefined) ? row.epi : '-'}</TableCell>
+                                <TableCell>{(row.ppi !== null && row.ppi !== undefined) ? row.ppi : '-'}</TableCell>
                                 <TableCell className="text-right">
                                   <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEdit(row)}>
                                     <Edit2 className="h-4 w-4" />

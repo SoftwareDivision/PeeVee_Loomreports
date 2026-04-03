@@ -28,6 +28,7 @@ import SortWiseProductionReport from "./pages/reports/SortWiseProductionReport";
 import ShiftWiseRPMReport from "./pages/reports/ShiftWiseRPMReport";
 import ShiftWiseReport from "./pages/reports/ShiftWiseReport";
 import TestingGroupWiseReport from "./pages/reports/TestingGroupWiseReport";
+import TestingEShedJacquardReport from "./pages/reports/TestingEShedJacquardReport";
 
 // Combined Report Pages
 import AverageReportsPage from "./pages/reports/AverageReportsPage";
@@ -89,6 +90,7 @@ const App = () => (
                 <Route path="/reports/monthly-loom" element={<MonthlyLoomReport />} />
                 <Route path="/reports/group-wise" element={<GroupWiseReport />} />
                 <Route path="/reports/testing-group-wise" element={<TestingGroupWiseReport />} />
+                <Route path="/reports/testing-eshed-jacquard" element={<TestingEShedJacquardReport />} />
                 <Route path="/reports/shift-wise" element={<ShiftWiseReport />} />
                 <Route path="/reports/e-shed-jacquard" element={<EShedJacquardReport />} />
                 <Route path="/reports/knotting-gaitting" element={<KnottingGaittingReport />} />
