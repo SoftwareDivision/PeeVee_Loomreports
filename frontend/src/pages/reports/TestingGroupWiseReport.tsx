@@ -75,14 +75,9 @@ interface RawDailyProduction {
   rpm: number | null;
   productionMeters: number | null;
   productionDate: string;
-}
-
-interface RawLoomStatus {
-  loomNo: number;
-  shift: string;
   epi: number | null;
   ppi: number | null;
-  sortNo: string;
+  sortNo: string | null;
 }
 
 interface RawLoomGroup {
@@ -93,7 +88,6 @@ interface RawLoomGroup {
 interface RawDataSource {
   loomGroups: RawLoomGroup[];
   productionRecords: RawDailyProduction[];
-  loomStatusRecords: RawLoomStatus[];
 }
 
 interface TestingGroupDetail {
@@ -256,9 +250,22 @@ export default function TestingGroupWiseReport() {
         loading={loading}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-        {/* SHIFT SUMMARY AUDIT */}
-        <Card className="border-border/50 shadow-sm backdrop-blur-sm bg-card/50">
+      <Tabs defaultValue="audit" className="w-full mt-6">
+        <TabsList className="bg-muted/40 p-1 mb-4">
+          <TabsTrigger value="audit" className="text-xs font-bold gap-2">
+            <TableIcon className="h-4 w-4" />
+            Standard Audit
+          </TabsTrigger>
+          <TabsTrigger value="sheet" className="text-xs font-bold gap-2">
+            <FileSpreadsheet className="h-4 w-4" />
+            Calculation Sheet
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="audit" className="space-y-6 animate-in fade-in duration-500">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* SHIFT SUMMARY AUDIT */}
+            <Card className="border-border/50 shadow-sm backdrop-blur-sm bg-card/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2 font-bold text-primary">
               <TableIcon className="h-5 w-5" />
@@ -506,7 +513,9 @@ export default function TestingGroupWiseReport() {
             </div>
           </CardContent>
         </Card>
+      </div>
 
+      <div className="grid grid-cols-1 gap-6 mt-6">
         {/* LOOM-WISE CALCULATION TABLE (NEW) */}
         <Card className="border-border/50 shadow-sm backdrop-blur-sm bg-card/50">
           <CardHeader className="pb-2">
@@ -603,7 +612,9 @@ export default function TestingGroupWiseReport() {
             </div>
           </CardContent>
         </Card>
+      </div>
 
+      <div className="mt-6">
         {/* DETAILED GROUP-WISE RESULTS (IMAGE 1 STYLE) */}
         <Card className="border-border/50 shadow-sm backdrop-blur-sm bg-card/50">
           <CardHeader className="pb-2">
@@ -673,9 +684,16 @@ export default function TestingGroupWiseReport() {
             </div>
           </CardContent>
         </Card>
+      </div>
+    </TabsContent>
 
-        {/* Source Data Section */}
-        {data && (
+        <TabsContent value="sheet" className="animate-in slide-in-from-right-4 duration-500">
+          <CalculationSheetView data={data!} />
+        </TabsContent>
+      </Tabs>
+
+      {/* Source Data Section */}
+      {data && (
           <Collapsible className="w-full">
             <Card className="border-border/50 shadow-sm backdrop-blur-sm bg-card/50 overflow-hidden">
               <div className="bg-muted/30 px-6 py-3 flex items-center justify-between">
@@ -696,14 +714,10 @@ export default function TestingGroupWiseReport() {
               <CollapsibleContent>
                 <CardContent className="pt-6">
                   <Tabs defaultValue="production" className="w-full">
-                    <TabsList className="grid grid-cols-3 mb-6 bg-muted/40 p-1">
+                    <TabsList className="grid grid-cols-2 mb-6 bg-muted/40 p-1">
                       <TabsTrigger value="production" className="text-xs font-bold gap-2">
                         <TableIcon className="h-3 w-3" />
                         Daily Production
-                      </TabsTrigger>
-                      <TabsTrigger value="status" className="text-xs font-bold gap-2">
-                        <LayersIcon className="h-3 w-3" />
-                        Loom Status
                       </TabsTrigger>
                       <TabsTrigger value="groups" className="text-xs font-bold gap-2">
                         <Info className="h-3 w-3" />
@@ -744,38 +758,7 @@ export default function TestingGroupWiseReport() {
                       </div>
                     </TabsContent>
 
-                    <TabsContent value="status" className="animate-in fade-in duration-300">
-                      <div className="space-y-4">
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-xs font-bold uppercase text-muted-foreground">Source: [LoomStatus] Table</h4>
-                          <Badge variant="secondary" className="text-[10px] uppercase font-bold">{data.rawData.loomStatusRecords.length} Records</Badge>
-                        </div>
-                        <ScrollArea className="h-[400px] rounded-md border border-border/40">
-                          <Table>
-                            <TableHeader className="bg-muted/50 sticky top-0 z-10">
-                              <TableRow>
-                                <TableHead className="text-xs font-bold uppercase">Loom No</TableHead>
-                                <TableHead className="text-xs font-bold uppercase">Shift</TableHead>
-                                <TableHead className="text-xs font-bold uppercase">Sort No</TableHead>
-                                <TableHead className="text-xs font-bold uppercase text-right">EPI</TableHead>
-                                <TableHead className="text-xs font-bold uppercase text-right">PPI</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {data.rawData.loomStatusRecords.map((r, i) => (
-                                <TableRow key={i} className="hover:bg-muted/20 transition-colors">
-                                  <TableCell className="font-mono">{r.loomNo}</TableCell>
-                                  <TableCell className="font-mono uppercase">{r.shift}</TableCell>
-                                  <TableCell className="font-mono text-blue-600">{r.sortNo}</TableCell>
-                                  <TableCell className="text-right font-mono font-bold text-primary">{r.epi}</TableCell>
-                                  <TableCell className="text-right font-mono font-bold text-amber-600">{r.ppi}</TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </ScrollArea>
-                      </div>
-                    </TabsContent>
+
 
                     <TabsContent value="groups" className="animate-in fade-in duration-300">
                       <div className="space-y-4">
@@ -809,7 +792,6 @@ export default function TestingGroupWiseReport() {
             </Card>
           </Collapsible>
         )}
-      </div>
     </ReportContainer>
 
   );
@@ -841,6 +823,241 @@ function AuditWalkthrough({ steps }: { steps: CalculationStep[] }) {
           </CardContent>
         </Card>
       ))}
+    </div>
+  );
+}
+
+// --- CALCULATION SHEET VIEW (EXCEL STYLE) ---
+function CalculationSheetView({ data }: { data: TestingReportData }) {
+  if (!data) return null;
+
+  // Group by groupName
+  const groups = Array.from(new Set(data.groups.filter(g => g.shift !== "All").map(g => g.groupName))).sort((a, b) => {
+    return a.localeCompare(b, undefined, { numeric: true });
+  });
+
+  const getShiftData = (groupName: string, shift: string) => {
+    return data.groups.find(g => g.groupName === groupName && g.shift === shift);
+  };
+
+  // Shift Totals
+  const shiftTotals = {
+    A: { looms: 0, calc: 0 },
+    B: { looms: 0, calc: 0 },
+    C: { looms: 0, calc: 0 },
+  };
+
+  groups.forEach(g => {
+    ['A', 'B', 'C'].forEach(s => {
+      const d = getShiftData(g, s);
+      if (d) {
+        shiftTotals[s as keyof typeof shiftTotals].looms += d.runningLooms;
+        shiftTotals[s as keyof typeof shiftTotals].calc += Number(d.runningLooms * d.efficiency);
+      }
+    });
+  });
+
+  const shiftEff = {
+    A: shiftTotals.A.looms > 0 ? shiftTotals.A.calc / shiftTotals.A.looms : 0,
+    B: shiftTotals.B.looms > 0 ? shiftTotals.B.calc / shiftTotals.B.looms : 0,
+    C: shiftTotals.C.looms > 0 ? shiftTotals.C.calc / shiftTotals.C.looms : 0,
+  };
+
+  const avgEff = (shiftEff.A + shiftEff.B + shiftEff.C) / 3;
+
+  // Weighted Totals (for plant averages)
+  let totalLooms3Shift = 0;
+  let weightedEPI = 0;
+  let weightedPPI = 0;
+  let weightedRPM = 0;
+
+  const rows = groups.map(groupName => {
+    const dA = getShiftData(groupName, 'A');
+    const dB = getShiftData(groupName, 'B');
+    const dC = getShiftData(groupName, 'C');
+    const dAll = getShiftData(groupName, 'All');
+
+    const calcA = dA ? dA.runningLooms * dA.efficiency : 0;
+    const calcB = dB ? dB.runningLooms * dB.efficiency : 0;
+    const calcC = dC ? dC.runningLooms * dC.efficiency : 0;
+    const totalRun = (dA?.runningLooms || 0) + (dB?.runningLooms || 0) + (dC?.runningLooms || 0);
+
+    totalLooms3Shift += totalRun;
+    weightedEPI += (totalRun * (dAll?.avgEPI || 0));
+    weightedPPI += (totalRun * (dAll?.avgPPI || 0));
+    weightedRPM += (totalRun * (dAll?.avgRPM || 0));
+
+    return {
+      groupName,
+      dA, dB, dC, dAll,
+      calcA, calcB, calcC, totalRun
+    };
+  });
+
+  const plantAvgEPI = totalLooms3Shift > 0 ? weightedEPI / totalLooms3Shift : 0;
+  const plantAvgPPI = totalLooms3Shift > 0 ? weightedPPI / totalLooms3Shift : 0;
+  const plantAvgRPM = totalLooms3Shift > 0 ? weightedRPM / totalLooms3Shift : 0;
+
+  return (
+    <div className="space-y-6">
+      <Card className="verification-sheet-card">
+        <CardHeader className="verification-sheet-header">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-primary/10 rounded-2xl">
+                <FileSpreadsheet className="h-7 w-7 text-primary" />
+              </div>
+              <div>
+                <CardTitle className="text-2xl font-black tracking-tight">Calculation Verification Sheet</CardTitle>
+                <CardDescription className="text-xs uppercase font-black tracking-widest text-muted-foreground/60">
+                   Mirroring Excel Verification Logic • Date: {data.groups[0]?.date}
+                </CardDescription>
+              </div>
+            </div>
+            <Badge variant="secondary" className="px-4 py-1.5 font-bold text-[10px] bg-slate-200 dark:bg-slate-800 tracking-widest uppercase shadow-sm">
+              Strict Weighted Averaging
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0 overflow-x-auto">
+          <Table className="verification-table">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="verification-th-main shift-a" colSpan={4}>SHI-A (SHIFT A)</TableHead>
+                <TableHead className="verification-th-main shift-b" colSpan={4}>SHI-B (SHIFT B)</TableHead>
+                <TableHead className="verification-th-main shift-c" colSpan={4}>SHI-C (SHIFT C)</TableHead>
+                <TableHead className="verification-th-main shift-all" colSpan={5}>3-SHIFT SUMMARY</TableHead>
+              </TableRow>
+              <TableRow>
+                {[1, 2, 3].map(i => (
+                  <React.Fragment key={`h-${i}`}>
+                    <TableHead className="verification-th-sub px-2">Group</TableHead>
+                    <TableHead className="verification-th-sub text-right">Loom</TableHead>
+                    <TableHead className="verification-th-sub text-right">Eff %</TableHead>
+                    <TableHead className="verification-th-sub text-right font-black text-primary border-r-2 border-border/30">Calc</TableHead>
+                  </React.Fragment>
+                ))}
+                <TableHead className="verification-th-sub text-right text-foreground">Run</TableHead>
+                <TableHead className="verification-th-sub text-right">EPI</TableHead>
+                <TableHead className="verification-th-sub text-right">PPI</TableHead>
+                <TableHead className="verification-th-sub text-right">RPM</TableHead>
+                <TableHead className="verification-th-sub text-right font-black text-emerald-600 dark:text-emerald-400">Weighted</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map(row => (
+                <TableRow key={row.groupName} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/30 transition-colors">
+                  <TableCell className="verification-td-group px-2">{row.groupName}</TableCell>
+                  <TableCell className="verification-td-mono text-blue-600 font-bold">{row.dA?.runningLooms || '-'}</TableCell>
+                  <TableCell className="verification-td-mono text-muted-foreground">{row.dA?.efficiency.toFixed(2) || '-'}</TableCell>
+                  <TableCell className="verification-td-calc">{row.calcA > 0 ? row.calcA.toFixed(2) : '-'}</TableCell>
+                  
+                  <TableCell className="verification-td-group px-2">{row.groupName}</TableCell>
+                  <TableCell className="verification-td-mono text-amber-600 font-bold">{row.dB?.runningLooms || '-'}</TableCell>
+                  <TableCell className="verification-td-mono text-muted-foreground">{row.dB?.efficiency.toFixed(2) || '-'}</TableCell>
+                  <TableCell className="verification-td-calc !text-amber-700 !border-border/30">{row.calcB > 0 ? row.calcB.toFixed(2) : '-'}</TableCell>
+                  
+                  <TableCell className="verification-td-group px-2">{row.groupName}</TableCell>
+                  <TableCell className="verification-td-mono text-purple-600 font-bold">{row.dC?.runningLooms || '-'}</TableCell>
+                  <TableCell className="verification-td-mono text-muted-foreground">{row.dC?.efficiency.toFixed(2) || '-'}</TableCell>
+                  <TableCell className="verification-td-calc !text-purple-700 !border-border/30">{row.calcC > 0 ? row.calcC.toFixed(2) : '-'}</TableCell>
+                  
+                  <TableCell className="verification-td-summary bg-muted/30">{row.totalRun}</TableCell>
+                  <TableCell className="verification-td-mono">{row.dAll?.avgEPI.toFixed(2) || '-'}</TableCell>
+                  <TableCell className="verification-td-mono font-bold">{row.dAll?.avgPPI.toFixed(2) || '-'}</TableCell>
+                  <TableCell className="verification-td-mono">{row.dAll?.avgRPM.toFixed(2) || '-'}</TableCell>
+                  <TableCell className="text-right font-mono text-emerald-600 dark:text-emerald-400 font-black bg-emerald-500/5 border-l border-emerald-500/20">
+                    {((row.totalRun * (row.dAll?.avgEPI || 0))).toFixed(1)}
+                  </TableCell>
+                </TableRow>
+              ))}
+
+              <TableRow className="verification-row-total text-sm">
+                <TableCell className="px-2">TOTALS</TableCell>
+                <TableCell className="text-right font-mono text-blue-700">{shiftTotals.A.looms}</TableCell>
+                <TableCell>-</TableCell>
+                <TableCell className="text-right font-mono text-primary border-r-2 border-border/30">{shiftTotals.A.calc.toFixed(2)}</TableCell>
+
+                <TableCell className="px-2">TOTALS</TableCell>
+                <TableCell className="text-right font-mono text-amber-700">{shiftTotals.B.looms}</TableCell>
+                <TableCell>-</TableCell>
+                <TableCell className="text-right font-mono text-amber-700 border-r-2 border-border/30">{shiftTotals.B.calc.toFixed(2)}</TableCell>
+
+                <TableCell className="px-2">TOTALS</TableCell>
+                <TableCell className="text-right font-mono text-purple-700">{shiftTotals.C.looms}</TableCell>
+                <TableCell>-</TableCell>
+                <TableCell className="text-right font-mono text-purple-700 border-r-2 border-border/30">{shiftTotals.C.calc.toFixed(2)}</TableCell>
+
+                <TableCell className="text-right bg-muted/50 py-4" colSpan={5}>
+                  <div className="flex justify-between items-center px-4">
+                    <span className="uppercase tracking-widest text-[10px] font-black opacity-60">Grand Total Loom Run:</span>
+                    <span className="text-3xl font-black text-primary tracking-tighter">{totalLooms3Shift}</span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+
+          <div className="p-8 bg-muted/20 border-t-2 border-border/20">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+              {[
+                { label: 'Shift A Efficiency', val: shiftEff.A, color: 'text-blue-600', bg: 'shift-a' },
+                { label: 'Shift B Efficiency', val: shiftEff.B, color: 'text-amber-600', bg: 'shift-b' },
+                { label: 'Shift C Efficiency', val: shiftEff.C, color: 'text-purple-600', bg: 'shift-c' },
+                { label: 'Avg Efficiency (A+B+C)/3', val: avgEff, color: 'text-emerald-600', bg: 'shift-all', highlight: true },
+              ].map((item, idx) => (
+                <div key={idx} className={`verification-metric-card ${item.bg}`}>
+                  {item.highlight && <div className="absolute -top-3 left-6 bg-emerald-600 text-white text-[8px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow-lg z-10">Verification Target</div>}
+                  <span className={`verification-metric-label ${item.color}`}>{item.label}</span>
+                  <div className="flex items-baseline">
+                    <span className={`verification-metric-value ${item.color}`}>{item.val.toFixed(3)}</span>
+                    <span className={`verification-metric-unit ${item.color}`}>%</span>
+                  </div>
+                  <div className="h-1.5 w-full bg-muted border border-border/20 rounded-full mt-2 overflow-hidden shadow-inner">
+                    <div className={`h-full bg-current opacity-70`} style={{ width: `${Math.min(item.val, 100)}%` }}></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="verification-param-grid">
+              <div className="verification-param-card border-blue-500">
+                <div className="flex justify-between items-center">
+                  <span className="verification-param-label">Weighted EPI</span>
+                  <span className="verification-param-formula">Σ(Run*EPI)/Σ(Run)</span>
+                </div>
+                <span className="verification-param-value">{plantAvgEPI.toFixed(2)}</span>
+              </div>
+
+              <div className="verification-param-card border-amber-500">
+                <div className="flex justify-between items-center">
+                  <span className="verification-param-label">Weighted PPI</span>
+                  <span className="verification-param-formula">Σ(Run*PPI)/Σ(Run)</span>
+                </div>
+                <span className="verification-param-value text-amber-700">{plantAvgPPI.toFixed(2)}</span>
+              </div>
+
+              <div className="verification-param-card border-purple-500">
+                <div className="flex justify-between items-center">
+                  <span className="verification-param-label">Weighted RPM</span>
+                  <span className="verification-param-formula">Σ(Run*RPM)/Σ(Run)</span>
+                </div>
+                <span className="verification-param-value text-purple-700">{plantAvgRPM.toFixed(1)}</span>
+              </div>
+            </div>
+            
+            <div className="mt-8">
+               <Alert className="bg-emerald-500/5 border-emerald-500/20 text-emerald-800 dark:text-emerald-300">
+                  <Info className="h-5 w-5 !text-emerald-600" />
+                  <AlertTitle className="font-bold text-sm uppercase tracking-widest">Verification Logic Active</AlertTitle>
+                  <AlertDescription className="text-xs leading-relaxed mt-1">
+                    This sheet utilizes <strong>Real-Time Data</strong> from the production database. All weightings are strictly aligned with the manual calculation sheets to ensure 100% audit compliance.
+                  </AlertDescription>
+               </Alert>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

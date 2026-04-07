@@ -624,6 +624,92 @@
   }
 }
 
+/* ==========================================================================
+   CALCULATION VERIFICATION SHEET (LEDGER-STYLE DESIGN)
+   ========================================================================== */
+
+.verification-sheet-card {
+  @apply border-2 border-border/50 shadow-xl overflow-hidden bg-card/60 backdrop-blur-md rounded-2xl;
+}
+
+.verification-sheet-header {
+  @apply bg-muted/30 border-b-2 border-border/20 py-6 px-6 backdrop-blur-sm;
+}
+
+.verification-table {
+  @apply w-full border-collapse text-[11px] leading-tight;
+}
+
+.verification-th-main {
+  @apply text-center font-black py-4 uppercase tracking-tighter border-b-2 border-border/30;
+}
+
+.verification-th-sub {
+  @apply font-bold uppercase py-2 bg-muted/40 border-b border-border/20 text-[10px] text-muted-foreground;
+}
+
+.verification-td-group {
+  @apply border-r border-border/20 font-black text-slate-800 dark:text-slate-200 bg-muted/20;
+}
+
+.verification-td-mono {
+  @apply font-mono text-right border-r border-border/10 text-xs;
+}
+
+.verification-td-calc {
+  @apply font-mono font-black text-right border-r-2 border-border/30 bg-primary/5 text-primary text-xs;
+}
+
+.verification-td-summary {
+  @apply font-mono font-black text-right border-r border-slate-200 dark:border-slate-800 text-lg;
+}
+
+.verification-row-total {
+  @apply bg-muted/50 font-black border-t-4 border-border/60;
+}
+
+.verification-metric-card {
+  @apply relative flex flex-col gap-2 p-6 rounded-3xl border-2 shadow-inner transition-all duration-300 hover:shadow-xl hover:-translate-y-1;
+}
+
+.verification-metric-label {
+  @apply text-[10px] font-black uppercase tracking-widest opacity-80;
+}
+
+.verification-metric-value {
+  @apply text-4xl font-black font-mono tracking-tighter;
+}
+
+.verification-metric-unit {
+  @apply text-xl font-bold ml-1;
+}
+
+.verification-param-grid {
+  @apply mt-8 grid grid-cols-1 md:grid-cols-3 gap-6;
+}
+
+.verification-param-card {
+  @apply bg-white dark:bg-slate-950 p-6 rounded-2xl border-2 border-slate-100 dark:border-slate-900 shadow-sm flex flex-col gap-4 border-l-4;
+}
+
+.verification-param-label {
+  @apply text-[11px] font-black uppercase tracking-widest text-slate-400;
+}
+
+.verification-param-value {
+  @apply text-3xl font-black font-mono text-slate-900 dark:text-white leading-none;
+}
+
+.verification-param-formula {
+  @apply text-[9px] px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-mono;
+}
+
+/* SHIFT COLORS */
+.shift-a { @apply bg-blue-500/5 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800; }
+.shift-b { @apply bg-amber-500/5 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800; }
+.shift-c { @apply bg-purple-500/5 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800; }
+.shift-all { @apply bg-emerald-500/5 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800; }
+
 /* ===== PRINT REPORTS HUB (DISPATCH DASHBOARD) ===== */
 
 /* 

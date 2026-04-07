@@ -291,9 +291,15 @@ namespace PeeVee.API.Controllers
 
                     var sActualProd = sDetails.Sum(d => d.ActualProduction);
                     var sCalcProd = sDetails.Sum(d => d.CalculatedProduction);
+                    var sRunningLooms = sDetails.Sum(d => d.RunningLooms);
                     
-                    // Shift Aggregate Efficiency - Changed to average of group efficiencies as requested
-                    var sEff = sDetails.Any() ? Math.Round(sDetails.Average(d => d.Efficiency), 2, MidpointRounding.AwayFromZero) : 0m;
+                    // Shift Aggregate Efficiency - Weighted by Running Looms: Σ(Loom Run * Eff) / Σ(Loom Run)
+                    var sWeightedEffRaw = sDetails.Sum(d => d.RunningLooms * d.Efficiency);
+                    var sEff = sRunningLooms > 0 ? Math.Round(sWeightedEffRaw / sRunningLooms, 2, MidpointRounding.AwayFromZero) : 0m;
+
+                    // Shift Weighted RPM
+                    var sWeightedRPM = sDetails.Sum(d => d.RunningLooms * d.AvgRPM);
+                    var sAvgRPM = sRunningLooms > 0 ? Math.Round(sWeightedRPM / sRunningLooms, 2) : 0;
 
                     var shiftSummary = new TestingGroupDetailDto
                     {
@@ -302,8 +308,8 @@ namespace PeeVee.API.Controllers
                         LoomNo = "Shift Summary",
                         SortNo = "All Groups",
                         TotalLooms = sDetails.Sum(d => d.TotalLooms),
-                        RunningLooms = sDetails.Sum(d => d.RunningLooms),
-                        AvgRPM = sDetails.Any(d => d.RunningLooms > 0) ? Math.Round(sDetails.Where(d => d.RunningLooms > 0).Average(d => d.AvgRPM), 2) : 0,
+                        RunningLooms = sRunningLooms,
+                        AvgRPM = sAvgRPM,
                         ActualProduction = sActualProd,
                         CalculatedProduction = sCalcProd,
                         Efficiency = sEff
@@ -327,13 +333,19 @@ namespace PeeVee.API.Controllers
                     Description = "The combined 100% theoretical capacity for this shift."
                 });
 
+                // Truncate substitution if too many groups to maintain UI readability
+                var groupSubstitutions = sDetails.Select(d => $"({d.RunningLooms} * {d.Efficiency:N2}%)").ToList();
+                var subStr = groupSubstitutions.Count > 6 
+                    ? string.Join(" + ", groupSubstitutions.Take(6)) + " + ..." 
+                    : string.Join(" + ", groupSubstitutions);
+
                 shiftSummary.Steps.Add(new CalculationStepDto
                 {
-                    Number = 3, Title = $"Shift {s} Average Efficiency",
-                    Formula = "Average(Group Efficiencies)",
-                    Substitution = "(" + string.Join(" + ", sDetails.Select(d => d.Efficiency.ToString("N2"))) + $") / {sDetails.Count}",
+                    Number = 3, Title = $"Shift {s} Weighted Efficiency",
+                    Formula = "Σ(Group Loom Run * Group Eff) / Σ(Total Shift Loom Run)",
+                    Substitution = $"({subStr}) / {shiftSummary.RunningLooms}",
                     Result = shiftSummary.Efficiency.ToString("N2") + "%",
-                    Description = $"Plant-wide performance for Shift {s}, calculated as the average of each group's efficiency."
+                    Description = $"Shift-wide performance calculated by giving more weight to groups with higher active loom counts."
                 });
 
                 result.ShiftSummaries.Add(shiftSummary);
@@ -345,19 +357,15 @@ namespace PeeVee.API.Controllers
             {
                 var pActualProd = groupAverages.Sum(g => g.ActualProduction);
                 var pCalcProd = groupAverages.Sum(g => g.CalculatedProduction);
-                var pEff = 0m;
-                if (effFormula != null && pCalcProd > 0)
-                {
-                    pEff = (decimal)Math.Round(_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
-                    {
-                        { "Production", (double)pActualProd },
-                        { "CalculatedProduction", (double)pCalcProd }
-                    }), 2, MidpointRounding.AwayFromZero);
-                }
-                else if (pCalcProd > 0)
-                {
-                    pEff = Math.Round((pActualProd / pCalcProd) * 100, 2);
-                }
+                var plantTotalRun = groupAverages.Sum(g => g.RunningLooms);
+
+                // Weighted Parameters based on Total 3-Shift Loom Run
+                var pAvgRPM = plantTotalRun > 0 ? Math.Round(groupAverages.Sum(g => g.RunningLooms * g.AvgRPM) / plantTotalRun, 2) : 0;
+                var pAvgPPI = plantTotalRun > 0 ? Math.Round(groupAverages.Sum(g => g.RunningLooms * g.AvgPPI) / plantTotalRun, 2) : 0;
+                var pAvgEPI = plantTotalRun > 0 ? Math.Round(groupAverages.Sum(g => g.RunningLooms * g.AvgEPI) / plantTotalRun, 2) : 0;
+
+                // Grand Plant Efficiency: Average of the 3 shifts (A+B+C)/3 as per verification sheet
+                var pEff = result.ShiftSummaries.Any() ? Math.Round(result.ShiftSummaries.Average(s => s.Efficiency), 2) : 0m;
 
                 var plantAvg = new TestingGroupDetailDto
                 {
@@ -365,29 +373,33 @@ namespace PeeVee.API.Controllers
                     Shift = "All",
                     LoomNo = "Plant Average",
                     ActualProduction = pActualProd,
-                    AvgRPM = Math.Round(groupAverages.Average(g => g.AvgRPM), 2),
-                    AvgPPI = Math.Round(groupAverages.Average(g => g.AvgPPI), 2),
-                    AvgEPI = Math.Round(groupAverages.Average(g => g.AvgEPI), 2),
+                    AvgRPM = pAvgRPM,
+                    AvgPPI = pAvgPPI,
+                    AvgEPI = pAvgEPI,
                     CalculatedProduction = pCalcProd,
                     Efficiency = pEff
                 };
 
+                // Truncate plant parameter substitutions
+                var rpmSubs = groupAverages.Select(g => $"({g.RunningLooms} * {g.AvgRPM})").ToList();
+                var ppiSubs = groupAverages.Select(g => $"({g.RunningLooms} * {g.AvgPPI})").ToList();
+
                 plantAvg.Steps.Add(new CalculationStepDto
                 {
-                    Number = 1, Title = "Plant Avg RPM",
-                    Formula = "Average(Group RPMs)",
-                    Substitution = "(" + string.Join(" + ", groupAverages.Select(g => g.AvgRPM)) + $") / {groupAverages.Count}",
+                    Number = 1, Title = "Plant Weighted RPM",
+                    Formula = "Σ(3-Shift Run * Group RPM) / Σ(Total Run)",
+                    Substitution = (rpmSubs.Count > 6 ? string.Join(" + ", rpmSubs.Take(6)) + " + ..." : string.Join(" + ", rpmSubs)) + $" / {plantTotalRun}",
                     Result = plantAvg.AvgRPM.ToString("N2"),
-                    Description = "Average speed of all running looms in the plant."
+                    Description = "Weighted machine speed based on the total production volume contribution of each group."
                 });
 
                 plantAvg.Steps.Add(new CalculationStepDto
                 {
-                    Number = 2, Title = "Plant Avg PPI",
-                    Formula = "Average(Group PPIs)",
-                    Substitution = "(" + string.Join(" + ", groupAverages.Select(g => g.AvgPPI)) + $") / {groupAverages.Count}",
+                    Number = 2, Title = "Plant Weighted PPI",
+                    Formula = "Σ(3-Shift Run * Group PPI) / Σ(Total Run)",
+                    Substitution = (ppiSubs.Count > 6 ? string.Join(" + ", ppiSubs.Take(6)) + " + ..." : string.Join(" + ", ppiSubs)) + $" / {plantTotalRun}",
                     Result = plantAvg.AvgPPI.ToString("N2"),
-                    Description = "Average pick density across the entire plant."
+                    Description = "Weighted plant-wide pick density average."
                 });
 
                 // Total Pick Calculation: 39.37 * Production * PPI
