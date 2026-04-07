@@ -69,7 +69,7 @@ namespace PeeVee.API.Controllers
                 foreach (var s in groupShifts)
                 {
                     var shiftRecords = groupRecords.Where(x => x.Prod.ShiftName == s).ToList();
-                    var runningLoomsList = shiftRecords.Where(x => (x.Prod.RPM ?? 0) > 0).ToList();
+                    var runningLoomsList = shiftRecords.Where(x => (x.Prod.ProductionMeters ?? 0) > 0).ToList();
 
                     foreach (var x in shiftRecords)
                     {
@@ -81,7 +81,7 @@ namespace PeeVee.API.Controllers
                             LoomNo = x.Prod.LoomNo,
                             SortNo = x.Prod.SortNo ?? "",
                             TotalLooms = 1,
-                            RunningLooms = (x.Prod.RPM ?? 0) > 0 ? 1 : 0,
+                            RunningLooms = (x.Prod.ProductionMeters ?? 0) > 0 ? 1 : 0,
                             AvgRPM = (decimal)(x.Prod.RPM ?? 0),
                             ActualProduction = Math.Round(x.Prod.ProductionMeters ?? 0, 2),
                             AvgEPI = (decimal)(x.Prod.EPI ?? 0),
@@ -163,7 +163,7 @@ namespace PeeVee.API.Controllers
                     detail.Steps.Add(new CalculationStepDto
                     {
                         Number = 2, Title = "Running Looms & Avg RPM", 
-                        Formula = "Count(RPM > 0)", 
+                        Formula = "Count(ProductionMeters > 0)", 
                         Substitution = $"Found {detail.RunningLooms} running looms", 
                         Result = $"Avg RPM: {detail.AvgRPM}",
                         Description = "Identified actively running looms and their average speed."
@@ -485,7 +485,7 @@ namespace PeeVee.API.Controllers
                 foreach (var s in groupShifts)
                 {
                     var shiftRecords = groupRecords.Where(x => x.Prod.ShiftName == s).ToList();
-                    var runningLoomsList = shiftRecords.Where(x => (x.Prod.RPM ?? 0) > 0).ToList();
+                    var runningLoomsList = shiftRecords.Where(x => (x.Prod.ProductionMeters ?? 0) > 0).ToList();
 
                     foreach (var x in shiftRecords)
                     {
@@ -497,7 +497,7 @@ namespace PeeVee.API.Controllers
                             LoomNo = x.Prod.LoomNo,
                             SortNo = x.Prod.SortNo ?? "",
                             TotalLooms = 1,
-                            RunningLooms = (x.Prod.RPM ?? 0) > 0 ? 1 : 0,
+                            RunningLooms = (x.Prod.ProductionMeters ?? 0) > 0 ? 1 : 0,
                             AvgRPM = (decimal)(x.Prod.RPM ?? 0),
                             ActualProduction = Math.Round(x.Prod.ProductionMeters ?? 0, 2),
                             AvgEPI = (decimal)(x.Prod.EPI ?? 0),
@@ -580,7 +580,7 @@ namespace PeeVee.API.Controllers
                     detail.Steps.Add(new CalculationStepDto
                     {
                         Number = 2, Title = "Running Looms & Avg RPM", 
-                        Formula = "Count(RPM > 0)", 
+                        Formula = "Count(ProductionMeters > 0)", 
                         Substitution = $"Found {detail.RunningLooms} running looms", 
                         Result = $"Avg RPM: {detail.AvgRPM}",
                         Description = "Identified actively running looms and their average speed."

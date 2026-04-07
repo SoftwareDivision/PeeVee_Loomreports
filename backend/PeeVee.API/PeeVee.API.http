@@ -1,4 +1,4 @@
-@PeeVee.API_HostAddress = http://localhost:5178
+@PeeVee.API_HostAddress = http://localhost:5000
 
 GET {{PeeVee.API_HostAddress}}/weatherforecast/
 Accept: application/json

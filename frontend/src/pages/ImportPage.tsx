@@ -55,6 +55,24 @@ export default function ImportPage() {
   // Dialog State
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
+  // Column Filters State
+  const [columnFilters, setColumnFilters] = useState({
+    loomNo: '',
+    shiftName: '',
+    sortNo: '',
+    rpm: '',
+    efficiency: '',
+    productionMeters: '',
+    productionPick: '',
+    epi: '',
+    ppi: ''
+  });
+
+  const handleFilterChange = (field: string, value: string) => {
+    setColumnFilters(prev => ({ ...prev, [field]: value }));
+    setCurrentPage(1); // Reset to first page on filter change
+  };
+
   const fetchProductions = async () => {
     try {
       setLoading(true);
@@ -139,10 +157,25 @@ export default function ImportPage() {
     setEditForm({ ...editForm, [field]: value });
   };
 
+  // Client-side Filtering Logic
+  const filteredProductions = productions.filter(prod => {
+    return Object.entries(columnFilters).every(([key, value]) => {
+      if (!value) return true;
+      const colValue = prod[key as keyof DailyProduction];
+      if (colValue === null || colValue === undefined) return false;
+      
+      // Case-insensitive string match for non-numeric fields, or partial match for strings
+      const strColValue = colValue.toString().toLowerCase();
+      const strSearchValue = value.toLowerCase();
+      
+      return strColValue.includes(strSearchValue);
+    });
+  });
+
   // Pagination Logic
-  const totalItems = productions.length;
+  const totalItems = filteredProductions.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage);
-  const currentData = productions.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const currentData = filteredProductions.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
     <div className="space-y-6">
@@ -161,10 +194,9 @@ export default function ImportPage() {
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main Content Column */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Upload Section */}
+      <div className="space-y-6">
+        {/* Upload Section */}
+        <div className="max-w-4xl mx-auto w-full">
           <ExcelUpload
             onImportComplete={handleImportComplete}
             validationRules={[
@@ -175,13 +207,15 @@ export default function ImportPage() {
               "Duplicate files (same filename) will be rejected to prevent double-entry."
             ]}
           />
+        </div>
 
-          {/* Editable Data Table Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-          >
+        {/* Editable Data Table Section - Full Width */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="w-full"
+        >
             <GlassCard className="p-6">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
                 <div>
@@ -234,35 +268,123 @@ export default function ImportPage() {
                 </div>
               </div>
 
-              <div className="rounded-md border border-border/50 overflow-hidden mb-4 overflow-x-auto">
-                <div className="min-w-[800px]">
-                  <Table>
+              <div className="rounded-md border border-border/50 overflow-hidden mb-4 overflow-x-auto lg:overflow-x-visible">
+                <Table>
                     <TableHeader>
-                      <TableRow>
-                        <TableHead>Loom</TableHead>
-                        <TableHead>Shift</TableHead>
-                        <TableHead>Sort</TableHead>
-                        <TableHead>RPM</TableHead>
-                        <TableHead>Eff (%)</TableHead>
-                        <TableHead>Prod (Mtr)</TableHead>
-                        <TableHead>Picks</TableHead>
-                        <TableHead>EPI</TableHead>
-                        <TableHead>PPI</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                      <TableRow className="divide-x divide-border/30">
+                        <TableHead className="py-2 px-2 text-xs font-semibold">Loom</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">Shift</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold min-w-[120px]">Sort</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">RPM</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">Eff (%)</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">Prod (Mtr)</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">Picks</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">EPI</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">PPI</TableHead>
+                        <TableHead className="text-right py-2 px-2 text-xs font-semibold">Actions</TableHead>
+                      </TableRow>
+                      {/* Filter Row */}
+                      <TableRow className="bg-muted/20 border-t-0 divide-x divide-border/20">
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="Loom..." 
+                            value={columnFilters.loomNo}
+                            onChange={(e) => handleFilterChange('loomNo', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="Shift..." 
+                            value={columnFilters.shiftName}
+                            onChange={(e) => handleFilterChange('shiftName', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="Sort..." 
+                            value={columnFilters.sortNo}
+                            onChange={(e) => handleFilterChange('sortNo', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="RPM..." 
+                            value={columnFilters.rpm}
+                            onChange={(e) => handleFilterChange('rpm', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="Eff..." 
+                            value={columnFilters.efficiency}
+                            onChange={(e) => handleFilterChange('efficiency', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="Prod..." 
+                            value={columnFilters.productionMeters}
+                            onChange={(e) => handleFilterChange('productionMeters', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="Picks..." 
+                            value={columnFilters.productionPick}
+                            onChange={(e) => handleFilterChange('productionPick', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="EPI..." 
+                            value={columnFilters.epi}
+                            onChange={(e) => handleFilterChange('epi', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="PPI..." 
+                            value={columnFilters.ppi}
+                            onChange={(e) => handleFilterChange('ppi', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
+                        <TableCell className="py-1 px-1.5 text-right">
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground mx-auto flex items-center justify-center"
+                            onClick={() => setColumnFilters({
+                              loomNo: '', shiftName: '', sortNo: '', rpm: '', efficiency: '',
+                              productionMeters: '', productionPick: '', epi: '', ppi: ''
+                            })}
+                            title="Clear all filters"
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {loading ? (
                         <TableRow>
-                          <TableCell colSpan={8} className="h-24 text-center">
+                          <TableCell colSpan={10} className="h-24 text-center">
                             <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
                             <span className="text-xs text-muted-foreground mt-2 block">Loading data...</span>
                           </TableCell>
                         </TableRow>
-                      ) : productions.length === 0 ? (
+                      ) : filteredProductions.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
-                            No production data found for the selected date and shift.
+                          <TableCell colSpan={10} className="h-24 text-center text-muted-foreground">
+                            No production data matches the current filters.
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -349,11 +471,11 @@ export default function ImportPage() {
                               </>
                             ) : (
                               <>
-                                <TableCell className="font-medium">{row.loomNo}</TableCell>
-                                <TableCell>{row.shiftName}</TableCell>
-                                <TableCell>{row.sortNo || '-'}</TableCell>
-                                <TableCell>{row.rpm}</TableCell>
-                                <TableCell>
+                                <TableCell className="py-2 px-2 text-xs font-medium">{row.loomNo}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{row.shiftName}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{row.sortNo || '-'}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{row.rpm}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">
                                   <span className={
                                     (row.efficiency || 0) >= 90 ? "text-success" :
                                       (row.efficiency || 0) >= 80 ? "text-warning" : "text-destructive"
@@ -361,12 +483,12 @@ export default function ImportPage() {
                                     {row.efficiency?.toFixed(2)}%
                                   </span>
                                 </TableCell>
-                                <TableCell>{row.productionMeters?.toFixed(2)}</TableCell>
-                                <TableCell>{row.productionPick?.toLocaleString()}</TableCell>
-                                <TableCell>{(row.epi !== null && row.epi !== undefined) ? row.epi : '-'}</TableCell>
-                                <TableCell>{(row.ppi !== null && row.ppi !== undefined) ? row.ppi : '-'}</TableCell>
-                                <TableCell className="text-right">
-                                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEdit(row)}>
+                                <TableCell className="py-2 px-2 text-xs">{row.productionMeters?.toFixed(2)}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{row.productionPick?.toLocaleString()}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{(row.epi !== null && row.epi !== undefined) ? row.epi : '-'}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{(row.ppi !== null && row.ppi !== undefined) ? row.ppi : '-'}</TableCell>
+                                <TableCell className="text-right py-2 px-2">
+                                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleEdit(row)}>
                                     <Edit2 className="h-4 w-4" />
                                   </Button>
                                 </TableCell>
@@ -378,10 +500,9 @@ export default function ImportPage() {
                     </TableBody>
                   </Table>
                 </div>
-              </div>
 
               {/* Pagination Controls */}
-              {productions.length > 0 && (
+              {filteredProductions.length > 0 && (
                 <TablePagination
                   currentPage={currentPage}
                   totalPages={totalPages}
@@ -393,83 +514,84 @@ export default function ImportPage() {
               )}
             </GlassCard>
           </motion.div>
+
+          {/* Instructions Column (Moved below table in stacked/grid layout) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+            >
+              <GlassCard className="p-6 h-full">
+                <div className="flex items-center gap-2 mb-4">
+                  <Info className="h-5 w-5 text-primary" />
+                  <h3 className="font-semibold text-foreground">File Format</h3>
+                </div>
+                <div className="space-y-3 text-sm text-muted-foreground">
+                  <div>
+                    <p className="mb-2">CSV filename pattern:</p>
+                    <code className="block bg-accent px-3 py-2 rounded-lg text-foreground">
+                      DD.MM.YY X.csv
+                    </code>
+                    <p className="text-xs mt-1">
+                      Example: <code>01.12.25 A.csv</code>
+                    </p>
+                  </div>
+                  <div>
+                    <p className="mb-2">Excel filename pattern:</p>
+                    <code className="block bg-accent px-3 py-2 rounded-lg text-foreground">
+                      yyyy-MM-dd_Shift.xlsx
+                    </code>
+                    <p className="text-xs mt-1">
+                      Example: <code>2024-01-15_A.xlsx</code>
+                    </p>
+                  </div>
+                </div>
+              </GlassCard>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+            >
+              <GlassCard className="p-6 h-full">
+                <div className="flex items-center gap-2 mb-4">
+                  <FileSpreadsheet className="h-5 w-5 text-primary" />
+                  <h3 className="font-semibold text-foreground">Required Columns</h3>
+                </div>
+                <div className="space-y-4 text-sm">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="font-medium text-foreground mb-2">CSV Columns:</p>
+                      <ul className="space-y-1 text-xs">
+                        {['srno', 'loom', 'style', 'beam', 'RPM', 'effi', 'run', 'stop', 'prodpick', 'production'].map((col) => (
+                          <li key={col} className="flex items-center gap-2">
+                            <CheckCircle2 className="h-3 w-3 text-success" />
+                            <span className="text-muted-foreground">{col}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <p className="font-medium text-foreground mb-2">Excel Columns:</p>
+                      <ul className="space-y-1 text-xs">
+                        {['Loom No', 'Sort No', 'Meter', 'Efficiency', 'Pick', 'Time'].map((col) => (
+                          <li key={col} className="flex items-center gap-2">
+                            <CheckCircle2 className="h-3 w-3 text-success" />
+                            <span className="text-muted-foreground">{col}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </GlassCard>
+            </motion.div>
+          </div>
         </div>
 
-        {/* Instructions Column */}
-        <div className="space-y-4">
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.2 }}
-          >
-            <GlassCard className="p-6">
-              <div className="flex items-center gap-2 mb-4">
-                <Info className="h-5 w-5 text-primary" />
-                <h3 className="font-semibold text-foreground">File Format</h3>
-              </div>
-              <div className="space-y-3 text-sm text-muted-foreground">
-                <div>
-                  <p className="mb-2">CSV filename pattern:</p>
-                  <code className="block bg-accent px-3 py-2 rounded-lg text-foreground">
-                    DD.MM.YY X.csv
-                  </code>
-                  <p className="text-xs mt-1">
-                    Example: <code>01.12.25 A.csv</code>
-                  </p>
-                </div>
-                <div>
-                  <p className="mb-2">Excel filename pattern:</p>
-                  <code className="block bg-accent px-3 py-2 rounded-lg text-foreground">
-                    yyyy-MM-dd_Shift.xlsx
-                  </code>
-                  <p className="text-xs mt-1">
-                    Example: <code>2024-01-15_A.xlsx</code>
-                  </p>
-                </div>
-              </div>
-            </GlassCard>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3 }}
-          >
-            <GlassCard className="p-6">
-              <div className="flex items-center gap-2 mb-4">
-                <FileSpreadsheet className="h-5 w-5 text-primary" />
-                <h3 className="font-semibold text-foreground">Required Columns</h3>
-              </div>
-              <div className="space-y-3 text-sm">
-                <div>
-                  <p className="font-medium text-foreground mb-2">CSV Columns:</p>
-                  <ul className="space-y-1">
-                    {['srno', 'loom', 'style', 'beam', 'RPM', 'effi', 'run', 'stop', 'prodpick', 'production'].map((col) => (
-                      <li key={col} className="flex items-center gap-2">
-                        <CheckCircle2 className="h-3 w-3 text-success" />
-                        <span className="text-muted-foreground">{col}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <p className="font-medium text-foreground mb-2">Excel Columns:</p>
-                  <ul className="space-y-1">
-                    {['Loom No', 'Sort No', 'Meter', 'Efficiency', 'Pick', 'Time'].map((col) => (
-                      <li key={col} className="flex items-center gap-2">
-                        <CheckCircle2 className="h-3 w-3 text-success" />
-                        <span className="text-muted-foreground">{col}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </GlassCard>
-          </motion.div>
-        </div>
-      </div>
-
-      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
