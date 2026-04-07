@@ -1433,12 +1433,17 @@ namespace PeeVee.API.Controllers
                 var sMtd = mtdProdData.Where(p => p.ShiftName == s && (p.ProductionMeters ?? 0) > 0).ToList();
                 
                 // Efficiency: Average of groups for Today
-                var sEffToday = result.Groups.Any()
-                    ? Math.Round(result.Groups.Average(g => {
-                        if (s == "A") return g.ShiftA.Efficiency;
-                        if (s == "B") return g.ShiftB.Efficiency;
-                        return g.ShiftC.Efficiency;
-                    }), 2, MidpointRounding.AwayFromZero)
+                // Today efficiency: Weighted Average of all types for this shift as per approved spreadsheet logic
+                var sWeightedEffRaw = result.Groups.Sum(g => {
+                    var metrics = (s == "A") ? g.ShiftA : (s == "B") ? g.ShiftB : g.ShiftC;
+                    return metrics.RunningLooms * metrics.Efficiency;
+                });
+                var sTotalRunningLooms = result.Groups.Sum(g => {
+                    var metrics = (s == "A") ? g.ShiftA : (s == "B") ? g.ShiftB : g.ShiftC;
+                    return metrics.RunningLooms;
+                });
+                var sEffToday = sTotalRunningLooms > 0 
+                    ? Math.Round(sWeightedEffRaw / sTotalRunningLooms, 2, MidpointRounding.AwayFromZero)
                     : 0m;
 
                 result.ShiftSummary.Add(new ShiftSummaryDto
@@ -1465,40 +1470,43 @@ namespace PeeVee.API.Controllers
             var plantTotalProdToday = todayRunningData.Sum(p => p.ProductionMeters ?? 0);
             var plantTotalProdMtd = mtdRunningData.Sum(p => p.ProductionMeters ?? 0);
 
-            double GetWeightedPick(List<DailyProduction> data)
+            double GetSimpleAvgPick(List<DailyProduction> data)
             {
-                var valid = data.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
-                if (!valid.Any()) return 0;
-                
-                // Filter running looms
-                var running = valid.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
-                if (!running.Any()) return (double)valid.Average(p => (sortLookup[p.SortNo!].PicksInch1 ?? 0) + (sortLookup[p.SortNo!].PicksInch2 ?? 0) + (sortLookup[p.SortNo!].PicksInch3 ?? 0));
-
-                double totalActualPicks = running.Sum(p => (double)(p.RPM ?? 0) * (double)(p.Efficiency ?? 100) / 100.0);
-                if (totalActualPicks == 0) return (double)running.Average(p => (sortLookup[p.SortNo!].PicksInch1 ?? 0) + (sortLookup[p.SortNo!].PicksInch2 ?? 0) + (sortLookup[p.SortNo!].PicksInch3 ?? 0));
-
-                double weightedPickSum = running.Sum(p => 
+                var running = data.Where(p => (p.RPM ?? 0) > 0 && !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
+                if (!running.Any()) return 0;
+                return Math.Round(running.Average(p => 
                 {
                     var s = sortLookup[p.SortNo!];
-                    double ppi = (double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0));
-                    return ppi * (double)(p.RPM ?? 0) * (double)(p.Efficiency ?? 100) / 100.0;
-                });
-                
-                return Math.Round(weightedPickSum / totalActualPicks, 2, MidpointRounding.AwayFromZero);
+                    return (double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0));
+                }), 2, MidpointRounding.AwayFromZero);
             }
 
-            var plantAvgPickToday = GetWeightedPick(todayRunningData);
-            var plantAvgPickMtd = GetWeightedPick(mtdRunningData);
+            // Weighted calculations for Plant Averages based on total 3-shift production volume contribution
+            decimal plantTotalRunToday = (decimal)result.Groups.Sum(g => g.ShiftA.RunningLooms + g.ShiftB.RunningLooms + g.ShiftC.RunningLooms);
+            
+            var plantAvgPickTodayWeighted = plantTotalRunToday > 0 
+                ? (double)(result.Groups.Sum(g => (decimal)(g.ShiftA.RunningLooms + g.ShiftB.RunningLooms + g.ShiftC.RunningLooms) * g.AvgPick.Today) / plantTotalRunToday)
+                : 0.0;
+
+            var plantAvgEpiToday = plantTotalRunToday > 0 
+                ? result.Groups.Sum(g => (decimal)(g.ShiftA.RunningLooms + g.ShiftB.RunningLooms + g.ShiftC.RunningLooms) * g.AvgEPI.Today) / plantTotalRunToday
+                : Math.Round(plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.EndsInch1 ?? 0m) : 0m, 2, MidpointRounding.AwayFromZero);
+
+            var plantAvgRpmToday = plantTotalRunToday > 0 
+                ? result.Groups.Sum(g => (decimal)(g.ShiftA.RunningLooms + g.ShiftB.RunningLooms + g.ShiftC.RunningLooms) * g.AvgRPM.Today) / plantTotalRunToday
+                : Math.Round(todayProdData.Any(p => (p.ProductionMeters ?? 0) > 0) ? todayProdData.Where(p => (p.ProductionMeters ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m, 2, MidpointRounding.AwayFromZero);
+
+            var plantAvgPickMtd = GetSimpleAvgPick(mtdRunningData);
+            var simpleAvgPickToday = GetSimpleAvgPick(todayRunningData);
             
             // Today's Total Pick = 39.37 * (Today's Total production A+B+C) * Todays Avg Pick
-            // Use Formula Service
+            // User instruction: Total Pick logic remains simple average (it was correct earlier)
             var totalPickToday = (decimal)await _formulaService.EvaluateAsync("TotalPick", targetDate, new Dictionary<string, double> 
             {
                 { "Production", (double)plantTotalProdToday },
-                { "AvgPick", (double)plantAvgPickToday }
+                { "AvgPick", (double)simpleAvgPickToday }
             });
             
-            // Assuming same formula type/name applies to MTD but with MTD values
             var totalPickMtd = (decimal)await _formulaService.EvaluateAsync("TotalPick", targetDate, new Dictionary<string, double> 
             {
                 { "Production", (double)plantTotalProdMtd },
@@ -1507,13 +1515,13 @@ namespace PeeVee.API.Controllers
 
             result.PlantAvg = new PlantAvgDto
             {
-                AvgPick = new MetricPairDto { Today = (decimal)plantAvgPickToday, UpToDate = (decimal)plantAvgPickMtd },
+                AvgPick = new MetricPairDto { Today = (decimal)Math.Round(plantAvgPickTodayWeighted, 2, MidpointRounding.AwayFromZero), UpToDate = (decimal)plantAvgPickMtd },
                 AvgEPI = new MetricPairDto { 
-                    Today = Math.Round(plantTodaySorts.Any() ? plantTodaySorts.Average(s => s.EndsInch1 ?? 0m) : 0m, 2, MidpointRounding.AwayFromZero), 
+                    Today = Math.Round(plantAvgEpiToday, 2, MidpointRounding.AwayFromZero), 
                     UpToDate = Math.Round(plantMtdSorts.Any() ? plantMtdSorts.Average(s => s.EndsInch1 ?? 0m) : 0m, 2, MidpointRounding.AwayFromZero) 
                 },
                 AvgRPM = new MetricPairDto { 
-                    Today = Math.Round(todayProdData.Any(p => (p.ProductionMeters ?? 0) > 0) ? todayProdData.Where(p => (p.ProductionMeters ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m, 2, MidpointRounding.AwayFromZero), 
+                    Today = Math.Round(plantAvgRpmToday, 2, MidpointRounding.AwayFromZero), 
                     UpToDate = Math.Round(mtdProdData.Any(p => (p.ProductionMeters ?? 0) > 0) ? mtdProdData.Where(p => (p.ProductionMeters ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m, 2, MidpointRounding.AwayFromZero) 
                 },
                 TotalPick = new MetricPairDto { 
