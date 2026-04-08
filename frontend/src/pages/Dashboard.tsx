@@ -239,7 +239,7 @@ export default function Dashboard() {
         />
         <StatCard
           title="Average Efficiency"
-          value={`${(stats.todayEfficiency ?? 0).toFixed(1)}%`}
+          value={`${(stats.todayEfficiency ?? 0).toFixed(2)}%`}
           subtitle="Across all active looms"
           icon={Activity}
           color="text-blue-500"
@@ -254,9 +254,9 @@ export default function Dashboard() {
           delay={0.3}
         />
         <StatCard
-          title="Total Detention"
-          value={`${Math.round(stats.totalDetention ?? 0)} hrs`}
-          subtitle="Cumulative stoppage time"
+          title="Today's Detention"
+          value={`${(stats.totalDetention ?? 0).toFixed(1)} hrs`}
+          subtitle="Total stoppage from major detentions"
           icon={Clock}
           color="text-amber-500"
           delay={0.4}

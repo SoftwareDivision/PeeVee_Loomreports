@@ -45,7 +45,7 @@ export function ShiftCard({ data, delay }: { data: ShiftPerformance; delay: numb
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span className="text-muted-foreground">Efficiency</span>
-              <span className="font-bold">{data.todayEfficiency}%</span>
+              <span className="font-bold">{data.todayEfficiency.toFixed(2)}%</span>
             </div>
             <Progress value={data.todayEfficiency} className="h-2" />
           </div>
@@ -57,7 +57,7 @@ export function ShiftCard({ data, delay }: { data: ShiftPerformance; delay: numb
             </div>
             <div>
               <span className="text-xs text-muted-foreground block">MTD Eff.</span>
-              <span className="font-semibold text-primary">{data.mtdEfficiency}%</span>
+              <span className="font-semibold text-primary">{data.mtdEfficiency.toFixed(2)}%</span>
             </div>
           </div>
         </div>
