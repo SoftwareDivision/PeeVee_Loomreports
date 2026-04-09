@@ -196,12 +196,22 @@ namespace PeeVee.API.DTOs
         public List<ShiftWiseRPMItemDto> Data { get; set; } = new();
         public decimal TotalAverageMeter { get; set; }
         public decimal TotalAverageEfficiency { get; set; }
+
+        // Shift-level RPM totals for summary
+        public decimal ShiftARPM { get; set; }
+        public decimal ShiftBRPM { get; set; }
+        public decimal ShiftCRPM { get; set; }
     }
 
     public class ShiftWiseRPMItemDto
     {
         public string LoomNo { get; set; } = string.Empty;
         public string VarietyPick { get; set; } = string.Empty;
+        
+        // Shift-wise Variety/Pick
+        public string VarietyPickA { get; set; } = string.Empty;
+        public string VarietyPickB { get; set; } = string.Empty;
+        public string VarietyPickC { get; set; } = string.Empty;
         
         // Shift-wise Meter columns
         public decimal ShiftAMeter { get; set; }

@@ -1885,25 +1885,32 @@ namespace PeeVee.API.Controllers
                     endDateRange = targetDate;
                 }
 
-                // Query production data for all shifts (ignore shift filter for shift-wise display)
+                // Fetch formulae
+                var formulaNames = new[] { "CalculatedProduction", "Efficiency" };
+                var formulaMap = await _formulaService.GetEffectiveFormulasAsync(formulaNames, startDateRange);
+                var calcProdFormula = formulaMap["CalculatedProduction"];
+                var effFormula = formulaMap["Efficiency"];
+
+                // Query production data for all shifts
                 var query = _context.DailyProduction
                     .Where(p => p.ProductionDate >= startDateRange && p.ProductionDate <= endDateRange);
 
                 // Get production data grouped by LoomNo and Shift
-                var productionData = await query
+                var productionDataRaw = await query
                     .GroupBy(p => new { p.LoomNo, p.ShiftName })
                     .Select(g => new
                     {
                         LoomNo = g.Key.LoomNo,
                         ShiftName = g.Key.ShiftName,
                         TotalMeter = g.Sum(p => p.ProductionMeters ?? 0),
-                        AvgEff = g.Average(p => p.Efficiency ?? 0),
+                        AvgRPM = g.Average(p => (double)(p.RPM ?? 0)),
+                        AvgPPI = g.Average(p => (double)(p.PPI ?? 0)),
                         LatestSortNo = g.OrderByDescending(p => p.ProductionDate).ThenByDescending(p => p.ProductionId).First().SortNo
                     })
                     .ToListAsync();
 
                 // Group by LoomNo to get all shifts per loom
-                var loomGroups = productionData
+                var loomGroups = productionDataRaw
                     .GroupBy(p => p.LoomNo)
                     .Select(g => new
                     {
@@ -1917,11 +1924,22 @@ namespace PeeVee.API.Controllers
                     .ToList();
 
                 // Get sort master data for variety/pick information
-                var sortNos = loomGroups.Where(p => !string.IsNullOrEmpty(p.LatestSortNo)).Select(p => p.LatestSortNo).Distinct().ToList();
+                var allShiftSorts = productionDataRaw.Where(p => !string.IsNullOrEmpty(p.LatestSortNo)).Select(p => p.LatestSortNo).Distinct().ToList();
                 var sortMasters = await _context.SortMaster
-                    .Where(s => sortNos.Contains(s.SortNo))
+                    .Where(s => allShiftSorts.Contains(s.SortNo))
                     .ToListAsync();
-                var sortLookup = sortMasters.ToDictionary(s => s.SortNo, s => s);
+                var sortLookup = sortMasters.ToDictionary(s => s.SortNo, s => s, StringComparer.OrdinalIgnoreCase);
+
+                // Helper to format variety/pick as "SortNo EPIxPPI / ReedCount"
+                string FormatVariety(string? sortNo)
+                {
+                    if (string.IsNullOrEmpty(sortNo) || !sortLookup.ContainsKey(sortNo)) return "";
+                    var sm = sortLookup[sortNo];
+                    var epi = sm.EndsInch1?.ToString("0") ?? "";
+                    var ppi = ((sm.PicksInch1 ?? 0) + (sm.PicksInch2 ?? 0) + (sm.PicksInch3 ?? 0)).ToString("0");
+                    var reed = sm.ReedCount ?? "";
+                    return $"{sortNo} {epi}x{ppi} / {reed}";
+                }
 
                 // Build result
                 var result = new List<ShiftWiseRPMItemDto>();
@@ -1929,29 +1947,56 @@ namespace PeeVee.API.Controllers
                 decimal totalShiftAEff = 0, totalShiftBEff = 0, totalShiftCEff = 0;
                 int countA = 0, countB = 0, countC = 0;
 
+                // Proper Efficiency Calculation helper
+                decimal CalculateEff(double actualProd, double avgRpm, string? sortNo)
+                {
+                    if (actualProd <= 0 || avgRpm <= 0) return 0;
+                    
+                    double ppi = 0;
+                    if (!string.IsNullOrEmpty(sortNo) && sortLookup.ContainsKey(sortNo))
+                    {
+                        var sm = sortLookup[sortNo];
+                        ppi = (double)((sm.PicksInch1 ?? 0) + (sm.PicksInch2 ?? 0) + (sm.PicksInch3 ?? 0));
+                    }
+
+                    if (calcProdFormula != null && ppi > 1.25)
+                    {
+                        var calcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double> {
+                            { "AvgRPM", avgRpm },
+                            { "LoomCount", 1.0 },
+                            { "AvgPPI", ppi }
+                        });
+
+                        if (effFormula != null && calcProd > 0)
+                        {
+                            return (decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double> {
+                                { "Production", actualProd },
+                                { "CalculatedProduction", calcProd }
+                            });
+                        }
+                    }
+                    return 0;
+                }
+
                 foreach (var item in loomGroups)
                 {
-                    var sortMaster = !string.IsNullOrEmpty(item.LatestSortNo) && sortLookup.ContainsKey(item.LatestSortNo) 
-                        ? sortLookup[item.LatestSortNo] 
-                        : null;
-
-                    // Format variety/pick as "EPI x PPI / ReedCount"
-                    string varietyPick = "";
-                    if (sortMaster != null)
-                    {
-                        var epi = sortMaster.EndsInch1?.ToString("0") ?? "";
-                        var ppi = ((sortMaster.PicksInch1 ?? 0) + (sortMaster.PicksInch2 ?? 0) + (sortMaster.PicksInch3 ?? 0)).ToString("0");
-                        var reed = sortMaster.ReedCount ?? "";
-                        varietyPick = $"{epi} x {ppi} / {reed}";
-                    }
+                    // Format variety/pick for each shift
+                    string varietyPickA = FormatVariety(item.ShiftA?.LatestSortNo);
+                    string varietyPickB = FormatVariety(item.ShiftB?.LatestSortNo);
+                    string varietyPickC = FormatVariety(item.ShiftC?.LatestSortNo);
+                    
+                    // Overall variety pick for backward compatibility/summary
+                    string varietyPick = FormatVariety(item.LatestSortNo);
 
                     // Get shift values
                     var shiftAMeter = item.ShiftA?.TotalMeter ?? 0;
                     var shiftBMeter = item.ShiftB?.TotalMeter ?? 0;
                     var shiftCMeter = item.ShiftC?.TotalMeter ?? 0;
-                    var shiftAEff = item.ShiftA?.AvgEff ?? 0;
-                    var shiftBEff = item.ShiftB?.AvgEff ?? 0;
-                    var shiftCEff = item.ShiftC?.AvgEff ?? 0;
+
+                    // Calculate proper efficiency for each shift
+                    var shiftAEff = CalculateEff((double)shiftAMeter, item.ShiftA?.AvgRPM ?? 0, item.ShiftA?.LatestSortNo);
+                    var shiftBEff = CalculateEff((double)shiftBMeter, item.ShiftB?.AvgRPM ?? 0, item.ShiftB?.LatestSortNo);
+                    var shiftCEff = CalculateEff((double)shiftCMeter, item.ShiftC?.AvgRPM ?? 0, item.ShiftC?.LatestSortNo);
 
                     // Calculate averages for this loom
                     var shiftCount = (item.ShiftA != null ? 1 : 0) + (item.ShiftB != null ? 1 : 0) + (item.ShiftC != null ? 1 : 0);
@@ -1967,6 +2012,9 @@ namespace PeeVee.API.Controllers
                     {
                         LoomNo = item.LoomNo,
                         VarietyPick = varietyPick,
+                        VarietyPickA = varietyPickA,
+                        VarietyPickB = varietyPickB,
+                        VarietyPickC = varietyPickC,
                         ShiftAMeter = Math.Round(shiftAMeter, 2),
                         ShiftBMeter = Math.Round(shiftBMeter, 2),
                         ShiftCMeter = Math.Round(shiftCMeter, 2),
@@ -1982,11 +2030,22 @@ namespace PeeVee.API.Controllers
                 var overallAvgMeter = result.Any() ? result.Average(r => r.AverageMeter) : 0m;
                 var overallAvgEff = result.Any() ? result.Average(r => r.AverageEfficiency) : 0m;
 
+                // Shift-level RPM averages (Running Looms Only)
+                var runningOnly = await query
+                    .Where(p => (p.ProductionMeters ?? 0) > 0)
+                    .ToListAsync();
+
+                decimal CalcShiftAvgRpm(string s) => 
+                    runningOnly.Any(p => p.ShiftName == s) ? (decimal)Math.Round(runningOnly.Where(p => p.ShiftName == s).Average(p => (double)(p.RPM ?? 0)), 2) : 0m;
+
                 return Ok(new ShiftWiseRPMReportDto
                 {
                     Data = result,
                     TotalAverageMeter = Math.Round(overallAvgMeter, 2),
-                    TotalAverageEfficiency = Math.Round(overallAvgEff, 2)
+                    TotalAverageEfficiency = Math.Round(overallAvgEff, 2),
+                    ShiftARPM = CalcShiftAvgRpm("A"),
+                    ShiftBRPM = CalcShiftAvgRpm("B"),
+                    ShiftCRPM = CalcShiftAvgRpm("C")
                 });
             }
             catch (Exception ex)

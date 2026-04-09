@@ -18,6 +18,9 @@ import { handlePrintReport } from '@/utils/printUtils';
 interface ShiftWiseRPMData {
   loomNo: string;
   varietyPick: string;
+  varietyPickA: string;
+  varietyPickB: string;
+  varietyPickC: string;
   shiftAMeter: number;
   shiftBMeter: number;
   shiftCMeter: number;
@@ -41,6 +44,7 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
   const [loading, setLoading] = useState(true);
   const [totalAverageMeter, setTotalAverageMeter] = useState<number>(0);
   const [totalAverageEfficiency, setTotalAverageEfficiency] = useState<number>(0);
+  const [shiftRPMs, setShiftRPMs] = useState({ a: 0, b: 0, c: 0 });
   
   const [date, setDate] = useState<Date>(propDate || subDays(getUtcNow(), 1));
   const [shift, setShift] = useState<string>(propShift || 'All');
@@ -90,6 +94,11 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
         setData(json.data || []);
         setTotalAverageMeter(json.totalAverageMeter || 0);
         setTotalAverageEfficiency(json.totalAverageEfficiency || 0);
+        setShiftRPMs({
+          a: json.shiftARPM || 0,
+          b: json.shiftBRPM || 0,
+          c: json.shiftCRPM || 0
+        });
       } else {
         const errorText = await res.text();
         throw new Error(errorText || 'Failed to fetch report data');
@@ -129,7 +138,10 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
       const lower = searchTerm.toLowerCase();
       result = result.filter(item =>
         item.loomNo.toLowerCase().includes(lower) ||
-        item.varietyPick.toLowerCase().includes(lower)
+        item.varietyPick.toLowerCase().includes(lower) ||
+        item.varietyPickA.toLowerCase().includes(lower) ||
+        item.varietyPickB.toLowerCase().includes(lower) ||
+        item.varietyPickC.toLowerCase().includes(lower)
       );
     }
     return [...result].sort((a, b) => numericSort(a.loomNo, b.loomNo));
@@ -195,12 +207,14 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
       data: filteredData as unknown as Record<string, unknown>[],
       columns: [
         { key: 'loomNo', header: 'Loom No' },
-        { key: 'varietyPick', header: 'Variety/Pick' },
+        { key: 'varietyPickA', header: 'Shift A Variety' },
         { key: 'shiftAMeter', header: 'Shift A Meter' },
-        { key: 'shiftBMeter', header: 'Shift B Meter' },
-        { key: 'shiftCMeter', header: 'Shift C Meter' },
         { key: 'shiftAEff', header: 'Shift A Eff (%)' },
+        { key: 'varietyPickB', header: 'Shift B Variety' },
+        { key: 'shiftBMeter', header: 'Shift B Meter' },
         { key: 'shiftBEff', header: 'Shift B Eff (%)' },
+        { key: 'varietyPickC', header: 'Shift C Variety' },
+        { key: 'shiftCMeter', header: 'Shift C Meter' },
         { key: 'shiftCEff', header: 'Shift C Eff (%)' },
         { key: 'averageMeter', header: 'Average Meter' },
         { key: 'averageEfficiency', header: 'Average Eff (%)' },
@@ -215,18 +229,7 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
     dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'
   });
 
-  const columns = [
-    { key: 'loomNo' as const, header: 'Loom No', sortable: true },
-    { key: 'varietyPick' as const, header: 'Variety/Pick', sortable: true },
-    { key: 'shiftAMeter' as const, header: 'Shift A Meter', align: 'right' as const, sortable: true, render: (v: unknown) => Number(v || 0).toLocaleString() },
-    { key: 'shiftBMeter' as const, header: 'Shift B Meter', align: 'right' as const, sortable: true, render: (v: unknown) => Number(v || 0).toLocaleString() },
-    { key: 'shiftCMeter' as const, header: 'Shift C Meter', align: 'right' as const, sortable: true, render: (v: unknown) => Number(v || 0).toLocaleString() },
-    { key: 'shiftAEff' as const, header: 'Shift A Eff (%)', align: 'right' as const, sortable: true, render: (v: unknown) => `${Number(v || 0).toFixed(2)}%` },
-    { key: 'shiftBEff' as const, header: 'Shift B Eff (%)', align: 'right' as const, sortable: true, render: (v: unknown) => `${Number(v || 0).toFixed(2)}%` },
-    { key: 'shiftCEff' as const, header: 'Shift C Eff (%)', align: 'right' as const, sortable: true, render: (v: unknown) => `${Number(v || 0).toFixed(2)}%` },
-    { key: 'averageMeter' as const, header: 'Average Meter', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
-    { key: 'averageEfficiency' as const, header: 'Average Eff (%)', align: 'right' as const, render: (v: unknown) => `${Number(v || 0).toFixed(2)}%` },
-  ];
+  // columns variable removed as it was unused and replaced by inline definitions
 
   return (
     <ReportContainer
@@ -235,41 +238,65 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
-        <div className="h-[350px] w-full overflow-x-auto">
-          <div style={{ minWidth: Math.max(800, filteredData.length * 60) }} className="h-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={filteredData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis
-                  dataKey="loomNo"
-                  stroke="hsl(var(--muted-foreground))"
-                  fontSize={12}
-                  angle={-45}
-                  textAnchor="end"
-                  interval={0}
-                  height={60}
-                  label={{ value: 'Loom No', position: 'insideBottom', offset: -10 }}
-                />
-                <YAxis
-                  stroke="hsl(var(--muted-foreground))"
-                  fontSize={12}
-                  label={{ value: 'Value', angle: -90, position: 'insideLeft' }}
-                />
-                <Tooltip
-                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
-                />
-                <Legend />
-                <Bar dataKey="shiftAMeter" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Shift A Meter">
-                  <LabelList dataKey="shiftAMeter" position="top" formatter={(value: number) => value.toLocaleString()} angle={-90} offset={12} style={{ fontSize: '10px', fill: 'hsl(var(--foreground))' }} />
-                </Bar>
-                <Bar dataKey="shiftBMeter" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} name="Shift B Meter">
-                  <LabelList dataKey="shiftBMeter" position="top" formatter={(value: number) => value.toLocaleString()} angle={-90} offset={12} style={{ fontSize: '10px', fill: 'hsl(var(--foreground))' }} />
-                </Bar>
-                <Bar dataKey="shiftCMeter" fill="#82ca9d" radius={[4, 4, 0, 0]} name="Shift C Meter">
-                  <LabelList dataKey="shiftCMeter" position="top" formatter={(value: number) => value.toLocaleString()} angle={-90} offset={12} style={{ fontSize: '10px', fill: 'hsl(var(--foreground))' }} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-2 p-4 bg-primary/5 rounded-xl border border-primary/10 overflow-hidden relative">
+            <div className="absolute top-0 left-0 w-1 h-full bg-primary" />
+            <span className="text-sm font-bold text-primary flex items-center gap-2">
+              <Gauge className="w-4 h-4 text-primary" />
+              RPM found as :
+            </span>
+            <div className="flex flex-wrap gap-6 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground">Shift:A -</span>
+                <span className="font-mono font-bold text-foreground bg-background px-2 py-0.5 rounded border border-border">{shiftRPMs.a.toFixed(2)}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground">Shift:B -</span>
+                <span className="font-mono font-bold text-foreground bg-background px-2 py-0.5 rounded border border-border">{shiftRPMs.b.toFixed(2)}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground">Shift:C -</span>
+                <span className="font-mono font-bold text-foreground bg-background px-2 py-0.5 rounded border border-border">{shiftRPMs.c.toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="h-[350px] w-full overflow-x-auto">
+            <div style={{ minWidth: Math.max(800, filteredData.length * 60) }} className="h-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={filteredData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis
+                    dataKey="loomNo"
+                    stroke="hsl(var(--muted-foreground))"
+                    fontSize={12}
+                    angle={-45}
+                    textAnchor="end"
+                    interval={0}
+                    height={60}
+                    label={{ value: 'Loom No', position: 'insideBottom', offset: -10 }}
+                  />
+                  <YAxis
+                    stroke="hsl(var(--muted-foreground))"
+                    fontSize={12}
+                    label={{ value: 'Value', angle: -90, position: 'insideLeft' }}
+                  />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+                  />
+                  <Legend />
+                  <Bar dataKey="shiftAMeter" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Shift A Meter">
+                    <LabelList dataKey="shiftAMeter" position="top" formatter={(value: number) => value.toLocaleString()} angle={-90} offset={12} style={{ fontSize: '10px', fill: 'hsl(var(--foreground))' }} />
+                  </Bar>
+                  <Bar dataKey="shiftBMeter" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} name="Shift B Meter">
+                    <LabelList dataKey="shiftBMeter" position="top" formatter={(value: number) => value.toLocaleString()} angle={-90} offset={12} style={{ fontSize: '10px', fill: 'hsl(var(--foreground))' }} />
+                  </Bar>
+                  <Bar dataKey="shiftCMeter" fill="#82ca9d" radius={[4, 4, 0, 0]} name="Shift C Meter">
+                    <LabelList dataKey="shiftCMeter" position="top" formatter={(value: number) => value.toLocaleString()} angle={-90} offset={12} style={{ fontSize: '10px', fill: 'hsl(var(--foreground))' }} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       }
@@ -292,6 +319,28 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
           </div>
 
           <div className="print:hidden space-y-8">
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-2 p-4 bg-primary/5 rounded-xl border border-primary/10 overflow-hidden relative">
+              <div className="absolute top-0 left-0 w-1 h-full bg-primary" />
+              <span className="text-sm font-bold text-primary flex items-center gap-2">
+                <Gauge className="w-4 h-4" />
+                RPM found as :
+              </span>
+              <div className="flex flex-wrap gap-6 text-sm">
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Shift:A -</span>
+                  <span className="font-mono font-bold text-foreground bg-background px-2 py-0.5 rounded border border-border">{shiftRPMs.a.toFixed(2)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Shift:B -</span>
+                  <span className="font-mono font-bold text-foreground bg-background px-2 py-0.5 rounded border border-border">{shiftRPMs.b.toFixed(2)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Shift:C -</span>
+                  <span className="font-mono font-bold text-foreground bg-background px-2 py-0.5 rounded border border-border">{shiftRPMs.c.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+
             {groupedData.map((group) => (
               <div key={group.groupName} className="space-y-4">
                 <div className="flex items-center gap-2">
@@ -308,15 +357,24 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
                   columns={[
                     { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
                     { key: 'loomNo', header: 'Loom No' },
-                    { key: 'varietyPick', header: 'Variety/Pick' },
-                    { key: 'shiftAMeter', header: 'Shift A Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-                    { key: 'shiftBMeter', header: 'Shift B Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-                    { key: 'shiftCMeter', header: 'Shift C Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-                    { key: 'shiftAEff', header: 'Shift A Eff (%)', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
-                    { key: 'shiftBEff', header: 'Shift B Eff (%)', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
-                    { key: 'shiftCEff', header: 'Shift C Eff (%)', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
-                    { key: 'averageMeter', header: 'Average Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-                    { key: 'averageEfficiency', header: 'Average Eff (%)', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
+                    
+                    // Shift A
+                    { key: 'varietyPickA', header: 'A: Variety', render: (v) => <span className="text-[10px] uppercase font-medium">{String(v)}</span> },
+                    { key: 'shiftAMeter', header: 'A: Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                    { key: 'shiftAEff', header: 'A: Eff', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
+                    
+                    // Shift B
+                    { key: 'varietyPickB', header: 'B: Variety', render: (v) => <span className="text-[10px] uppercase font-medium">{String(v)}</span> },
+                    { key: 'shiftBMeter', header: 'B: Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                    { key: 'shiftBEff', header: 'B: Eff', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
+                    
+                    // Shift C
+                    { key: 'varietyPickC', header: 'C: Variety', render: (v) => <span className="text-[10px] uppercase font-medium">{String(v)}</span> },
+                    { key: 'shiftCMeter', header: 'C: Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                    { key: 'shiftCEff', header: 'C: Eff', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
+                    
+                    { key: 'averageMeter', header: 'Avg Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
+                    { key: 'averageEfficiency', header: 'Avg Eff', align: 'right', render: (v) => `${Number(v || 0).toFixed(2)}%` },
                   ]}
                   keyField="loomNo"
                   pageSize={100}
@@ -326,6 +384,13 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
           </div>
 
           <div className="hidden print:block space-y-6">
+            <div className="flex items-center gap-4 text-[7pt] font-bold uppercase mb-4 py-2 border-y border-black">
+              <span>RPM found as :</span>
+              <span>Shift:A - {shiftRPMs.a.toFixed(2)}</span>
+              <span>Shift:B - {shiftRPMs.b.toFixed(2)}</span>
+              <span>Shift:C - {shiftRPMs.c.toFixed(2)}</span>
+            </div>
+            
             {groupedData.map((group) => (
               <div key={group.groupName} className="space-y-2">
                 <h3 className="text-xs font-bold uppercase border-b border-black pb-1">
@@ -333,44 +398,59 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
                 </h3>
                 <table className="print-table print-text">
                   <thead>
+                    <tr className="bg-gray-100 font-bold uppercase text-center">
+                      <th rowSpan={2} className="w-8">Sr No.</th>
+                      <th rowSpan={2} className="w-16">Loom No</th>
+                      <th colSpan={3} className="border-b">Shift A</th>
+                      <th colSpan={3} className="border-b">Shift B</th>
+                      <th colSpan={3} className="border-b">Shift C</th>
+                      <th colSpan={2} className="border-b">Average</th>
+                    </tr>
                     <tr className="bg-gray-100 font-bold uppercase">
-                      <th className="text-center w-8">Sr No.</th>
-                      <th className="text-left w-16">Loom No</th>
-                      <th className="text-left w-24">Variety/Pick</th>
-                      <th className="text-right w-16">Shift A Meter</th>
-                      <th className="text-right w-16">Shift B Meter</th>
-                      <th className="text-right w-16">Shift C Meter</th>
-                      <th className="text-right w-16">Shift A Eff (%)</th>
-                      <th className="text-right w-16">Shift B Eff (%)</th>
-                      <th className="text-right w-16">Shift C Eff (%)</th>
-                      <th className="text-right w-20">Average Meter</th>
-                      <th className="text-right w-20">Average Eff (%)</th>
+                      <th className="w-24">Variety/Pick</th>
+                      <th className="w-16">Meter</th>
+                      <th className="w-16">Eff (%)</th>
+                      <th className="w-24">Variety/Pick</th>
+                      <th className="w-16">Meter</th>
+                      <th className="w-16">Eff (%)</th>
+                      <th className="w-24">Variety/Pick</th>
+                      <th className="w-16">Meter</th>
+                      <th className="w-16">Eff (%)</th>
+                      <th className="w-20">Meter</th>
+                      <th className="w-20">Eff (%)</th>
                     </tr>
                   </thead>
                   <tbody>
                     {group.looms.map((row, index) => (
                       <tr key={row.loomNo + index.toString()}>
                         <td className="text-center">{index + 1}</td>
-                        <td>{row.loomNo}</td>
-                        <td>{row.varietyPick}</td>
+                        <td className="font-bold">{row.loomNo}</td>
+                        <td className="text-[7pt] uppercase">{row.varietyPickA}</td>
                         <td className="text-right">{Number(row.shiftAMeter || 0).toLocaleString()}</td>
-                        <td className="text-right">{Number(row.shiftBMeter || 0).toLocaleString()}</td>
-                        <td className="text-right">{Number(row.shiftCMeter || 0).toLocaleString()}</td>
                         <td className="text-right">{Number(row.shiftAEff || 0).toFixed(2)}%</td>
+                        <td className="text-[7pt] uppercase">{row.varietyPickB}</td>
+                        <td className="text-right">{Number(row.shiftBMeter || 0).toLocaleString()}</td>
                         <td className="text-right">{Number(row.shiftBEff || 0).toFixed(2)}%</td>
+                        <td className="text-[7pt] uppercase">{row.varietyPickC}</td>
+                        <td className="text-right">{Number(row.shiftCMeter || 0).toLocaleString()}</td>
                         <td className="text-right">{Number(row.shiftCEff || 0).toFixed(2)}%</td>
                         <td className="text-right font-bold">{Number(row.averageMeter || 0).toLocaleString()}</td>
                         <td className="text-right font-bold">{Number(row.averageEfficiency || 0).toFixed(2)}%</td>
                       </tr>
                     ))}
                     <tr className="bg-gray-50 font-bold">
-                        <td colSpan={3} className="text-right uppercase">Group Sub-Total:</td>
-                        <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftAMeter, 0).toLocaleString()}</td>
-                        <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftBMeter, 0).toLocaleString()}</td>
-                        <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftCMeter, 0).toLocaleString()}</td>
-                        <td colSpan={3}></td>
-                        <td className="text-right">{group.looms.reduce((acc, l) => acc + l.averageMeter, 0).toLocaleString()}</td>
-                        <td className="text-right">{(group.looms.reduce((acc, l) => acc + l.averageEfficiency, 0) / group.looms.length).toFixed(2)}%</td>
+                      <td colSpan={2} className="text-right uppercase">Group Sub-Total:</td>
+                      <td></td>
+                      <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftAMeter, 0).toLocaleString()}</td>
+                      <td></td>
+                      <td></td>
+                      <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftBMeter, 0).toLocaleString()}</td>
+                      <td></td>
+                      <td></td>
+                      <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftCMeter, 0).toLocaleString()}</td>
+                      <td></td>
+                      <td className="text-right">{group.looms.reduce((acc, l) => acc + l.averageMeter, 0).toLocaleString()}</td>
+                      <td className="text-right">{(group.looms.reduce((acc, l) => acc + l.averageEfficiency, 0) / group.looms.length).toFixed(2)}%</td>
                     </tr>
                   </tbody>
                 </table>
