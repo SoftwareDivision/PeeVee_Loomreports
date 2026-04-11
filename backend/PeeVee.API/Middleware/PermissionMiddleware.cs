@@ -46,10 +46,17 @@ namespace PeeVee.API.Middleware
             }
 
             var user = await dbContext.Users.FindAsync(userId);
-            if (user == null || user.RoleId == null)
+            if (user == null)
+            {
+                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                 await context.Response.WriteAsync($"Auth Error: User ID {userId} not found in DB. Your session may be stale. Please log in again.");
+                 return;
+            }
+
+            if (user.RoleId == null)
             {
                  context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                 await context.Response.WriteAsync($"Permission Error: User ID {userId} not found in DB or has no Role.");
+                 await context.Response.WriteAsync($"Permission Error: User ID {userId} has no assigned Role.");
                  return;
             }
 

@@ -103,6 +103,10 @@ namespace PeeVee.API.Controllers
             if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
                 return Unauthorized();
 
+            // Verify user still exists in DB (handle stale tokens/DB resets)
+            if (!await _context.Users.AnyAsync(u => u.Id == userId))
+                return Unauthorized("User account no longer exists in database. Please log in again.");
+
             var log = new UserLog
             {
                 UserId = userId,
