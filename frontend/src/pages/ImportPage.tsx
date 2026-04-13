@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import * as XLSX from 'xlsx';
 import { motion } from 'framer-motion';
 import { ExcelUpload } from '@/components/import/ExcelUpload';
 import { GlassCard } from '@/components/ui/glass-card';
@@ -157,6 +158,61 @@ export default function ImportPage() {
     setEditForm({ ...editForm, [field]: value });
   };
 
+  const handleExportExcel = () => {
+    try {
+      if (filteredProductions.length === 0) {
+        toast.error('No data available to export');
+        return;
+      }
+
+      // Format data for Excel with proper headings
+      const exportData = filteredProductions.map(prod => ({
+        'Loom No': prod.loomNo,
+        'Shift': prod.shiftName,
+        'Sort No': prod.sortNo || '',
+        'RPM': prod.rpm || 0,
+        'Efficiency (%)': prod.efficiency ? Number(prod.efficiency.toFixed(2)) : 0,
+        'Prod (Mtrs)': prod.productionMeters ? Number(prod.productionMeters.toFixed(2)) : 0,
+        'Picks': prod.productionPick || 0,
+        'EPI': prod.epi || '',
+        'PPI': prod.ppi || ''
+      }));
+
+      // Create Worksheet
+      const ws = XLSX.utils.json_to_sheet(exportData);
+      
+      // Set column widths for better readability
+      const wscols = [
+        { wch: 10 }, // Loom No
+        { wch: 8 },  // Shift
+        { wch: 15 }, // Sort No
+        { wch: 10 }, // RPM
+        { wch: 15 }, // Efficiency (%)
+        { wch: 15 }, // Prod (Mtrs)
+        { wch: 15 }, // Picks
+        { wch: 8 },  // EPI
+        { wch: 8 }   // PPI
+      ];
+      ws['!cols'] = wscols;
+
+      // Create Workbook
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Production Data');
+
+      // Generate filename based on filters
+      const dateStr = dateFilter;
+      const shiftStr = shiftFilter === 'all' ? 'AllShifts' : `Shift_${shiftFilter}`;
+      const fileName = `Production_Data_${dateStr}_${shiftStr}.xlsx`;
+
+      // Trigger download
+      XLSX.writeFile(wb, fileName);
+      toast.success('Excel file exported successfully');
+    } catch (error) {
+      console.error('Export error:', error);
+      toast.error('Failed to export Excel file');
+    }
+  };
+
   // Client-side Filtering Logic
   const filteredProductions = productions.filter(prod => {
     return Object.entries(columnFilters).every(([key, value]) => {
@@ -263,6 +319,18 @@ export default function ImportPage() {
                       title="Delete all records for this date and shift"
                     >
                       <Trash2 className="h-4 w-4" />
+                    </Button>
+
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="h-9 px-3 border-primary/30 hover:bg-primary/10 text-primary" 
+                      onClick={handleExportExcel}
+                      disabled={loading || filteredProductions.length === 0}
+                      title="Export current filtered data to Excel"
+                    >
+                      <FileSpreadsheet className="h-4 w-4 mr-2" />
+                      Export Excel
                     </Button>
                   </div>
                 </div>
