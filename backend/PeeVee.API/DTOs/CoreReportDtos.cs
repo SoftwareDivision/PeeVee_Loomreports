@@ -74,6 +74,8 @@ namespace PeeVee.API.DTOs
 
     public class PlantAvgDto
     {
+        public MetricPairDto AverageEfficiency { get; set; } = new();
+        public MetricPairDto TotalMeters { get; set; } = new();
         public MetricPairDto AvgPick { get; set; } = new();
         public MetricPairDto AvgEPI { get; set; } = new();
         public MetricPairDto AvgRPM { get; set; } = new();

@@ -41,6 +41,14 @@ namespace PeeVee.API.DTOs
         public decimal CalculatedProduction { get; set; }
         public decimal Efficiency { get; set; }
         
+        // MTD / Up-to-Date fields
+        public decimal MtdAvgRPM { get; set; }
+        public decimal MtdActualProduction { get; set; }
+        public decimal MtdAvgEPI { get; set; }
+        public decimal MtdAvgPPI { get; set; }
+        public decimal MtdCalculatedProduction { get; set; }
+        public decimal MtdEfficiency { get; set; }
+        
         // Step-by-Step Breakdown
         public List<CalculationStepDto> Steps { get; set; } = new();
         

@@ -22,10 +22,16 @@ namespace PeeVee.API.Controllers
 
             var loomGroups = await _context.LoomGroups.ToListAsync();
             
-            // Production Data (DailyProduction)
+            // Fetch Production Data (DailyProduction)
+            var startOfMonth = new DateOnly(targetDate.Year, targetDate.Month, 1);
+            
             var prodQuery = _context.DailyProduction.Where(p => p.ProductionDate == targetDate);
             if (targetShift != "All") prodQuery = prodQuery.Where(p => p.ShiftName == targetShift);
             var prodData = await prodQuery.ToListAsync();
+
+            var mtdProdData = await _context.DailyProduction
+                .Where(p => p.ProductionDate >= startOfMonth && p.ProductionDate <= targetDate)
+                .ToListAsync();
 
             // Fetch Formulas
             var formulaNames = new[] { "CalculatedProduction", "Efficiency", "TotalPick" };
@@ -55,7 +61,17 @@ namespace PeeVee.API.Controllers
                 .Where(x => x.GroupName != "Unassigned")
                 .ToList();
 
-            var groupsInProd = prodWithGroup.Select(x => x.GroupName).Distinct().OrderBy(g => g).ToList();
+            var mtdWithGroup = mtdProdData
+                .Select(p => {
+                    var loomNo = int.TryParse(p.LoomNo, out var n) ? n : -1;
+                    var groupInfo = groupLookup.Values.FirstOrDefault(g => g.LoomNos.Contains(loomNo));
+                    return new { Prod = p, GroupName = groupInfo.GroupName ?? "Unassigned", TotalLooms = groupInfo.TotalLooms };
+                })
+                .Where(x => x.GroupName != "Unassigned")
+                .ToList();
+
+            var groupsInProd = prodWithGroup.Select(x => x.GroupName).Union(mtdWithGroup.Select(x => x.GroupName)).Distinct().OrderBy(g => g).ToList();
+            var groupRawAverages = new Dictionary<string, dynamic>();
 
             foreach (var groupName in groupsInProd)
             {
@@ -73,32 +89,44 @@ namespace PeeVee.API.Controllers
 
                     foreach (var x in shiftRecords)
                     {
+                        var loomNoStr = x.Prod.LoomNo;
+                        var mtdLoomRecords = mtdWithGroup.Where(m => m.Prod.LoomNo == loomNoStr).Select(m => m.Prod).ToList();
+                        var mtdRunningLoomRecords = mtdLoomRecords.Where(m => (m.ProductionMeters ?? 0) > 0).ToList();
+
                         var loomDetail = new TestingGroupDetailDto
                         {
                             GroupName = groupName,
                             Date = targetDate,
                             Shift = s,
-                            LoomNo = x.Prod.LoomNo,
+                            LoomNo = loomNoStr,
                             SortNo = x.Prod.SortNo ?? "",
                             TotalLooms = 1,
                             RunningLooms = (x.Prod.ProductionMeters ?? 0) > 0 ? 1 : 0,
                             AvgRPM = (decimal)(x.Prod.RPM ?? 0),
                             ActualProduction = Math.Round(x.Prod.ProductionMeters ?? 0, 2),
                             AvgEPI = (decimal)(x.Prod.EPI ?? 0),
-                            AvgPPI = (decimal)(x.Prod.PPI ?? 0)
+                            AvgPPI = (decimal)(x.Prod.PPI ?? 0),
+
+                            // MTD Stats
+                            MtdActualProduction = Math.Round(mtdLoomRecords.Sum(m => m.ProductionMeters ?? 0), 2),
+                            MtdAvgRPM = mtdRunningLoomRecords.Any() ? (decimal)Math.Round(mtdRunningLoomRecords.Average(m => (double)(m.RPM ?? 0)), 2) : 0,
+                            MtdAvgEPI = mtdRunningLoomRecords.Any() ? (decimal)Math.Round(mtdRunningLoomRecords.Average(m => (double)(m.EPI ?? 0)), 2) : 0,
+                            MtdAvgPPI = mtdRunningLoomRecords.Any() ? (decimal)Math.Round(mtdRunningLoomRecords.Average(m => (double)(m.PPI ?? 0)), 2) : 0
                         };
 
+                        // Today Calculations
                         if (loomDetail.AvgPPI > 1.25m && loomDetail.RunningLooms > 0)
                         {
+                            double rawCalculatedProductionToday = 0;
                             if (calcProdFormula != null)
                             {
-                                var calcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
+                                rawCalculatedProductionToday = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
                                 {
                                     { "AvgRPM", (double)loomDetail.AvgRPM },
                                     { "LoomCount", 1.0 },
                                     { "AvgPPI", (double)loomDetail.AvgPPI }
                                 });
-                                loomDetail.CalculatedProduction = (decimal)Math.Round(calcProd, 2, MidpointRounding.AwayFromZero);
+                                loomDetail.CalculatedProduction = (decimal)Math.Round(rawCalculatedProductionToday, 2, MidpointRounding.AwayFromZero);
                             }
 
                             if (effFormula != null && loomDetail.CalculatedProduction > 0)
@@ -112,7 +140,7 @@ namespace PeeVee.API.Controllers
 
                             loomDetail.Steps.Add(new CalculationStepDto
                             {
-                                Number = 1, Title = "Loom Capacity (100%)",
+                                Number = 1, Title = "Today Capacity (100%)",
                                 Formula = calcProdFormula?.Expression ?? "(60 * 8 * RPM * 1) / (39.37 * (PPI - 1.25))",
                                 Substitution = GetSubstitutionString(calcProdFormula?.Expression, new Dictionary<string, double> {
                                     { "AvgRPM", (double)loomDetail.AvgRPM },
@@ -122,33 +150,67 @@ namespace PeeVee.API.Controllers
                                 Result = loomDetail.CalculatedProduction.ToString("N2") + " Mtrs",
                                 Description = "Theoretical capacity for this specific loom and shift."
                             });
+                        }
+
+                        // MTD Calculations
+                        if (loomDetail.MtdAvgPPI > 1.25m && mtdRunningLoomRecords.Any())
+                        {
+                            double rawCalculatedProductionMtd = 0;
+                            if (calcProdFormula != null)
+                            {
+                                rawCalculatedProductionMtd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
+                                {
+                                    { "AvgRPM", (double)loomDetail.MtdAvgRPM },
+                                    { "LoomCount", (double)mtdLoomRecords.Count }, // MTD calc uses total shift count? Or just 1? Usually MTD capacity is sum of daily capacities.
+                                    { "AvgPPI", (double)loomDetail.MtdAvgPPI }
+                                });
+                                loomDetail.MtdCalculatedProduction = (decimal)Math.Round(rawCalculatedProductionMtd, 2, MidpointRounding.AwayFromZero);
+                            }
+
+                            if (effFormula != null && loomDetail.MtdCalculatedProduction > 0)
+                            {
+                                loomDetail.MtdEfficiency = (decimal)Math.Round(_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
+                                {
+                                    { "Production", (double)loomDetail.MtdActualProduction },
+                                    { "CalculatedProduction", (double)loomDetail.MtdCalculatedProduction }
+                                }), 2, MidpointRounding.AwayFromZero);
+                            }
 
                             loomDetail.Steps.Add(new CalculationStepDto
                             {
-                                Number = 2, Title = "Loom Efficiency",
-                                Formula = effFormula?.Expression ?? "(Actual / Capacity) * 100",
-                                Substitution = GetSubstitutionString(effFormula?.Expression, new Dictionary<string, double> {
-                                    { "Production", (double)loomDetail.ActualProduction },
-                                    { "CalculatedProduction", (double)loomDetail.CalculatedProduction }
+                                Number = 101, Title = "MTD Capacity (100%)",
+                                Formula = calcProdFormula?.Expression ?? "Sum of Daily Capacities",
+                                Substitution = GetSubstitutionString(calcProdFormula?.Expression, new Dictionary<string, double> {
+                                    { "AvgRPM", (double)loomDetail.MtdAvgRPM },
+                                    { "LoomCount", (double)mtdLoomRecords.Count },
+                                    { "AvgPPI", (double)loomDetail.MtdAvgPPI }
                                 }),
-                                Result = loomDetail.Efficiency.ToString("N2") + "%",
-                                Description = "Performance of this specific loom."
+                                Result = loomDetail.MtdCalculatedProduction.ToString("N2") + " Mtrs",
+                                Description = "MTD theoretical capacity for this loom."
                             });
                         }
+
                         result.LoomDetails.Add(loomDetail);
                     }
+
+                    var mtdGroupShiftRecords = mtdWithGroup.Where(x => x.GroupName == groupName && x.Prod.ShiftName == s).ToList();
+                    var mtdRunningLoomsList = mtdGroupShiftRecords.Where(x => (x.Prod.ProductionMeters ?? 0) > 0).ToList();
 
                     var detail = new TestingGroupDetailDto
                     {
                         GroupName = groupName,
                         Date = targetDate,
                         Shift = s,
-                        LoomNo = "Shift Summary", // Keeping columns as requested
+                        LoomNo = "Shift Summary",
                         SortNo = "Multiple",
                         TotalLooms = groupTotalLooms,
                         RunningLooms = runningLoomsList.Count,
                         AvgRPM = runningLoomsList.Any() ? (decimal)Math.Round(runningLoomsList.Average(x => (double)(x.Prod.RPM ?? 0)), 2) : 0,
-                        ActualProduction = Math.Round(shiftRecords.Sum(x => x.Prod.ProductionMeters ?? 0), 2)
+                        ActualProduction = Math.Round(shiftRecords.Sum(x => x.Prod.ProductionMeters ?? 0), 2),
+
+                        // MTD
+                        MtdActualProduction = Math.Round(mtdGroupShiftRecords.Sum(x => x.Prod.ProductionMeters ?? 0), 2),
+                        MtdAvgRPM = mtdRunningLoomsList.Any() ? (decimal)Math.Round(mtdRunningLoomsList.Average(x => (double)(x.Prod.RPM ?? 0)), 2) : 0
                     };
 
                     detail.Steps.Add(new CalculationStepDto
@@ -160,31 +222,19 @@ namespace PeeVee.API.Controllers
                         Description = "Aggregated all production records for this shift."
                     });
 
-                    detail.Steps.Add(new CalculationStepDto
-                    {
-                        Number = 2, Title = "Running Looms & Avg RPM", 
-                        Formula = "Count(ProductionMeters > 0)", 
-                        Substitution = $"Found {detail.RunningLooms} running looms", 
-                        Result = $"Avg RPM: {detail.AvgRPM}",
-                        Description = "Identified actively running looms and their average speed."
-                    });
-
-                    // EPI / PPI directly from DailyProduction for running looms
+                    // Today Average Settings
                     decimal totalEpi = runningLoomsList.Sum(l => l.Prod.EPI ?? 0);
                     decimal totalPpi = runningLoomsList.Sum(l => l.Prod.PPI ?? 0);
                     int statusCount = runningLoomsList.Count(l => (l.Prod.EPI ?? 0) > 0 || (l.Prod.PPI ?? 0) > 0);
-
                     detail.AvgEPI = statusCount > 0 ? Math.Round(totalEpi / statusCount, 2) : 0;
                     detail.AvgPPI = statusCount > 0 ? Math.Round(totalPpi / statusCount, 2) : 0;
 
-                    detail.Steps.Add(new CalculationStepDto
-                    {
-                        Number = 3, Title = "Average Settings (EPI/PPI)",
-                        Formula = "Sum(Running Looms Settings) / Count",
-                        Substitution = $"Sum PPI: {totalPpi} / {statusCount} looms",
-                        Result = $"Avg PPI: {detail.AvgPPI}",
-                        Description = "The average Pick density for the running looms in this shift."
-                    });
+                    // MTD Average Settings
+                    decimal mtdTotalEpi = mtdRunningLoomsList.Sum(l => l.Prod.EPI ?? 0);
+                    decimal mtdTotalPpi = mtdRunningLoomsList.Sum(l => l.Prod.PPI ?? 0);
+                    int mtdStatusCount = mtdRunningLoomsList.Count(l => (l.Prod.EPI ?? 0) > 0 || (l.Prod.PPI ?? 0) > 0);
+                    detail.MtdAvgEPI = mtdStatusCount > 0 ? Math.Round(mtdTotalEpi / mtdStatusCount, 2) : 0;
+                    detail.MtdAvgPPI = mtdStatusCount > 0 ? Math.Round(mtdTotalPpi / mtdStatusCount, 2) : 0;
 
                     if (detail.AvgPPI > 1.25m && detail.RunningLooms > 0)
                     {
@@ -199,50 +249,39 @@ namespace PeeVee.API.Controllers
                             detail.CalculatedProduction = (decimal)Math.Round(calcProd, 2, MidpointRounding.AwayFromZero);
                         }
 
-                        detail.Steps.Add(new CalculationStepDto
-                        {
-                            Number = 4, Title = "Theoretical Capacity (100%)",
-                            Formula = calcProdFormula?.Expression ?? "(60 * 8 * AvgRPM * RunningLoomCount) / (39.37 * (AvgPPI - 1.25))",
-                            Substitution = GetSubstitutionString(calcProdFormula?.Expression, new Dictionary<string, double> {
-                                { "AvgRPM", (double)detail.AvgRPM },
-                                { "LoomCount", (double)detail.RunningLooms },
-                                { "AvgPPI", (double)detail.AvgPPI }
-                            }),
-                            Result = detail.CalculatedProduction.ToString("N2") + " Meters",
-                            Description = "Shift-wise capacity based purely on the averages calculated above."
-                        });
-
                         if (detail.CalculatedProduction > 0)
                         {
-                            if (effFormula != null)
+                            detail.Efficiency = (decimal)Math.Round(_formulaService.Evaluate(effFormula?.Expression ?? "(Production/CalculatedProduction)*100", new Dictionary<string, double>
                             {
-                                detail.Efficiency = (decimal)Math.Round(_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
-                                {
-                                    { "Production", (double)detail.ActualProduction },
-                                    { "CalculatedProduction", (double)detail.CalculatedProduction }
-                                }), 2, MidpointRounding.AwayFromZero);
-                            }
-                            else
-                            {
-                                detail.Efficiency = Math.Round((detail.ActualProduction / detail.CalculatedProduction) * 100, 2, MidpointRounding.AwayFromZero);
-                            }
-
-                            detail.Steps.Add(new CalculationStepDto
-                            {
-                                Number = 5, Title = "Shift Efficiency",
-                                Formula = effFormula?.Expression ?? "(Actual Meters / Theoretical Capacity) * 100",
-                                Substitution = GetSubstitutionString(effFormula?.Expression, new Dictionary<string, double> {
-                                    { "Production", (double)detail.ActualProduction },
-                                    { "CalculatedProduction", (double)detail.CalculatedProduction }
-                                }),
-                                Result = detail.Efficiency.ToString("N2") + "%",
-                                Description = "Final aggregated efficiency for this specific shift."
-                            });
+                                { "Production", (double)detail.ActualProduction },
+                                { "CalculatedProduction", (double)detail.CalculatedProduction }
+                            }), 2, MidpointRounding.AwayFromZero);
                         }
                     }
-                    else
+
+                    if (detail.MtdAvgPPI > 1.25m && mtdRunningLoomsList.Any())
                     {
-                        detail.Validations.Add(new ValidationMessageDto { Type = "Error", Message = $"Unable to calculate capacity. AvgPPI: {detail.AvgPPI}, Running Looms: {detail.RunningLooms}." });
+                        if (calcProdFormula != null)
+                        {
+                            // Shift-wise MTD Calc Prod is the sum of daily calc prods, 
+                            // but for testing display we show the aggregate calculation.
+                            var mtdCalcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
+                            {
+                                { "AvgRPM", (double)detail.MtdAvgRPM },
+                                { "LoomCount", (double)mtdGroupShiftRecords.Count },
+                                { "AvgPPI", (double)detail.MtdAvgPPI }
+                            });
+                            detail.MtdCalculatedProduction = (decimal)Math.Round(mtdCalcProd, 2, MidpointRounding.AwayFromZero);
+                        }
+
+                        if (detail.MtdCalculatedProduction > 0)
+                        {
+                            detail.MtdEfficiency = (decimal)Math.Round(_formulaService.Evaluate(effFormula?.Expression ?? "(Production/CalculatedProduction)*100", new Dictionary<string, double>
+                            {
+                                { "Production", (double)detail.MtdActualProduction },
+                                { "CalculatedProduction", (double)detail.MtdCalculatedProduction }
+                            }), 2, MidpointRounding.AwayFromZero);
+                        }
                     }
 
                     shiftDetails.Add(detail);
@@ -266,7 +305,15 @@ namespace PeeVee.API.Controllers
                         AvgEPI = Math.Round(shiftDetails.Average(sd => sd.AvgEPI), 2),
                         AvgPPI = Math.Round(shiftDetails.Average(sd => sd.AvgPPI), 2),
                         CalculatedProduction = Math.Round(shiftDetails.Sum(sd => sd.CalculatedProduction), 2),
-                        Efficiency = Math.Round(shiftDetails.Average(sd => sd.Efficiency), 2)
+                        Efficiency = Math.Round(shiftDetails.Average(sd => sd.Efficiency), 2),
+
+                        // MTD
+                        MtdActualProduction = Math.Round(shiftDetails.Sum(sd => sd.MtdActualProduction), 2),
+                        MtdAvgRPM = Math.Round(shiftDetails.Average(sd => sd.MtdAvgRPM), 2),
+                        MtdAvgEPI = Math.Round(shiftDetails.Average(sd => sd.MtdAvgEPI), 2),
+                        MtdAvgPPI = Math.Round(shiftDetails.Average(sd => sd.MtdAvgPPI), 2),
+                        MtdCalculatedProduction = Math.Round(shiftDetails.Sum(sd => sd.MtdCalculatedProduction), 2),
+                        MtdEfficiency = Math.Round(shiftDetails.Average(sd => sd.MtdEfficiency), 2)
                     };
 
                     groupAvgDetail.Steps.Add(new CalculationStepDto
@@ -278,28 +325,100 @@ namespace PeeVee.API.Controllers
                         Description = "The overall group efficiency is the mathematical average of the calculated shift efficiencies."
                     });
 
+                    // Raw averages for plant weighting
+                    groupRawAverages.Add(groupName, new { 
+                        rawAvgPickToday = (double)shiftDetails.Average(sd => sd.AvgPPI),
+                        rawAvgEpiToday = (double)shiftDetails.Average(sd => sd.AvgEPI),
+                        rawAvgRpmToday = (double)shiftDetails.Average(sd => sd.AvgRPM),
+                        rawMtdPick = (double)shiftDetails.Average(sd => sd.MtdAvgPPI),
+                        rawMtdEpi = (double)shiftDetails.Average(sd => sd.MtdAvgEPI),
+                        rawMtdRpm = (double)shiftDetails.Average(sd => sd.MtdAvgRPM)
+                    });
+
                     result.Groups.Add(groupAvgDetail);
                 }
             }
             
+            // --- NEW: Calculate Shift Summaries for Global Average ---
+            foreach (var s in new[] { "A", "B", "C" })
+            {
+                var sDetails = result.Groups.Where(d => d.Shift == s).ToList();
+                if (!sDetails.Any()) continue;
+
+                var sActualToday = sDetails.Sum(d => d.ActualProduction);
+                var sActualMtd = sDetails.Sum(d => d.MtdActualProduction);
+                var sRunningLooms = sDetails.Sum(d => d.RunningLooms);
+
+                // Shift Aggregate Efficiency - Weighted by Running Looms
+                var sWeightedEffRaw = sDetails.Sum(d => d.RunningLooms * d.Efficiency);
+                var sEffToday = sRunningLooms > 0 ? Math.Round(sWeightedEffRaw / sRunningLooms, 2, MidpointRounding.AwayFromZero) : 0m;
+
+                var sWeightedEffMtdRaw = sDetails.Sum(d => d.RunningLooms * d.MtdEfficiency);
+                var sEffMtd = sRunningLooms > 0 ? Math.Round(sWeightedEffMtdRaw / sRunningLooms, 2, MidpointRounding.AwayFromZero) : 0m;
+
+                var shiftSummary = new TestingGroupDetailDto
+                {
+                    GroupName = "Plant Total",
+                    Shift = s,
+                    LoomNo = "Shift Summary",
+                    ActualProduction = sActualToday,
+                    MtdActualProduction = sActualMtd,
+                    Efficiency = sEffToday,
+                    MtdEfficiency = sEffMtd
+                };
+
+                // Detailed Steps for Shift Summary
+                shiftSummary.Steps.Add(new CalculationStepDto { 
+                    Number = 1, Title = $"Shift {s} Total Production (Today)", 
+                    Formula = "Sum(Group Production)", 
+                    Substitution = string.Join(" + ", sDetails.Select(d => d.ActualProduction.ToString("N2"))), 
+                    Result = sActualToday.ToString("N2") 
+                });
+                shiftSummary.Steps.Add(new CalculationStepDto { 
+                    Number = 2, Title = $"Shift {s} Weighted Efficiency (Today)", 
+                    Formula = "Σ(Group Runs * Group Eff) / Σ(Total Runs)", 
+                    Substitution = sRunningLooms > 0 ? "(" + string.Join(" + ", sDetails.Select(d => $"({d.RunningLooms} * {d.Efficiency})")) + ") / " + sRunningLooms : "N/A", 
+                    Result = sEffToday.ToString("N2") + "%" 
+                });
+                shiftSummary.Steps.Add(new CalculationStepDto { 
+                    Number = 101, Title = $"Shift {s} Total Production (MTD)", 
+                    Formula = "Sum(Group MTD Production)", 
+                    Substitution = string.Join(" + ", sDetails.Select(d => d.MtdActualProduction.ToString("N2"))), 
+                    Result = sActualMtd.ToString("N2") 
+                });
+                shiftSummary.Steps.Add(new CalculationStepDto { 
+                    Number = 102, Title = $"Shift {s} Weighted Efficiency (MTD)", 
+                    Formula = "Σ(Group Runs * Group MTD Eff) / Σ(Total Runs)", 
+                    Substitution = sRunningLooms > 0 ? "(" + string.Join(" + ", sDetails.Select(d => $"({d.RunningLooms} * {d.MtdEfficiency})")) + ") / " + sRunningLooms : "N/A", 
+                    Result = sEffMtd.ToString("N2") + "%" 
+                });
+
+                result.ShiftSummaries.Add(shiftSummary);
+            }
+
             // --- NEW: Calculate Plant Averages Audit ---
             var groupAverages = result.Groups.Where(g => g.Shift == "All").ToList();
             if (groupAverages.Any())
             {
                 var pActualProd = groupAverages.Sum(g => g.ActualProduction);
-                var pCalcProd = groupAverages.Sum(g => g.CalculatedProduction);
+                var pMtdActualProd = groupAverages.Sum(g => g.MtdActualProduction);
                 var plantTotalRun = groupAverages.Sum(g => g.RunningLooms);
 
-                // Weighted Parameters based on Total 3-Shift Loom Run
-                var pAvgRPM = plantTotalRun > 0 ? Math.Round(groupAverages.Sum(g => g.RunningLooms * g.AvgRPM) / plantTotalRun, 2) : 0;
-                var pAvgPPIWeighted = plantTotalRun > 0 ? Math.Round(groupAverages.Sum(g => g.RunningLooms * g.AvgPPI) / plantTotalRun, 2) : 0;
-                var pAvgEPI = plantTotalRun > 0 ? Math.Round(groupAverages.Sum(g => g.RunningLooms * g.AvgEPI) / plantTotalRun, 2) : 0;
+                // Weighted Parameters using high precision raw values
+                var pAvgRPM = plantTotalRun > 0 ? (decimal)Math.Round(result.Groups.Where(g => g.Shift == "All" && g.LoomNo == "Group Average").Sum(g => (decimal)g.RunningLooms * (decimal)groupRawAverages[g.GroupName].rawAvgRpmToday) / plantTotalRun, 2) : 0;
+                var pAvgPPIWeighted = plantTotalRun > 0 ? (decimal)Math.Round(result.Groups.Where(g => g.Shift == "All" && g.LoomNo == "Group Average").Sum(g => (decimal)g.RunningLooms * (decimal)groupRawAverages[g.GroupName].rawAvgPickToday) / plantTotalRun, 2) : 0;
+                var pAvgEPI = plantTotalRun > 0 ? (decimal)Math.Round(result.Groups.Where(g => g.Shift == "All" && g.LoomNo == "Group Average").Sum(g => (decimal)g.RunningLooms * (decimal)groupRawAverages[g.GroupName].rawAvgEpiToday) / plantTotalRun, 2) : 0;
+
+                var pMtdAvgRPM = plantTotalRun > 0 ? (decimal)Math.Round(result.Groups.Where(g => g.Shift == "All" && g.LoomNo == "Group Average").Sum(g => (decimal)g.RunningLooms * (decimal)groupRawAverages[g.GroupName].rawMtdRpm) / plantTotalRun, 2) : 0;
+                var pMtdAvgPPI = plantTotalRun > 0 ? (decimal)Math.Round(result.Groups.Where(g => g.Shift == "All" && g.LoomNo == "Group Average").Sum(g => (decimal)g.RunningLooms * (decimal)groupRawAverages[g.GroupName].rawMtdPick) / plantTotalRun, 2) : 0;
 
                 // User Request: Total Pick logic remains simple average
                 var pSimpleAvgPPI = groupAverages.Any() ? Math.Round(groupAverages.Average(g => (double)g.AvgPPI), 2) : 0;
+                var pMtdSimpleAvgPPI = groupAverages.Any() ? Math.Round(groupAverages.Average(g => (double)g.MtdAvgPPI), 2) : 0;
 
                 // Grand Plant Efficiency: Average of the 3 shifts (A+B+C)/3 as per verification sheet
                 var pEff = result.ShiftSummaries.Any() ? Math.Round(result.ShiftSummaries.Average(s => s.Efficiency), 2) : 0m;
+                var pMtdEff = result.ShiftSummaries.Any() ? Math.Round(result.ShiftSummaries.Average(s => s.MtdEfficiency), 2) : 0m;
 
                 var plantAvg = new TestingGroupDetailDto
                 {
@@ -308,33 +427,15 @@ namespace PeeVee.API.Controllers
                     LoomNo = "Plant Average",
                     ActualProduction = pActualProd,
                     AvgRPM = pAvgRPM,
-                    AvgPPI = pAvgPPIWeighted,
+                    AvgPPI = (decimal)pAvgPPIWeighted,
                     AvgEPI = pAvgEPI,
-                    CalculatedProduction = pCalcProd,
-                    Efficiency = pEff
+                    Efficiency = pEff,
+
+                    MtdActualProduction = pMtdActualProd,
+                    MtdAvgRPM = pMtdAvgRPM,
+                    MtdAvgPPI = (decimal)pMtdAvgPPI,
+                    MtdEfficiency = pMtdEff
                 };
-
-                // Truncate plant parameter substitutions
-                var rpmSubs = groupAverages.Select(g => $"({g.RunningLooms} * {g.AvgRPM})").ToList();
-                var ppiSubs = groupAverages.Select(g => $"({g.RunningLooms} * {g.AvgPPI})").ToList();
-
-                plantAvg.Steps.Add(new CalculationStepDto
-                {
-                    Number = 1, Title = "Plant Weighted RPM",
-                    Formula = "Σ(3-Shift Run * Group RPM) / Σ(Total Run)",
-                    Substitution = (rpmSubs.Count > 6 ? string.Join(" + ", rpmSubs.Take(6)) + " + ..." : string.Join(" + ", rpmSubs)) + $" / {plantTotalRun}",
-                    Result = plantAvg.AvgRPM.ToString("N2"),
-                    Description = "Weighted machine speed based on the total production volume contribution of each group."
-                });
-
-                plantAvg.Steps.Add(new CalculationStepDto
-                {
-                    Number = 2, Title = "Plant Weighted PPI",
-                    Formula = "Σ(3-Shift Run * Group PPI) / Σ(Total Run)",
-                    Substitution = (ppiSubs.Count > 6 ? string.Join(" + ", ppiSubs.Take(6)) + " + ..." : string.Join(" + ", ppiSubs)) + $" / {plantTotalRun}",
-                    Result = plantAvg.AvgPPI.ToString("N2"),
-                    Description = "Weighted plant-wide pick density average."
-                });
 
                 // Total Pick Calculation: 39.37 * Production * PPI (Simple Avg)
                 double totalPick = 0;
@@ -346,30 +447,63 @@ namespace PeeVee.API.Controllers
                         { "AvgPick", (double)pSimpleAvgPPI }
                     });
                 }
-                else
-                {
-                    totalPick = (double)plantAvg.ActualProduction * 39.37 * (double)pSimpleAvgPPI;
-                }
                 
+                double mtdTotalPick = 0;
+                if (totalPickFormula != null)
+                {
+                    mtdTotalPick = _formulaService.Evaluate(totalPickFormula.Expression, new Dictionary<string, double>
+                    {
+                        { "Production", (double)plantAvg.MtdActualProduction },
+                        { "AvgPick", (double)pMtdSimpleAvgPPI }
+                    });
+                }
+
                 plantAvg.Steps.Add(new CalculationStepDto
                 {
-                    Number = 3, Title = "Plant Total Picks (Simple PPI)",
-                    Formula = totalPickFormula?.Expression ?? "Total Actual Meters * 39.37 * Plant Simple Avg PPI",
-                    Substitution = GetSubstitutionString(totalPickFormula?.Expression, new Dictionary<string, double> {
-                        { "Production", (double)plantAvg.ActualProduction },
-                        { "AvgPick", (double)pSimpleAvgPPI }
-                    }),
-                    Result = totalPick.ToString("N2"),
-                    Description = "Total picks performed today using the arithmetic simple mean of loom pick density."
+                    Number = 1, Title = "Grand Average Efficiency (Today)",
+                    Formula = "(Shift A + Shift B + Shift C) / 3",
+                    Substitution = "(" + string.Join(" + ", result.ShiftSummaries.Select(s => s.Efficiency.ToString("N2"))) + ") / 3",
+                    Result = pEff.ToString("N2") + "%"
                 });
 
                 plantAvg.Steps.Add(new CalculationStepDto
                 {
-                    Number = 4, Title = "Grand Average Efficiency",
-                    Formula = "(Shift A + Shift B + Shift C) / 3",
-                    Substitution = "(" + string.Join(" + ", result.ShiftSummaries.Select(s => s.Efficiency.ToString("N2"))) + ") / 3",
-                    Result = plantAvg.Efficiency.ToString("N2") + "%",
-                    Description = "The overall daily performance is the average of the three shifts."
+                    Number = 2, Title = "Plant Weighted RPM (Today)",
+                    Formula = "Σ(Group Runs * Group RPM) / Σ(Total Run)",
+                    Substitution = plantTotalRun > 0 ? "(" + string.Join(" + ", result.Groups.Where(g => g.Shift == "All" && g.LoomNo == "Group Average").Select(g => $"({g.RunningLooms} * {((double)groupRawAverages[g.GroupName].rawAvgRpmToday).ToString("N2")})")) + ") / " + plantTotalRun : "N/A",
+                    Result = pAvgRPM.ToString("N2")
+                });
+
+                plantAvg.Steps.Add(new CalculationStepDto
+                {
+                    Number = 3, Title = "Plant Total Picks (Today)",
+                    Formula = totalPickFormula?.Expression ?? "Production * 39.37 * Simple Avg PPI",
+                    Substitution = $"{pActualProd:N2} * 39.37 * {pSimpleAvgPPI:N2}",
+                    Result = totalPick.ToString("N2")
+                });
+
+                plantAvg.Steps.Add(new CalculationStepDto
+                {
+                    Number = 101, Title = "Grand Average Efficiency (MTD)",
+                    Formula = "(Shift A MTD + B MTD + C MTD) / 3",
+                    Substitution = "(" + string.Join(" + ", result.ShiftSummaries.Select(s => s.MtdEfficiency.ToString("N2"))) + ") / 3",
+                    Result = pMtdEff.ToString("N2") + "%"
+                });
+
+                plantAvg.Steps.Add(new CalculationStepDto
+                {
+                    Number = 102, Title = "Plant Weighted RPM (MTD)",
+                    Formula = "Σ(Group Runs * Group MTD RPM) / Σ(Total Run)",
+                    Substitution = plantTotalRun > 0 ? "(" + string.Join(" + ", result.Groups.Where(g => g.Shift == "All" && g.LoomNo == "Group Average").Select(g => $"({g.RunningLooms} * {((double)groupRawAverages[g.GroupName].rawMtdRpm).ToString("N2")})")) + ") / " + plantTotalRun : "N/A",
+                    Result = pMtdAvgRPM.ToString("N2")
+                });
+
+                plantAvg.Steps.Add(new CalculationStepDto
+                {
+                    Number = 103, Title = "Plant Total Picks (MTD)",
+                    Formula = totalPickFormula?.Expression ?? "MtdProduction * 39.37 * Mtd Simple Avg PPI",
+                    Substitution = $"{pMtdActualProd:N2} * 39.37 * {pMtdSimpleAvgPPI:N2}",
+                    Result = mtdTotalPick.ToString("N2")
                 });
 
                 result.PlantAverages.Add(plantAvg);

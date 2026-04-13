@@ -193,7 +193,7 @@ namespace PeeVee.API.Controllers
                     sCalcMtd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double> { { "AvgRPM", sRpmMtd }, { "LoomCount", (double)sMtd.Count }, { "AvgPPI", sPickMtd } });
 
                 var sEffMtd = 0m;
-                if (sCalcMtd > 0)
+                if (sCalcMtd > 0 && effFormula != null)
                     sEffMtd = Math.Round((decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double> { { "Production", (double)data.ActualMtd }, { "CalculatedProduction", sCalcMtd } }), 2, MidpointRounding.AwayFromZero);
 
                 shiftPerformance.Add(new ShiftPerformanceDto
@@ -207,7 +207,9 @@ namespace PeeVee.API.Controllers
                 });
             }
 
+            // Calculate Global Plant Efficiency for Dashboard Header (Simple Average of Shifts)
             var todayOverallEff = shiftPerformance.Any() ? Math.Round(shiftPerformance.Average(s => s.TodayEfficiency), 2, MidpointRounding.AwayFromZero) : 0m;
+            var mtdOverallEff = shiftPerformance.Any() ? Math.Round(shiftPerformance.Average(s => s.MtdEfficiency), 2, MidpointRounding.AwayFromZero) : 0m;
 
             var majorDetentionList = new List<MajorDetentionDto>();
             var reasons = new[] { "ReedChange", "Electrical", "Maintenance", "Other" };
