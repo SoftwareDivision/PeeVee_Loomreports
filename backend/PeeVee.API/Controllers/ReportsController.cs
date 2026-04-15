@@ -218,6 +218,10 @@ namespace PeeVee.API.Controllers
                     .Where(r => r.IsActive).ToDictionaryAsync(r => r.Id, r => r);
 
                 var majDetTodayTop = await _context.MajorDetentionEntries.Where(d => d.Date == targetDate).ToListAsync();
+                // Pre-fetch all MTD detentions once – reused by daily efficiency accumulation loop below
+                var majDetMtdAll = await _context.MajorDetentionEntries
+                    .Where(d => d.Date >= startOfMonth && d.Date <= targetDate)
+                    .ToListAsync();
                 
                 var additionalInfo = await _context.ReportAdditionalInfo
                     .Where(a => a.Date == targetDate).OrderByDescending(a => a.UpdatedAt).FirstOrDefaultAsync();
@@ -330,15 +334,67 @@ namespace PeeVee.API.Controllers
                     plantActualMtdTotal += gActualM;
                     plantCalcTodayTotal += resA.dto.CalculatedProduction + resB.dto.CalculatedProduction + resC.dto.CalculatedProduction;
                     plantCalcMtdTotal += mtdA.dto.CalculatedProduction + mtdB.dto.CalculatedProduction + mtdC.dto.CalculatedProduction;
-
-                    // Collect MTD Shift Weighted Sums
-                    sWeightedSumMtd["A"] += mtdA.dto.RunningLooms * mtdA.dto.TotalEfficiency;
-                    sRunningLoomsSumMtd["A"] += mtdA.dto.RunningLooms;
-                    sWeightedSumMtd["B"] += mtdB.dto.RunningLooms * mtdB.dto.TotalEfficiency;
-                    sRunningLoomsSumMtd["B"] += mtdB.dto.RunningLooms;
-                    sWeightedSumMtd["C"] += mtdC.dto.RunningLooms * mtdC.dto.TotalEfficiency;
-                    sRunningLoomsSumMtd["C"] += mtdC.dto.RunningLooms;
+                    // NOTE: sWeightedSumMtd is now populated via per-day loop below (daily accumulation)
                 }
+
+                // ── MTD Shift Efficiency: Daily Accumulation ────────────────────────────────
+                // The bulk approach (averaging all month's RPM/PPI then dividing) causes distortion
+                // because the CalculatedProduction formula is non-linear in PPI: 1/(PPI-1.25).
+                // We compute per-day, per-group metrics and aggregate, matching the TotalPick MTD method.
+                var mtdDates = mtdProdData.Select(p => p.ProductionDate).Distinct().OrderBy(d => d).ToList();
+                var groupLoomNosMap = groups.ToDictionary(g => g.GroupId, g => ParseLoomRanges(g.LoomRanges));
+
+                foreach (var dayDate in mtdDates)
+                {
+                    var dayDet = majDetMtdAll.Where(d => d.Date == dayDate).ToList();
+                    foreach (var shiftKey in new[] { "A", "B", "C" })
+                    {
+                        foreach (var grp in groups)
+                        {
+                            var gNos = groupLoomNosMap[grp.GroupId];
+                            var sData = mtdProdData.Where(p =>
+                                p.ProductionDate == dayDate && p.ShiftName == shiftKey &&
+                                (p.ProductionMeters ?? 0) > 0 &&
+                                int.TryParse(p.LoomNo, out int lNoDay) && gNos.Contains(lNoDay)
+                            ).ToList();
+                            if (!sData.Any()) continue;
+
+                            var actual = sData.Sum(p => p.ProductionMeters ?? 0);
+                            var rawRPM = sData.Average(p => (double)(p.RPM ?? 0));
+                            var sPickSum = sData.Sum(p => p.PPI ?? 0);
+                            var sPickCnt = sData.Count(p => (p.PPI ?? 0) > 0 || (p.EPI ?? 0) > 0);
+                            var rawPick = sPickCnt > 0 ? (double)sPickSum / sPickCnt : 0.0;
+
+                            double dayCalcProd = 0;
+                            if (calcProdFormula != null && rawRPM > 0 && rawPick > 1.25 && sData.Count > 0)
+                                dayCalcProd = _formulaService.Evaluate(calcProdFormula.Expression,
+                                    new Dictionary<string, double> { { "AvgRPM", rawRPM }, { "LoomCount", sData.Count }, { "AvgPPI", rawPick } });
+
+                            var dayEff = (effFormula != null && dayCalcProd > 0)
+                                ? (decimal)_formulaService.Evaluate(effFormula.Expression,
+                                    new Dictionary<string, double> { { "Production", (double)actual }, { "CalculatedProduction", dayCalcProd } })
+                                : 0m;
+
+                            var sDetMins = dayDet.Where(d => d.GroupId == grp.GroupId && d.Shift == shiftKey
+                                && detentionReasonsDict.ContainsKey(d.DetentionReasonId)
+                                && !detentionReasonsDict[d.DetentionReasonId].ExcludeFromTotal).Sum(d => d.Minutes);
+
+                            var lossEff = (lossEffFormula != null && sDetMins > 0)
+                                ? (decimal)_formulaService.Evaluate(lossEffFormula.Expression,
+                                    new Dictionary<string, double> { { "Minutes", (double)sDetMins } })
+                                : 0m;
+
+                            var totalEff = totalEffFormula != null
+                                ? (decimal)_formulaService.Evaluate(totalEffFormula.Expression,
+                                    new Dictionary<string, double> { { "Efficiency", (double)dayEff }, { "LossEfficiency", (double)lossEff } })
+                                : dayEff + lossEff;
+
+                            sWeightedSumMtd[shiftKey] += sData.Count * totalEff;
+                            sRunningLoomsSumMtd[shiftKey] += sData.Count;
+                        }
+                    }
+                }
+                // ───────────────────────────────────────────────────────────────────────────
 
                 // Pre-identify all loom numbers that belong to any group for consistent MTD calculations
                 var allGroupLoomNos = result.Groups.SelectMany(g => ParseLoomRanges(g.LoomRanges)).ToHashSet();
@@ -373,7 +429,7 @@ namespace PeeVee.API.Controllers
                 }
 
                 decimal tPickSumMtd = 0;
-                var mtdDates = mtdProdData.Select(p => p.ProductionDate).Distinct().OrderBy(d => d).ToList();
+                // mtdDates already computed above (in daily accumulation section)
                 foreach (var d in mtdDates)
                 {
                     decimal dayTotalPick = 0;
@@ -668,6 +724,10 @@ namespace PeeVee.API.Controllers
                 sortTotalsCache[s.SortNo] = (evalEpi, evalPick);
             }
 
+            // MTD Shift Weighted Sum Accumulators for E-Shed (mirrors Group-wise report pattern)
+            var eShd_sWeightedSumMtd = new Dictionary<string, decimal> { { "A", 0m }, { "B", 0m }, { "C", 0m } };
+            var eShd_sRunningLoomsSumMtd = new Dictionary<string, int> { { "A", 0 }, { "B", 0 }, { "C", 0 } };
+
             // Create "Groups" based on Loom Types
             foreach (var type in loomTypes)
             {
@@ -809,6 +869,43 @@ namespace PeeVee.API.Controllers
                 var shiftA_E = CalcShiftMetrics("A");
                 var shiftB_E = CalcShiftMetrics("B");
                 var shiftC_E = CalcShiftMetrics("C");
+
+                // Compute per-shift MTD metrics (TotalEfficiency) to feed the Shift Summary UpToDate
+                ShiftMetricsDto CalcShiftMetricsMtd(string shiftName)
+                {
+                    var sData = groupMtd.Where(p => p.ShiftName == shiftName && (p.ProductionMeters ?? 0) > 0).ToList();
+                    var actualProd = sData.Sum(p => p.ProductionMeters ?? 0);
+                    var shiftAvgRpm = sData.Any() ? Math.Round(sData.Average(p => (double)(p.RPM ?? 0)), 2) : 0;
+                    var sLoomsWithSort = sData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
+                    var shiftTotalPick = 0m;
+                    foreach (var loom in sLoomsWithSort)
+                        if (sortTotalsCache.TryGetValue(loom.SortNo!, out var sm)) shiftTotalPick += (decimal)sm.Pick;
+                    var shiftPick = sLoomsWithSort.Any() ? Math.Round(shiftTotalPick / sLoomsWithSort.Count, 2) : 0m;
+                    var shiftCalcProd = 0.0;
+                    if (calcProdFormula != null && shiftAvgRpm > 0 && shiftPick > 1.25m && sData.Count > 0)
+                        shiftCalcProd = Math.Round(_formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double> { { "AvgRPM", (double)shiftAvgRpm }, { "LoomCount", (double)sData.Count }, { "AvgPPI", (double)shiftPick } }), 2, MidpointRounding.AwayFromZero);
+                    var eff = 0m;
+                    if (effFormula != null && shiftCalcProd > 0)
+                        eff = (decimal)Math.Round(_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double> { { "Production", (double)actualProd }, { "CalculatedProduction", shiftCalcProd } }), 2, MidpointRounding.AwayFromZero);
+                    var shiftDetMins = majDetMtdTop.Where(d => string.Equals(d.LoomType, type, StringComparison.OrdinalIgnoreCase) && d.Shift == shiftName && detentionReasonsDict.ContainsKey(d.DetentionReasonId) && !detentionReasonsDict[d.DetentionReasonId].ExcludeFromTotal).Sum(d => d.Minutes);
+                    var lossEff = 0m;
+                    if (lossEffFormula != null && shiftDetMins > 0)
+                        lossEff = (decimal)_formulaService.Evaluate(lossEffFormula.Expression, new Dictionary<string, double> { { "Minutes", (double)shiftDetMins } });
+                    var totalEff = (totalEffFormula != null) ? (decimal)_formulaService.Evaluate(totalEffFormula.Expression, new Dictionary<string, double> { { "Efficiency", (double)eff }, { "LossEfficiency", (double)lossEff } }) : eff + lossEff;
+                    return new ShiftMetricsDto { Production = actualProd, Efficiency = eff, LossEfficiency = Math.Round(lossEff, 2), TotalEfficiency = Math.Round(totalEff, 2), RunningLooms = sData.Count };
+                }
+
+                var mtdShiftA_E = CalcShiftMetricsMtd("A");
+                var mtdShiftB_E = CalcShiftMetricsMtd("B");
+                var mtdShiftC_E = CalcShiftMetricsMtd("C");
+
+                // Collect MTD weighted sums for Shift Summary
+                eShd_sWeightedSumMtd["A"] += mtdShiftA_E.RunningLooms * mtdShiftA_E.TotalEfficiency;
+                eShd_sRunningLoomsSumMtd["A"] += mtdShiftA_E.RunningLooms;
+                eShd_sWeightedSumMtd["B"] += mtdShiftB_E.RunningLooms * mtdShiftB_E.TotalEfficiency;
+                eShd_sRunningLoomsSumMtd["B"] += mtdShiftB_E.RunningLooms;
+                eShd_sWeightedSumMtd["C"] += mtdShiftC_E.RunningLooms * mtdShiftC_E.TotalEfficiency;
+                eShd_sRunningLoomsSumMtd["C"] += mtdShiftC_E.RunningLooms;
 
                 var mtdCalcProdTotal_E = 0.0;
                 var mtdFormula_E = await _formulaService.GetEffectiveFormulaAsync("CalculatedProduction", targetDate, "E-Shed");
@@ -1030,7 +1127,8 @@ namespace PeeVee.API.Controllers
                     },
                     Efficiency = new MetricPairDto { 
                         Today = sEffToday,
-                        UpToDate = sMtd.Any(p => (p.Efficiency ?? 0) > 0) ? Math.Round(sMtd.Where(p => (p.Efficiency ?? 0) > 0).Average(p => (decimal)(p.Efficiency ?? 0)), 2, MidpointRounding.AwayFromZero) : 0
+                        // UpToDate uses formula-computed TotalEfficiency weighted average (not raw DB Efficiency column)
+                        UpToDate = eShd_sRunningLoomsSumMtd[s] > 0 ? Math.Round(eShd_sWeightedSumMtd[s] / eShd_sRunningLoomsSumMtd[s], 2, MidpointRounding.AwayFromZero) : 0m
                     }
                 });
             }
