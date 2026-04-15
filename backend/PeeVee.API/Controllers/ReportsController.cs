@@ -332,11 +332,11 @@ namespace PeeVee.API.Controllers
                     plantCalcMtdTotal += mtdA.dto.CalculatedProduction + mtdB.dto.CalculatedProduction + mtdC.dto.CalculatedProduction;
 
                     // Collect MTD Shift Weighted Sums
-                    sWeightedSumMtd["A"] += mtdA.dto.RunningLooms * mtdA.dto.Efficiency;
+                    sWeightedSumMtd["A"] += mtdA.dto.RunningLooms * mtdA.dto.TotalEfficiency;
                     sRunningLoomsSumMtd["A"] += mtdA.dto.RunningLooms;
-                    sWeightedSumMtd["B"] += mtdB.dto.RunningLooms * mtdB.dto.Efficiency;
+                    sWeightedSumMtd["B"] += mtdB.dto.RunningLooms * mtdB.dto.TotalEfficiency;
                     sRunningLoomsSumMtd["B"] += mtdB.dto.RunningLooms;
-                    sWeightedSumMtd["C"] += mtdC.dto.RunningLooms * mtdC.dto.Efficiency;
+                    sWeightedSumMtd["C"] += mtdC.dto.RunningLooms * mtdC.dto.TotalEfficiency;
                     sRunningLoomsSumMtd["C"] += mtdC.dto.RunningLooms;
                 }
 
@@ -350,7 +350,7 @@ namespace PeeVee.API.Controllers
                     var actualT = sToday.Sum(p => p.ProductionMeters ?? 0);
                     var actualM = sMtd.Sum(p => p.ProductionMeters ?? 0);
 
-                    var weightedSumT = result.Groups.Sum(g => { var m = (s == "A") ? g.ShiftA : (s == "B") ? g.ShiftB : g.ShiftC; return m.RunningLooms * m.Efficiency; });
+                    var weightedSumT = result.Groups.Sum(g => { var m = (s == "A") ? g.ShiftA : (s == "B") ? g.ShiftB : g.ShiftC; return m.RunningLooms * m.TotalEfficiency; });
                     var runningLoomsT = result.Groups.Sum(g => { var m = (s == "A") ? g.ShiftA : (s == "B") ? g.ShiftB : g.ShiftC; return m.RunningLooms; });
                     var effT = runningLoomsT > 0 ? Math.Round(weightedSumT / runningLoomsT, 2) : 0m;
 
@@ -1011,7 +1011,7 @@ namespace PeeVee.API.Controllers
                 // Today efficiency: Weighted Average of all types for this shift as per approved spreadsheet logic
                 var sWeightedEffRaw = result.Groups.Sum(g => {
                     var metrics = (s == "A") ? g.ShiftA : (s == "B") ? g.ShiftB : g.ShiftC;
-                    return metrics.RunningLooms * metrics.Efficiency;
+                    return metrics.RunningLooms * metrics.TotalEfficiency;
                 });
                 var sTotalRunningLooms = result.Groups.Sum(g => {
                     var metrics = (s == "A") ? g.ShiftA : (s == "B") ? g.ShiftB : g.ShiftC;
