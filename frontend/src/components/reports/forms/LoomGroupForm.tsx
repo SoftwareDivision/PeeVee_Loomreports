@@ -6,6 +6,7 @@ import {
     DialogContent,
     DialogHeader,
     DialogTitle,
+    DialogDescription,
     DialogFooter,
 } from '@/components/ui/dialog';
 import {
@@ -53,6 +54,9 @@ export function LoomGroupForm({ isOpen, onClose, onSubmit, initialData }: Props)
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>{initialData ? 'Edit Loom Group' : 'Add New Loom Group'}</DialogTitle>
+                    <DialogDescription>
+                        {initialData ? 'Update the details for this loom group.' : 'Define a new group by naming it and specifying its loom ranges.'}
+                    </DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
