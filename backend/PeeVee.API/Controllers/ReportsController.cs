@@ -2713,11 +2713,24 @@ namespace PeeVee.API.Controllers
         [HttpGet("monthly-loom")]
         public async Task<ActionResult<MonthlyLoomReportDto>> GetMonthlyLoomReport(
             [FromQuery] DateOnly? date,
-            [FromQuery] string? shift)
+            [FromQuery] string? shift,
+            [FromQuery] DateOnly? startDate,
+            [FromQuery] DateOnly? endDate)
         {
-            var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
-            var monthStart = new DateOnly(targetDate.Year, targetDate.Month, 1);
-            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+            DateOnly monthStart;
+            DateOnly monthEnd;
+
+            if (startDate.HasValue && endDate.HasValue)
+            {
+                monthStart = startDate.Value;
+                monthEnd = endDate.Value;
+            }
+            else
+            {
+                var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+                monthStart = new DateOnly(targetDate.Year, targetDate.Month, 1);
+                monthEnd = monthStart.AddMonths(1).AddDays(-1);
+            }
 
             var query = _context.DailyProduction
                 .Where(p => p.ProductionDate >= monthStart && p.ProductionDate <= monthEnd);

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { DataTable } from '@/components/reports/DataTable';
 import { api } from '@/lib/api';
-import { format } from 'date-fns';
+import { format, startOfMonth, endOfMonth, eachDayOfInterval } from 'date-fns';
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell } from 'recharts';
 import { formatEfficiency } from '@/utils/rpmCalculator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -28,6 +28,8 @@ interface MonthlyLoomResponse {
   daysInMonth: string[];
 }
 
+import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
+import { DateRange } from 'react-day-picker';
 import { ReportProps } from '@/types/reports';
 
 export default function MonthlyLoomReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
@@ -36,8 +38,12 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [month, setMonth] = useState<string>((propDate ? propDate.getMonth() + 1 : new Date().getMonth() + 1).toString());
-  const [year, setYear] = useState<string>((propDate ? propDate.getFullYear() : new Date().getFullYear()).toString());
+  const [date, setDate] = useState<Date>(propDate || new Date());
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: startOfMonth(propDate || new Date()),
+    to: endOfMonth(propDate || new Date())
+  });
+  const [filterMode, setFilterMode] = useState<FilterMode>('month');
   const [shift, setShift] = useState<string>(propShift || 'All');
   const [viewType, setViewType] = useState<'list' | 'matrix'>('list');
   const [searchTerm, setSearchTerm] = useState('');
@@ -48,10 +54,7 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
 
   // Sync with props
   useEffect(() => {
-    if (propDate) {
-      setMonth((propDate.getMonth() + 1).toString());
-      setYear(propDate.getFullYear().toString());
-    }
+    if (propDate) setDate(propDate);
   }, [propDate]);
 
   useEffect(() => {
@@ -60,29 +63,39 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
 
   useEffect(() => {
     fetchData();
-  }, [month, year, shift]);
+  }, [date, filterMode, dateRange, shift]);
 
   const fetchData = async () => {
     setLoading(true);
     setError(null);
     try {
-      // Construct date as YYYY-MM-01
-      const dateStr = `${year}-${month.padStart(2, '0')}-01`;
-      let url = `/api/Reports/monthly-loom?date=${dateStr}`;
+      let start, end;
+      if (filterMode === 'current') {
+        start = date;
+        end = date;
+      } else if (filterMode === 'month') {
+        start = startOfMonth(date);
+        end = endOfMonth(date);
+      } else if (filterMode === 'custom' && dateRange?.from) {
+        start = dateRange.from;
+        end = dateRange.to || dateRange.from;
+      } else {
+        start = startOfMonth(date);
+        end = endOfMonth(date);
+      }
+
+      const startStr = format(start, 'yyyy-MM-dd');
+      const endStr = format(end, 'yyyy-MM-dd');
+      let url = `/api/Reports/monthly-loom?startDate=${startStr}&endDate=${endStr}`;
       if (shift !== 'All') url += `&shift=${shift}`;
 
       const res = await api.get(url);
       if (!res.ok) throw new Error('Failed to fetch monthly loom report');
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const json: any = await res.json();
 
-      // Calculate days in month
-      const daysInMonth = [];
-      const numDays = new Date(parseInt(year), parseInt(month), 0).getDate();
-      for (let i = 1; i <= numDays; i++) {
-        daysInMonth.push(`${year}-${month.padStart(2, '0')}-${i.toString().padStart(2, '0')}`);
-      }
-      setDays(daysInMonth);
+      // Calculate days in range
+      const daysInRange = eachDayOfInterval({ start, end }).map(d => format(d, 'yyyy-MM-dd'));
+      setDays(daysInRange);
 
       if (json && json.looms) {
         setData(json.looms);
@@ -127,7 +140,7 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
 
   const handlePrint = () => handlePrintReport({
     title: 'Monthly Loom Production Report',
-    dateLabel: `${new Date(parseInt(year), parseInt(month) - 1).toLocaleString('default', { month: 'long' })} ${year}${shift !== 'All' ? ` | Shift: ${shift}` : ''}`,
+    dateLabel: `${filterMode === 'current' ? format(date, 'dd MMM yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : `${format(dateRange?.from || date, 'dd MMM')} - ${format(dateRange?.to || date, 'dd MMM yyyy')}`}${shift !== 'All' ? ` | Shift: ${shift}` : ''}`,
   });
 
   const getHighlightedData = () => {
@@ -166,7 +179,7 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
   return (
     <ReportContainer
       title="Monthly Loom Production"
-      description={`Month-wise performance analysis per loom • ${new Date(parseInt(year), parseInt(month) - 1).toLocaleString('default', { month: 'long' })} ${year}`}
+      description={`${filterMode === 'current' ? 'Daily' : filterMode === 'month' ? 'Monthly' : 'Custom Period'} performance analysis per loom • ${filterMode === 'current' ? format(date, 'dd MMM yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
@@ -406,62 +419,31 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
       }
     >
       {!isPrintHub && (
-        <div className="mb-6 flex flex-col xl:flex-row gap-6 xl:items-center justify-between p-4 bg-muted/30 rounded-xl border border-border/50 print:hidden">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2 bg-card px-3 py-1.5 rounded-lg border shadow-sm">
-              <Filter className="h-4 w-4 text-primary" />
-              <div className="flex gap-1 divide-x">
-                <Select value={month} onValueChange={setMonth}>
-                  <SelectTrigger className="w-[120px] h-8 border-none bg-transparent focus:ring-0">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Array.from({ length: 12 }, (_, i) => (
-                      <SelectItem key={i + 1} value={(i + 1).toString()}>
-                        {new Date(0, i).toLocaleString('default', { month: 'long' })}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={year} onValueChange={setYear}>
-                  <SelectTrigger className="w-[90px] h-8 border-none bg-transparent focus:ring-0 ml-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="2024">2024</SelectItem>
-                    <SelectItem value="2025">2025</SelectItem>
-                    <SelectItem value="2026">2026</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <Select value={shift} onValueChange={setShift}>
-              <SelectTrigger className="w-[140px] bg-card border-border/50 shadow-sm">
-                <SelectValue placeholder="All Shifts" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="All">All Shifts</SelectItem>
-                <SelectItem value="A">Shift A</SelectItem>
-                <SelectItem value="B">Shift B</SelectItem>
-                <SelectItem value="C">Shift C</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button variant="default" size="sm" onClick={fetchData} className="shadow-sm">
-              <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} /> Refresh
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-3 bg-card px-4 py-2 rounded-lg border shadow-sm">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Highlight Top/Bottom:</span>
-            <div className="flex items-center gap-2">
+        <ReportFilterBar
+          date={date}
+          onDateChange={setDate}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          filterMode={filterMode}
+          onFilterModeChange={setFilterMode}
+          shift={shift}
+          onShiftChange={setShift}
+          showShift={true}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          showSearch={true}
+          onRefresh={fetchData}
+          loading={loading}
+          className="mb-6"
+          extraFilters={
+            <div className="flex items-center gap-3 bg-card px-4 py-1.5 rounded-lg border shadow-sm">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Highlight:</span>
               <div className="flex items-center gap-2">
                 <Select
                   value={highlightParams.metric}
                   onValueChange={(v: any) => setHighlightParams({ ...highlightParams, metric: v })}
                 >
-                  <SelectTrigger className="w-[110px] h-8 text-xs">
+                  <SelectTrigger className="w-[100px] h-7 text-[10px] border-none bg-transparent hover:bg-muted/50 transition-colors">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -473,7 +455,7 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
                   value={highlightParams.count.toString()}
                   onValueChange={(v: string) => setHighlightParams({ ...highlightParams, count: parseInt(v) })}
                 >
-                  <SelectTrigger className="w-[60px] h-8 text-xs">
+                  <SelectTrigger className="w-[50px] h-7 text-[10px] border-none bg-transparent hover:bg-muted/50 transition-colors">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -483,19 +465,9 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex items-center border-l pl-2 gap-1">
-                <Search className="h-3 w-3 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Search loom..."
-                  className="bg-transparent border-none outline-none text-xs w-[120px]"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
             </div>
-          </div>
-        </div>
+          }
+        />
       )}
     </ReportContainer>
   );
