@@ -58,9 +58,11 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<decimal?>("EPI")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal?>("Efficiency")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("LoomNo")
@@ -68,21 +70,25 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<decimal?>("PPI")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<DateOnly>("ProductionDate")
                         .HasColumnType("date");
 
                     b.Property<decimal?>("ProductionMeters")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("ProductionPick")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int?>("RPM")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("RunMinutes")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("ShiftName")
@@ -93,6 +99,7 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<decimal?>("StopMinutes")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("ProductionId");
@@ -115,9 +122,11 @@ namespace PeeVee.API.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal?>("BeamGaitting")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal?>("BeamKnotting")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<DateTime>("CreatedAt")
@@ -127,6 +136,7 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("date");
 
                     b.Property<decimal?>("Electrical")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<bool>("IsManualEntry")
@@ -137,18 +147,22 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal?>("Maintenance")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal?>("Other")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal?>("ReedChange")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<string>("Remarks")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("TotalDetention")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.HasKey("Id");
@@ -275,6 +289,7 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("TimeHours")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.HasKey("Id");
@@ -363,12 +378,14 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal?>("EPI")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("LoomNo")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("PPI")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateOnly>("ProductionDate")
@@ -421,15 +438,19 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("ShiftA")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal>("ShiftB")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal>("ShiftC")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal>("TotalProduction")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.HasKey("Id");
@@ -454,7 +475,7 @@ namespace PeeVee.API.Migrations
                     b.Property<int>("DetentionReasonId")
                         .HasColumnType("int");
 
-                    b.Property<int>("GroupId")
+                    b.Property<int?>("GroupId")
                         .HasColumnType("int");
 
                     b.Property<string>("LoomType")
@@ -490,9 +511,11 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("date");
 
                     b.Property<decimal>("PlantUnitToday")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("PlantUnitUpToDate")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Remarks")
@@ -603,9 +626,11 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal?>("EndsInch1")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("EndsInch2")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("HsnCode")
@@ -615,12 +640,15 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal?>("PicksInch1")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("PicksInch2")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("PicksInch3")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("ReedCount")
@@ -637,9 +665,11 @@ namespace PeeVee.API.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<decimal?>("UnsizedGlm")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("UnsizedGsm")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("WarpBlendPer1")
@@ -722,24 +752,30 @@ namespace PeeVee.API.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("ActualProduction")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal>("AvgEPI")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal>("AvgPPI")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal>("AvgRPM")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<decimal>("CalculatedProduction")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<decimal>("Efficiency")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<string>("GroupName")
@@ -878,9 +914,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasOne("PeeVee.API.Models.Domain.LoomGroups", "Group")
                         .WithMany()
-                        .HasForeignKey("GroupId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("GroupId");
 
                     b.Navigation("Group");
 

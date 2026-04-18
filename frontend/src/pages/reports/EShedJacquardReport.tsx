@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ReportProps } from '@/types/reports';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { api } from '@/lib/api';
@@ -35,6 +36,7 @@ interface ShiftMetrics {
   efficiency: number;
   lossEfficiency: number;
   totalEfficiency: number;
+  rpm?: number;
 }
 
 interface DetentionMetric {
@@ -51,6 +53,21 @@ interface SortProductionItem {
   upToDateMeters: number;
 }
 
+interface LoomDetailItem {
+  loomNo: string;
+  varietyPickA: string;
+  meterA: number;
+  effA: number;
+  varietyPickB: string;
+  meterB: number;
+  effB: number;
+  varietyPickC: string;
+  meterC: number;
+  effC: number;
+  avgMeter: number;
+  avgEff: number;
+}
+
 interface GroupProductionDto {
   groupId: number;
   groupName: string;
@@ -65,6 +82,7 @@ interface GroupProductionDto {
   avgRPM: MetricPair;
   detentions: DetentionMetric[];
   sortProduction: SortProductionItem[];
+  loomDetails: LoomDetailItem[];
 }
 
 interface ShiftSummary {
@@ -112,26 +130,34 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
   useEffect(() => {
     if (propShift) setShift(propShift);
   }, [propShift]);
-  const [frameFilter, setFrameFilter] = useState('');
-  const [sortFilter, setSortFilter] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedGroupName, setSelectedGroupName] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedGroupName = searchParams.get('group');
+  const setSelectedGroupName = (name: string | null) => {
+    const newParams = new URLSearchParams(searchParams);
+    if (name) newParams.set('group', name);
+    else newParams.delete('group');
+    setSearchParams(newParams);
+  };
 
+  const [frameFilter, setFrameFilter] = useState(searchParams.get('frame') || '');
+  const [sortFilter, setSortFilter] = useState(searchParams.get('sort') || '');
+
+  useEffect(() => {
+    const newParams = new URLSearchParams(searchParams);
+    if (frameFilter) newParams.set('frame', frameFilter); else newParams.delete('frame');
+    if (sortFilter) newParams.set('sort', sortFilter); else newParams.delete('sort');
+    setSearchParams(newParams, { replace: true });
+  }, [frameFilter, sortFilter]);
+
+  const [isAddOpen, setIsAddOpen] = useState(false);
   const [isDetentionOpen, setIsDetentionOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const [remarksEditing, setRemarksEditing] = useState(false);
   const [remarksDraft, setRemarksDraft] = useState('');
   const [plantEditing, setPlantEditing] = useState(false);
   const [plantTodayDraft, setPlantTodayDraft] = useState<number>(0);
   const [plantUpToDateDraft, setPlantUpToDateDraft] = useState<number>(0);
   
-  const formatMinsToTime = (minsStr: string) => {
-    const mins = parseInt(minsStr, 10);
-    if (isNaN(mins)) return minsStr;
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
-  };
-
   const fetchData = async () => {
     setLoading(true);
     try {
@@ -216,8 +242,6 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
   const handleExport = () => {
     if (!data?.groups?.length) return;
 
-    // Flatten for export - maybe create separate sheets or one big list?
-    // Let's simplified export for now
     exportToExcel({
       data: data.groups.map(g => ({
         groupName: g.groupName,
@@ -246,7 +270,36 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
     filters: shift !== 'All' ? { Shift: shift } : undefined
   });
 
-  // Filter groups if search term exists
+  const formatMinsToTime = (mins: string | number) => {
+    const totalMins = typeof mins === 'string' ? parseInt(mins, 10) : mins;
+    if (isNaN(totalMins)) return mins;
+    const h = Math.floor(totalMins / 60);
+    const m = totalMins % 60;
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+  };
+
+  const getGlobalDetentions = () => {
+    if (!data?.groups) return [];
+    const aggregated: Record<string, { today: number; upToDate: number; excludeFromTotal: boolean }> = {};
+    
+    data.groups.forEach(group => {
+      group.detentions?.forEach(d => {
+        if (!aggregated[d.reason]) {
+          aggregated[d.reason] = { today: 0, upToDate: 0, excludeFromTotal: !!d.excludeFromTotal };
+        }
+        aggregated[d.reason].today += parseInt(d.today || "0", 10);
+        aggregated[d.reason].upToDate += parseInt(d.upToDate || "0", 10);
+      });
+    });
+    
+    return Object.entries(aggregated).map(([reason, vals]) => ({
+      reason,
+      today: vals.today,
+      upToDate: vals.upToDate,
+      excludeFromTotal: vals.excludeFromTotal
+    }));
+  };
+
   const filteredGroups = data?.groups.filter(g =>
     searchTerm ? g.groupName.toLowerCase().includes(searchTerm.toLowerCase()) : true
   ) || [];
@@ -294,10 +347,8 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
       </div>
 
       <div className="space-y-8 no-print">
-        {/* Top KPI Dashboard Row */}
         {data?.shiftSummary && data.shiftSummary.length > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
-            {/* Shift Summary */}
             <div className="lg:col-span-12 xl:col-span-5 border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col">
               <div className="bg-gradient-to-r from-muted/50 to-muted/10 border-b border-border/50 px-3 py-2 flex justify-between items-center">
                 <span className="font-bold text-xs tracking-tight text-foreground uppercase">Shift Summary</span>
@@ -335,7 +386,6 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
               </div>
             </div>
 
-            {/* Plant Averages Table */}
             <div className="lg:col-span-6 xl:col-span-4 border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col">
               <div className="bg-gradient-to-r from-muted/50 to-muted/10 border-b border-border/50 px-3 py-2 flex justify-between items-center">
                 <span className="font-bold text-xs tracking-tight text-foreground uppercase">Plant Averages</span>
@@ -375,9 +425,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
               </div>
             </div>
 
-            {/* Plant Units + Detentions Stacked */}
             <div className="lg:col-span-6 xl:col-span-3 flex flex-col gap-4">
-              {/* Plant Units Table */}
               <div className="border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300">
                 <div className="overflow-x-auto">
                   <table className="w-full text-[11px] sm:text-xs">
@@ -434,22 +482,116 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                 </div>
               </div>
 
-              {/* Loom Wise Details Card */}
+              <div className="border border-rose-200/60 dark:border-rose-900/40 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300">
+                <div
+                  className="bg-rose-500/10 dark:bg-rose-500/5 px-3 py-2 border-b border-rose-200/60 dark:border-rose-900/40 flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">Major Detentions</span>
+                    <span className="text-[9px] text-rose-400 font-medium">(Min.)</span>
+                  </div>
+                  <Plus className="h-3.5 w-3.5 text-rose-500 cursor-pointer hover:scale-110 transition-transform" onClick={() => setIsDetentionOpen(true)} />
+                </div>
+                <div className="max-h-[180px] overflow-y-auto custom-scrollbar">
+                  <table className="w-full text-[10px] border-collapse">
+                    <thead>
+                      <tr className="bg-muted/5 border-b border-border/10">
+                        <th className="px-2 py-1.5 text-left font-bold text-muted-foreground uppercase text-[9px]">Reason</th>
+                        <th className="px-2 py-1.5 text-right font-bold text-muted-foreground uppercase text-[9px]">Today</th>
+                        <th className="px-2 py-1.5 text-right font-bold text-muted-foreground uppercase text-[9px]">Upto Date</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/20">
+                      {getGlobalDetentions().length > 0 ? (
+                        <>
+                          {getGlobalDetentions().filter(d => !d.excludeFromTotal).map((m, i) => (
+                            <tr key={i} className="hover:bg-rose-50/30 dark:hover:bg-rose-900/10 transition-colors">
+                              <td className="px-2 py-1.5 font-medium text-foreground truncate max-w-[120px] uppercase text-[9px]">{m.reason}</td>
+                              <td className="px-2 py-1.5 text-right font-mono text-rose-600 dark:text-rose-400 font-bold">{formatMinsToTime(m.today)}</td>
+                              <td className="px-2 py-1.5 text-right font-mono text-muted-foreground">{formatMinsToTime(m.upToDate)}</td>
+                            </tr>
+                          ))}
+                          <tr className="bg-rose-50/50 dark:bg-rose-950/20 font-bold border-t border-rose-200/50">
+                            <td className="px-2 py-1.5 text-[9px] uppercase text-rose-700 dark:text-rose-300">Total</td>
+                            <td className="px-2 py-1.5 text-right font-mono text-rose-600 dark:text-rose-400">
+                              {formatMinsToTime(getGlobalDetentions().filter(d => !d.excludeFromTotal).reduce((acc, curr) => acc + curr.today, 0))}
+                            </td>
+                            <td className="px-2 py-1.5 text-right font-mono text-muted-foreground">
+                              {formatMinsToTime(getGlobalDetentions().filter(d => !d.excludeFromTotal).reduce((acc, curr) => acc + curr.upToDate, 0))}
+                            </td>
+                          </tr>
+                          {getGlobalDetentions().filter(d => d.excludeFromTotal).map((m, i) => (
+                            <tr key={`exc-${i}`} className="italic bg-muted/5">
+                              <td className="px-2 py-1.5 text-[9px] text-muted-foreground">{m.reason}</td>
+                              <td className="px-2 py-1.5 text-right font-mono text-rose-600/70">{m.today}</td>
+                              <td className="px-2 py-1.5 text-right font-mono text-muted-foreground/70">{m.upToDate}</td>
+                            </tr>
+                          ))}
+                        </>
+                      ) : (
+                        <tr>
+                          <td colSpan={3} className="p-4 text-center text-muted-foreground italic text-[10px]">No detentions recorded</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
               <div
-                className="group relative border border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10 rounded-xl p-4 cursor-pointer hover:border-primary/40 hover:shadow-lg transition-all"
+                className="group relative border border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10 rounded-xl px-3 py-2 cursor-pointer hover:border-primary/40 hover:shadow-lg transition-all"
                 onClick={() => window.location.href = '/reports/loom-program'}
               >
-                <div className="flex justify-between items-center mb-2">
-                  <h3 className="font-bold text-sm text-primary group-hover:underline">Loom Wise Report</h3>
-                  <ArrowRight className="h-4 w-4 text-primary transform group-hover:translate-x-1 transition-transform" />
+                <div className="flex justify-between items-center">
+                  <h3 className="font-bold text-[11px] text-primary group-hover:underline uppercase tracking-tight">Loom Wise Report</h3>
+                  <ArrowRight className="h-3 w-3 text-primary transform group-hover:translate-x-1 transition-transform" />
                 </div>
-                <p className="text-[10px] text-muted-foreground">Click to view detailed production status, RPM, and efficiency for every loom individually.</p>
               </div>
             </div>
           </div>
         )}
         {!selectedGroupName && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <GlassCard
+              className="p-5 overflow-hidden border-2 border-dashed border-blue-200 dark:border-blue-900/50 bg-blue-50/10 dark:bg-blue-900/5 shadow-sm transition-all hover:shadow-lg hover:border-blue-400 dark:hover:border-blue-500 cursor-pointer group flex flex-col justify-between relative"
+              onClick={() => setSelectedGroupName('all')}
+            >
+              <div className="absolute top-2 right-2 px-2 py-0.5 bg-blue-500 text-white text-[10px] font-bold rounded-full uppercase tracking-wider animate-pulse">
+                Combined
+              </div>
+              <div>
+                <div className="flex justify-between items-start mb-4">
+                  <h3 className="font-bold text-xl text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">All Loom Types</h3>
+                  <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg">
+                    <RefreshCw className="w-5 h-5 text-blue-600 dark:text-blue-400 group-hover:rotate-180 transition-transform duration-500" />
+                  </div>
+                </div>
+
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+                  View a comprehensive side-by-side comparison of E-Shed, Jacquard and all other loom categories in a single dashboard.
+                </p>
+
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
+                    <div className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 mb-1">Total Looms</div>
+                    <div className="font-bold text-xl text-slate-800 dark:text-slate-100">
+                      {filteredGroups.length} <span className="text-xs font-normal text-slate-400">Types</span>
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/20">
+                    <div className="text-[10px] uppercase font-bold text-indigo-600 dark:text-indigo-400 mb-1">Total Meters</div>
+                    <div className="font-bold text-xl text-slate-800 dark:text-slate-100">
+                      {(filteredGroups.reduce((acc, g) => acc + g.totalMeters.today, 0) / 1000).toFixed(1)}k
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end items-center text-sm font-bold text-blue-600 dark:text-blue-400 group-hover:underline decoration-2 underline-offset-4">
+                Open Full Report <ArrowRight className="w-4 h-4 ml-1 transform group-hover:translate-x-2 transition-transform" />
+              </div>
+            </GlassCard>
+
             {filteredGroups.map((group, idx) => (
               <GlassCard
                 key={idx}
@@ -490,227 +632,260 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
 
         {selectedGroupName && (
           <div className="space-y-6 animate-in slide-in-from-bottom-4 duration-300">
-            <button
-              onClick={() => setSelectedGroupName(null)}
-              className="flex items-center text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors bg-white dark:bg-slate-800 px-4 py-2 rounded-md shadow-sm border border-slate-200 dark:border-slate-700"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to All Loom Types
-            </button>
+            <div className="flex justify-between items-center">
+              <button
+                onClick={() => setSelectedGroupName(null)}
+                className="flex items-center text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors bg-white dark:bg-slate-800 px-4 py-2 rounded-md shadow-sm border border-slate-200 dark:border-slate-700"
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Dashboard
+              </button>
 
-            {filteredGroups.filter(g => g.groupName === selectedGroupName).map((group, idx) => (
-              <GlassCard key={idx} className="p-0 overflow-hidden border border-slate-300 dark:border-slate-700 shadow-sm">
-                {/* Header */}
-                <div className="bg-slate-100 dark:bg-slate-800 px-4 py-3 border-b border-slate-300 dark:border-slate-700 flex justify-between items-center">
-                  <h3 className="font-bold text-lg text-slate-800 dark:text-slate-100">{group.groupName}</h3>
-                  <span className="text-sm font-medium px-3 py-1 bg-white dark:bg-slate-700 rounded-full border border-slate-200 dark:border-slate-600 shadow-sm">
-                    {group.loomRanges}
-                  </span>
+              {selectedGroupName === 'all' && (
+                <div className="text-sm font-bold text-slate-500 uppercase tracking-widest bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 shadow-inner">
+                  Showing Combined Overview
                 </div>
+              )}
+            </div>
+            <div className={`grid gap-6 ${selectedGroupName === 'all' ? 'grid-cols-1 xl:grid-cols-2' : 'grid-cols-1'}`}>
+              {(selectedGroupName === 'all' ? filteredGroups : filteredGroups.filter(g => g.groupName === selectedGroupName)).map((group, idx) => (
+                <div key={idx} className="border border-slate-300 dark:border-slate-800 rounded-sm overflow-hidden bg-white dark:bg-slate-950 shadow-sm print:break-inside-avoid h-full flex flex-col mb-8 last:mb-0">
+                  <div className="bg-[#fdf3d0] dark:bg-amber-950/30 border-b border-slate-300 dark:border-slate-800 px-4 py-1.5 flex justify-center items-center">
+                    <h3 className="text-sm font-bold text-slate-800 dark:text-amber-200 uppercase tracking-wide">
+                      {group.groupName} Looms
+                    </h3>
+                  </div>
 
-                <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-                  {/* Left Column: Shift Wise & Detentions */}
-                  <div className="space-y-6">
-                    {/* Shift Wise Table */}
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-sm overflow-hidden">
-                      <div className="bg-slate-50 dark:bg-slate-800/50 px-3 py-2 border-b border-slate-200 dark:border-slate-800 font-semibold text-sm">
+                  <div className="p-0 space-y-0 flex-grow">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 border-b border-slate-200 dark:border-slate-800">
+                      <div className="lg:col-span-7 border-r border-slate-200 dark:border-slate-800">
+                        <table className="w-full text-[11px] border-collapse">
+                          <thead>
+                            <tr className="border-b border-slate-200 dark:border-slate-800">
+                              <th className="p-1 border-r border-slate-200 dark:border-slate-800 w-24"></th>
+                              <th className="p-1 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">A</th>
+                              <th className="p-1 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">B</th>
+                              <th className="p-1 bg-slate-50 dark:bg-slate-900/50">C</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                            <tr>
+                              <td className="p-1.5 font-bold border-r border-slate-200 dark:border-slate-800">Total Mtrs</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.shiftA.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.shiftB.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                              <td className="p-1.5 text-right font-mono">{group.shiftC.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                            </tr>
+                            <tr>
+                              <td className="p-1.5 font-bold border-r border-slate-200 dark:border-slate-800">Efficiency</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.shiftA.efficiency.toFixed(2)}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.shiftB.efficiency.toFixed(2)}</td>
+                              <td className="p-1.5 text-right font-mono">{group.shiftC.efficiency.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                              <td className="p-1.5 font-bold border-r border-slate-200 dark:border-slate-800">Loss Eff</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.shiftA.lossEfficiency.toFixed(2)}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.shiftB.lossEfficiency.toFixed(2)}</td>
+                              <td className="p-1.5 text-right font-mono">{group.shiftC.lossEfficiency.toFixed(2)}</td>
+                            </tr>
+                            <tr className="font-bold bg-slate-50/50 dark:bg-slate-900/20">
+                              <td className="p-1.5 border-r border-slate-200 dark:border-slate-800">Total</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.shiftA.totalEfficiency.toFixed(2)}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.shiftB.totalEfficiency.toFixed(2)}</td>
+                              <td className="p-1.5 text-right font-mono">{group.shiftC.totalEfficiency.toFixed(2)}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="lg:col-span-5">
+                        <table className="w-full text-[11px] border-collapse h-full">
+                          <thead>
+                            <tr className="border-b border-slate-200 dark:border-slate-800">
+                              <th className="p-1 border-r border-slate-200 dark:border-slate-800"></th>
+                              <th className="p-1 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">Today's</th>
+                              <th className="p-1 bg-slate-50 dark:bg-slate-900/50">UpTo Date</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                            <tr>
+                              <td className="p-1.5 font-bold border-r border-slate-200 dark:border-slate-800">Total Mtr</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.totalMeters.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                              <td className="p-1.5 text-right font-mono">{group.totalMeters.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                            </tr>
+                            <tr>
+                              <td className="p-1.5 font-bold border-r border-slate-200 dark:border-slate-800">Avg Effi</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono font-bold text-blue-600">{group.averageEfficiency.today.toFixed(2)}</td>
+                              <td className="p-1.5 text-right font-mono">{group.averageEfficiency.upToDate.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                              <td className="p-1.5 font-bold border-r border-slate-200 dark:border-slate-800">Avg EPI</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.avgEPI.today.toFixed(2)}</td>
+                              <td className="p-1.5 text-right font-mono">{group.avgEPI.upToDate.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                              <td className="p-1.5 font-bold border-r border-slate-200 dark:border-slate-800">Avg Pick</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.avgPick.today.toFixed(2)}</td>
+                              <td className="p-1.5 text-right font-mono">{group.avgPick.upToDate.toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                              <td className="p-1.5 font-bold border-r border-slate-200 dark:border-slate-800">Avg RPM</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.avgRPM.today.toFixed(0)}</td>
+                              <td className="p-1.5 text-right font-mono">{group.avgRPM.upToDate.toFixed(0)}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                    <div className="border-b border-slate-200 dark:border-slate-800">
+                      <div className="bg-[#fdf3d0] dark:bg-amber-950/20 px-4 py-0.5 border-b border-slate-200 dark:border-slate-800 font-bold text-[10px] text-center uppercase">
                         Shift Summary
                       </div>
-                      <table className="w-full text-xs">
+                      <table className="w-full text-[11px] border-collapse">
                         <thead>
-                          <tr className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-200 dark:border-slate-800">
-                            <th className="p-2 text-left w-20">Metric</th>
-                            <th className="p-2 text-right border-l border-slate-200 dark:border-slate-800">Shift A</th>
-                            <th className="p-2 text-right border-l border-slate-200 dark:border-slate-800">Shift B</th>
-                            <th className="p-2 text-right border-l border-slate-200 dark:border-slate-800">Shift C</th>
+                          <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800">
+                            <th className="p-1.5 text-left border-r border-slate-200 dark:border-slate-800 w-16">Shift</th>
+                            <th className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800">Today's Production</th>
+                            <th className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800">Upto Dt Production</th>
+                            <th className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800">Today's Effi.</th>
+                            <th className="p-1.5 text-right">Upto Dt Effi.</th>
                           </tr>
                         </thead>
                         <tbody>
-                          <tr className="border-b border-slate-100 dark:border-slate-800/50">
-                            <td className="p-2 font-medium">Production</td>
-                            <td className="p-2 text-right border-l border-slate-100 dark:border-slate-800/50">{group.shiftA.production.toLocaleString()}</td>
-                            <td className="p-2 text-right border-l border-slate-100 dark:border-slate-800/50">{group.shiftB.production.toLocaleString()}</td>
-                            <td className="p-2 text-right border-l border-slate-100 dark:border-slate-800/50">{group.shiftC.production.toLocaleString()}</td>
-                          </tr>
-                          <tr className="border-b border-slate-100 dark:border-slate-800/50">
-                            <td className="p-2 font-medium">Efficiency</td>
-                            <td className="p-2 text-right border-l border-slate-100 dark:border-slate-800/50">{group.shiftA.efficiency.toFixed(1)}%</td>
-                            <td className="p-2 text-right border-l border-slate-100 dark:border-slate-800/50">{group.shiftB.efficiency.toFixed(1)}%</td>
-                            <td className="p-2 text-right border-l border-slate-100 dark:border-slate-800/50">{group.shiftC.efficiency.toFixed(1)}%</td>
-                          </tr>
-                          <tr className="border-b border-slate-100 dark:border-slate-800/50">
-                            <td className="p-2 font-medium">Loss Eff</td>
-                            <td className="p-2 text-right border-l border-slate-100 dark:border-slate-800/50">{group.shiftA.lossEfficiency.toFixed(1)}%</td>
-                            <td className="p-2 text-right border-l border-slate-100 dark:border-slate-800/50">{group.shiftB.lossEfficiency.toFixed(1)}%</td>
-                            <td className="p-2 text-right border-l border-slate-100 dark:border-slate-800/50">{group.shiftC.lossEfficiency.toFixed(1)}%</td>
-                          </tr>
-                          <tr className="bg-slate-50/30 dark:bg-slate-800/20 font-semibold">
-                            <td className="p-2">Total Eff</td>
-                            <td className="p-2 text-right border-l border-slate-200 dark:border-slate-800">{group.shiftA.totalEfficiency.toFixed(1)}%</td>
-                            <td className="p-2 text-right border-l border-slate-200 dark:border-slate-800">{group.shiftB.totalEfficiency.toFixed(1)}%</td>
-                            <td className="p-2 text-right border-l border-slate-200 dark:border-slate-800">{group.shiftC.totalEfficiency.toFixed(1)}%</td>
+                          {[
+                            { name: 'A', data: group.shiftA },
+                            { name: 'B', data: group.shiftB },
+                            { name: 'C', data: group.shiftC }
+                          ].map((s) => (
+                            <tr key={s.name} className="border-b border-slate-100 dark:border-slate-900">
+                              <td className="p-1.5 font-bold text-center border-r border-slate-200 dark:border-slate-800">{s.name}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{s.data.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{s.data.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{s.data.efficiency.toFixed(2)}</td>
+                              <td className="p-1.5 text-right font-mono">{s.data.efficiency.toFixed(2)}</td>
+                            </tr>
+                          ))}
+                          <tr className="bg-slate-50/50 dark:bg-slate-900/20 font-bold">
+                            <td className="p-1.5 text-center border-r border-slate-200 dark:border-slate-800">Total</td>
+                            <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.totalMeters.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                            <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.totalMeters.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                            <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.averageEfficiency.today.toFixed(2)}</td>
+                            <td className="p-1.5 text-right font-mono">{group.averageEfficiency.upToDate.toFixed(2)}</td>
                           </tr>
                         </tbody>
                       </table>
                     </div>
-
-                    {/* Major Detentions */}
-                    <div className="border border-rose-200/60 dark:border-rose-900/40 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300">
-                      <div
-                        className="bg-rose-50 dark:bg-rose-950/50 px-3 py-2 border-b border-rose-200/60 dark:border-rose-900/40 cursor-pointer hover:bg-rose-100/50 transition-colors flex items-center justify-between"
+                    <div className="border-b border-slate-200 dark:border-slate-800">
+                      <div 
+                        className="bg-rose-500/10 dark:bg-rose-500/5 px-4 py-1 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between cursor-pointer group"
                         onClick={() => setIsDetentionOpen(true)}
                       >
-                        <span className="text-sm font-bold text-rose-600 dark:text-rose-400">Major Detentions</span>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] opacity-80 font-bold text-rose-600/80">(Min.)</span>
-                          <Plus className="h-4 w-4 text-rose-500 opacity-70" />
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">Major Detentions</span>
+                          <span className="text-[9px] text-rose-400 font-medium">(Min.)</span>
                         </div>
+                        <Plus className="h-3.5 w-3.5 text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity" />
                       </div>
-                      <table className="w-full text-[11px] sm:text-xs">
+                      <table className="w-full text-[10px] border-collapse">
                         <thead>
-                          <tr className="bg-rose-50/30 dark:bg-rose-900/10 border-b border-rose-100 dark:border-rose-800/50">
-                            <th className="px-3 py-1.5 text-left font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Reason</th>
-                            <th className="px-3 py-1.5 text-right font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Today</th>
-                            <th className="px-3 py-1.5 text-right font-bold text-muted-foreground uppercase tracking-wider text-[10px]">UpTo Date</th>
+                          <tr className="bg-muted/5 border-b border-slate-200 dark:border-slate-800">
+                            <th className="p-1.5 text-left font-bold text-muted-foreground uppercase text-[9px] border-r border-slate-200 dark:border-slate-800">Reason</th>
+                            <th className="p-1.5 text-right font-bold text-muted-foreground uppercase text-[9px] border-r border-slate-200 dark:border-slate-800 w-24">Today</th>
+                            <th className="p-1.5 text-right font-bold text-muted-foreground uppercase text-[9px] w-24">Upto Date</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-border/20">
-                          {group.detentions?.filter(m => !m.excludeFromTotal).map((d, i) => (
-                            <tr key={i} className="hover:bg-muted/5 transition-colors">
-                              <td className="px-3 py-2 font-medium text-foreground">{d.reason}</td>
-                              <td className="px-3 py-2 text-right font-mono text-rose-600 dark:text-rose-400">{formatMinsToTime(d.today)}</td>
-                              <td className="px-3 py-2 text-right font-mono text-slate-500">{formatMinsToTime(d.upToDate)}</td>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-900">
+                          {group.detentions?.filter(d => !d.excludeFromTotal).map((d, i) => (
+                            <tr key={i} className="hover:bg-rose-50/30 transition-colors">
+                              <td className="p-1.5 border-r border-slate-200 dark:border-slate-800 uppercase text-[9px] font-medium">{d.reason}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono text-rose-600 dark:text-rose-400 font-bold">{formatMinsToTime(d.today)}</td>
+                              <td className="p-1.5 text-right font-mono text-muted-foreground">{formatMinsToTime(d.upToDate)}</td>
                             </tr>
                           ))}
-
-                          {/* Total Row */}
-                          {group.detentions && group.detentions.length > 0 && (() => {
-                            const calculateTotal = (key: 'today' | 'upToDate') => {
-                              const totalMinutes = group.detentions
-                                .filter(m => !m.excludeFromTotal)
-                                .reduce((acc, curr) => {
-                                  const val = parseInt(curr[key] || "0", 10);
-                                  return acc + (isNaN(val) ? 0 : val);
-                                }, 0);
-                              return formatMinsToTime(totalMinutes.toString());
-                            };
-
-                            return (
-                              <tr className="bg-rose-500/5 font-bold border-y border-rose-200/50 dark:border-rose-900/40">
-                                <td className="px-3 py-2 text-foreground">Total</td>
-                                <td className="px-3 py-2 text-right font-mono text-rose-600 dark:text-rose-400 text-[12px]">{calculateTotal('today')}</td>
-                                <td className="px-3 py-2 text-right font-mono text-muted-foreground">{calculateTotal('upToDate')}</td>
-                              </tr>
-                            );
-                          })()}
-
-                          {/* Special Reasons (Excluded from Total) */}
-                          {group.detentions?.filter(m => m.excludeFromTotal).map((m, i) => (
-                            <tr key={`exc-${i}`} className="hover:bg-muted/5 transition-colors">
-                              <td className="px-3 py-1.5 font-medium italic text-muted-foreground">{m.reason}</td>
-                              <td className="px-3 py-1.5 text-right font-mono text-muted-foreground">{m.today}</td>
-                              <td className="px-3 py-1.5 text-right font-mono text-muted-foreground/70">{m.upToDate}</td>
+                          <tr className="bg-rose-50/50 dark:bg-rose-950/20 font-bold border-t border-rose-200/50">
+                            <td className="p-1.5 border-r border-slate-200 dark:border-slate-800 uppercase text-[9px] text-rose-700 dark:text-rose-300">Total</td>
+                            <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono text-rose-600 dark:text-rose-400">
+                              {formatMinsToTime(group.detentions?.filter(d => !d.excludeFromTotal).reduce((acc, curr) => acc + parseInt(curr.today || "0", 10), 0))}
+                            </td>
+                            <td className="p-1.5 text-right font-mono text-muted-foreground">
+                              {formatMinsToTime(group.detentions?.filter(d => !d.excludeFromTotal).reduce((acc, curr) => acc + parseInt(curr.upToDate || "0", 10), 0))}
+                            </td>
+                          </tr>
+                          {group.detentions?.filter(d => d.excludeFromTotal).map((d, i) => (
+                            <tr key={`exc-${i}`} className="italic bg-muted/5 border-t border-slate-200 dark:border-slate-800">
+                              <td className="p-1.5 border-r border-slate-200 dark:border-slate-800 text-[9px] text-muted-foreground">{d.reason}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono text-rose-600/70">{d.today}</td>
+                              <td className="p-1.5 text-right font-mono text-muted-foreground/70">{d.upToDate}</td>
                             </tr>
                           ))}
-
-                          {!group.detentions?.length && (
-                            <tr><td colSpan={3} className="p-4 text-center text-slate-400">No detention data</td></tr>
-                          )}
                         </tbody>
                       </table>
                     </div>
-                  </div>
-
-                  {/* Right Column: Summary & Sort Wise */}
-                  <div className="space-y-6">
-                    {/* Overall Summary */}
-                    <div className="border border-blue-200 dark:border-blue-900 rounded-sm overflow-hidden bg-blue-50/10 dark:bg-blue-950/10">
-                      <div className="bg-blue-50 dark:bg-blue-950/50 px-3 py-2 border-b border-blue-200 dark:border-blue-900 font-semibold text-sm text-blue-700 dark:text-blue-400">
-                        Performance Summary
+                    <div className="border-b border-slate-200 dark:border-slate-800">
+                      <div className="bg-[#fdf3d0] dark:bg-amber-950/20 px-4 py-0.5 border-b border-slate-200 dark:border-slate-800 font-bold text-[10px] text-center uppercase">
+                        Sort Wise Production ({group.groupName})
                       </div>
-                      <div className="grid grid-cols-2 gap-px text-xs bg-blue-100 dark:bg-blue-900/50">
-                        <div className="p-3 bg-blue-50/50 dark:bg-blue-950/50 flex flex-col justify-center">
-                          <div className="text-slate-500 mb-1 font-medium">Total Production</div>
-                          <div className="font-bold text-sm">
-                            {group.totalMeters.today.toLocaleString()} <span className="text-[10px] font-normal text-slate-400 block sm:inline sm:ml-1">Today</span>
-                          </div>
-                          <div className="font-bold text-sm text-slate-600 dark:text-slate-400 mt-1">
-                            {group.totalMeters.upToDate.toLocaleString()} <span className="text-[10px] font-normal text-slate-400 block sm:inline sm:ml-1">UpToDate</span>
-                          </div>
-                        </div>
-                        <div className="p-3 bg-blue-50/50 dark:bg-blue-950/50 flex flex-col justify-center">
-                          <div className="text-slate-500 mb-1 font-medium">Avg Efficiency</div>
-                          <div className="font-bold text-sm text-blue-600 dark:text-blue-400">
-                            {group.averageEfficiency.today.toFixed(1)}% <span className="text-[10px] font-normal text-slate-400 block sm:inline sm:ml-1">Today</span>
-                          </div>
-                          <div className="font-bold text-sm text-blue-600/70 dark:text-blue-400/70 mt-1">
-                            {group.averageEfficiency.upToDate.toFixed(1)}% <span className="text-[10px] font-normal text-slate-400 block sm:inline sm:ml-1">UpToDate</span>
-                          </div>
-                        </div>
-                        <div className="p-3 bg-blue-50/50 dark:bg-blue-950/50 flex flex-col justify-center">
-                          <div className="text-slate-500 mb-1 font-medium">Avg RPM</div>
-                          <div className="font-bold">
-                            {group.avgRPM.today.toFixed(0)} <span className="text-[10px] font-normal text-slate-400">Today</span>
-                          </div>
-                          <div className="font-bold text-slate-600 dark:text-slate-400 mt-1">
-                            {group.avgRPM.upToDate.toFixed(0)} <span className="text-[10px] font-normal text-slate-400">UpToDate</span>
-                          </div>
-                        </div>
-                        <div className="p-3 bg-blue-50/50 dark:bg-blue-950/50 flex flex-col justify-center">
-                          <div className="text-slate-500 mb-1 font-medium">Avg EPI / Pick</div>
-                          <div className="font-bold">
-                            {group.avgEPI.today.toFixed(1)} / {group.avgPick.today.toFixed(1)} <span className="text-[10px] font-normal text-slate-400">Today</span>
-                          </div>
-                        </div>
+                      <div className="max-h-[250px] overflow-y-auto custom-scrollbar">
+                        <table className="w-full text-[10px] border-collapse">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
+                              <th className="p-1 text-left border-r border-slate-200">Sort Name</th>
+                              <th className="p-1 text-right border-r border-slate-200">Avg. Speed</th>
+                              <th className="p-1 text-right border-r border-slate-200">Today's Meter</th>
+                              <th className="p-1 text-right">UpTo Date</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {group.sortProduction?.map((s, i) => (
+                              <tr key={i} className="border-b border-slate-100 hover:bg-slate-50/50">
+                                <td className="p-1 border-r border-slate-200 font-medium">{s.sortName}</td>
+                                <td className="p-1 text-right border-r border-slate-200">{s.avgSpeed}</td>
+                                <td className="p-1 text-right border-r border-slate-200 font-mono">{s.todayMeters.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                                <td className="p-1 text-right font-mono">{s.upToDateMeters.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
                     </div>
+                  </div>
 
-                    {/* Sort Wise Production */}
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-sm overflow-hidden max-h-[400px] overflow-y-auto">
-                      <div className="bg-slate-50 dark:bg-slate-800/50 px-3 py-2 border-b border-slate-200 dark:border-slate-800 font-semibold text-sm sticky top-0">
-                        Sort Wise Production
-                      </div>
-                      <table className="w-full text-xs">
-                        <thead className="sticky top-[37px] bg-slate-50 dark:bg-slate-800 z-10 shadow-sm">
-                          <tr className="border-b border-slate-200 dark:border-slate-800 text-xs">
-                            <th className="p-2 text-left">Sort No</th>
-                            <th className="p-2 text-right">Avg Speed</th>
-                            <th className="p-2 text-right">Today Mtr</th>
-                            <th className="p-2 text-right">UpTo Date</th>
+                  <div className="mt-auto border-t-2 border-slate-300">
+                    <div className="bg-[#fdf3d0] dark:bg-amber-950/30 px-4 py-1 border-b border-slate-300 font-bold text-[10px] flex justify-between uppercase">
+                       <span>Machine Wise Details (RPM: A-{group.shiftA.rpm} | B-{group.shiftB.rpm} | C-{group.shiftC.rpm})</span>
+                    </div>
+                    <div className="max-h-[400px] overflow-y-auto custom-scrollbar">
+                      <table className="w-full text-[8.5px] border-collapse border border-slate-300 leading-tight">
+                        <thead className="sticky top-0 bg-amber-50 dark:bg-slate-900 z-10">
+                          <tr className="border-b border-slate-300">
+                            <th className="p-1 border-r border-slate-300" rowSpan={2}>Loom</th>
+                            <th className="p-1 border-r border-slate-300" colSpan={3}>Shift A</th>
+                            <th className="p-1 border-r border-slate-300" colSpan={3}>Shift B</th>
+                            <th className="p-1 border-r border-slate-300" colSpan={3}>Shift C</th>
+                            <th className="p-1" colSpan={2}>Average</th>
+                          </tr>
+                          <tr className="border-b border-slate-300">
+                            <th className="p-1 border-r border-slate-300">Var/Pick</th><th className="p-1 border-r border-slate-300">Mtr</th><th className="p-1 border-r border-slate-300">Eff</th>
+                            <th className="p-1 border-r border-slate-300">Var/Pick</th><th className="p-1 border-r border-slate-300">Mtr</th><th className="p-1 border-r border-slate-300">Eff</th>
+                            <th className="p-1 border-r border-slate-300">Var/Pick</th><th className="p-1 border-r border-slate-300">Mtr</th><th className="p-1 border-r border-slate-300">Eff</th>
+                            <th className="p-1 border-r border-slate-300">Mtr</th><th className="p-1">Eff</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {group.sortProduction?.map((s, i) => (
-                            <tr key={i} className="border-b border-slate-100 dark:border-slate-800/50 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                              <td className="p-2 font-medium">{s.sortName}</td>
-                              <td className="p-2 text-right">{s.avgSpeed}</td>
-                              <td className="p-2 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400">{s.todayMeters.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
-                              <td className="p-2 text-right font-mono text-slate-500">{s.upToDateMeters.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                          {[...(group.loomDetails || [])].sort((a, b) => (parseInt(a.loomNo) || 0) - (parseInt(b.loomNo) || 0)).map((l) => (
+                            <tr key={l.loomNo} className="border-b border-slate-200 hover:bg-slate-50">
+                              <td className="p-1 border-r border-slate-300 font-bold text-center bg-slate-50/50">{l.loomNo}</td>
+                              <td className="p-1 border-r border-slate-300 text-center">{l.varietyPickA}</td><td className="p-1 border-r border-slate-300 text-right font-mono">{l.meterA.toFixed(1)}</td><td className="p-1 border-r border-slate-300 text-right font-mono font-bold">{l.effA.toFixed(1)}</td>
+                              <td className="p-1 border-r border-slate-300 text-center">{l.varietyPickB}</td><td className="p-1 border-r border-slate-300 text-right font-mono">{l.meterB.toFixed(1)}</td><td className="p-1 border-r border-slate-300 text-right font-mono font-bold">{l.effB.toFixed(1)}</td>
+                              <td className="p-1 border-r border-slate-300 text-center">{l.varietyPickC}</td><td className="p-1 border-r border-slate-300 text-right font-mono">{l.meterC.toFixed(1)}</td><td className="p-1 border-r border-slate-300 text-right font-mono font-bold">{l.effC.toFixed(1)}</td>
+                              <td className="p-1 border-r border-slate-300 text-right font-mono font-bold">{l.avgMeter.toFixed(1)}</td><td className="p-1 text-right font-mono font-bold text-blue-600">{l.avgEff.toFixed(1)}</td>
                             </tr>
                           ))}
-                          {group.sortProduction && group.sortProduction.length > 0 && (
-                            <tr className="bg-slate-100 dark:bg-slate-800/60 font-bold border-t border-slate-200 dark:border-slate-700">
-                              <td className="p-2 text-left" colSpan={2}>Total</td>
-                              <td className="p-2 text-right font-mono text-emerald-700 dark:text-emerald-400">
-                                {group.sortProduction.reduce((acc, s) => acc + s.todayMeters, 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}
-                              </td>
-                              <td className="p-2 text-right font-mono text-slate-600 dark:text-slate-400">
-                                {group.sortProduction.reduce((acc, s) => acc + s.upToDateMeters, 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}
-                              </td>
-                            </tr>
-                          )}
-                          {!group.sortProduction?.length && (
-                            <tr><td colSpan={4} className="p-4 text-center text-slate-400">No sort data</td></tr>
-                          )}
                         </tbody>
                       </table>
                     </div>
                   </div>
-
                 </div>
-              </GlassCard>
-            ))}
+              ))}
+            </div>
           </div>
         )}
 
@@ -722,7 +897,6 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
         )}
       </div>
 
-      {/* PRINT VIEW - Compact Layout */}
       <div className="hidden print:block print:overflow-visible">
         <style dangerouslySetInnerHTML={{
           __html: `
@@ -735,15 +909,12 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
             .print-text { font-size: 5.5pt !important; }
             .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
             .print-table th, .print-table td { border: 0.5pt solid black; padding: 1px 2px; line-height: 1.1; }
-            /* Extra tightening */
             .space-y-6 > * + * { margin-top: 0 !important; }
             [class*="ReportContainer"] div.print\\:block { margin-top: 0.1cm !important; }
           }
         `}} />
 
-        {/* Global Summaries Row - 3 Columns */}
         <div className="grid grid-cols-3 gap-1 mb-2">
-          {/* 1. Shift Summary */}
           <table className="print-table print-text">
             <thead>
               <tr className="bg-gray-200">
@@ -776,11 +947,10 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
             </tbody>
           </table>
 
-          {/* 2. Plant Averages */}
           <table className="print-table print-text">
             <thead>
               <tr className="bg-gray-200">
-                <th className="text-left"> </th>
+                <th className="text-left">Plant Averages</th>
                 <th className="text-right">Today's</th>
                 <th className="text-right">Upto Date</th>
               </tr>
@@ -788,56 +958,63 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
             <tbody>
               <tr>
                 <td className="font-medium bg-gray-50">Avg Pick</td>
-                <td className="text-right font-bold">{data?.plantAvg?.avgPick.today.toFixed(2)}</td>
-                <td className="text-right">{data?.plantAvg?.avgPick.upToDate.toFixed(2)}</td>
+                <td className="text-right font-bold">{data?.plantAvg.avgPick.today.toFixed(2)}</td>
+                <td className="text-right">{data?.plantAvg.avgPick.upToDate.toFixed(2)}</td>
               </tr>
               <tr>
                 <td className="font-medium bg-gray-50">Avg EPI</td>
-                <td className="text-right font-bold">{data?.plantAvg?.avgEPI.today.toFixed(2)}</td>
-                <td className="text-right">{data?.plantAvg?.avgEPI.upToDate.toFixed(2)}</td>
+                <td className="text-right font-bold">{data?.plantAvg.avgEPI.today.toFixed(2)}</td>
+                <td className="text-right">{data?.plantAvg.avgEPI.upToDate.toFixed(2)}</td>
               </tr>
               <tr>
                 <td className="font-medium bg-gray-50">Avg RPM</td>
-                <td className="text-right font-bold">{data?.plantAvg?.avgRPM.today.toFixed(2)}</td>
-                <td className="text-right">{data?.plantAvg?.avgRPM.upToDate.toFixed(2)}</td>
+                <td className="text-right font-bold">{data?.plantAvg.avgRPM.today.toFixed(2)}</td>
+                <td className="text-right">{data?.plantAvg.avgRPM.upToDate.toFixed(2)}</td>
               </tr>
               <tr className="bg-gray-100 font-bold">
                 <td>Total Pick</td>
-                <td className="text-right">{data?.plantAvg?.totalPick.today.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
-                <td className="text-right">{data?.plantAvg?.totalPick.upToDate.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                <td className="text-right">{data?.plantAvg.totalPick.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                <td className="text-right">{data?.plantAvg.totalPick.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
               </tr>
             </tbody>
           </table>
 
-          {/* 3. Units & Remarks */}
-          <div className="flex flex-col gap-1">
-            <table className="print-table print-text">
-              <thead>
-                <tr className="bg-gray-200">
-                  <th className="text-left w-1/2">UNITS</th>
-                  <th className="text-center">WVG PLANT</th>
+          <table className="print-table print-text">
+            <thead>
+              <tr className="bg-gray-200">
+                <th className="text-left">Major Detentions</th>
+                <th className="text-right">Today</th>
+                <th className="text-right">Upto Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {getGlobalDetentions().filter(m => !m.excludeFromTotal).map((m, i) => (
+                <tr key={i}>
+                  <td className="uppercase">{m.reason}</td>
+                  <td className="text-right">{formatMinsToTime(m.today)}</td>
+                  <td className="text-right">{formatMinsToTime(m.upToDate)}</td>
                 </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="font-medium bg-gray-50 uppercase">TDSY</td>
-                  <td className="text-center font-bold">{data?.plantUnitToday?.toLocaleString() || '0'}</td>
+              ))}
+              <tr className="bg-gray-100 font-bold">
+                <td className="">Total</td>
+                <td className="text-right">
+                  {formatMinsToTime(getGlobalDetentions().filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (curr.today || 0), 0))}
+                </td>
+                <td className="text-right">
+                  {formatMinsToTime(getGlobalDetentions().filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (curr.upToDate || 0), 0))}
+                </td>
+              </tr>
+              {getGlobalDetentions().filter(m => m.excludeFromTotal).map((m, i) => (
+                <tr key={`exc-${i}`} className="italic text-gray-700">
+                  <td>{m.reason}</td>
+                  <td className="text-right">{m.today}</td>
+                  <td className="text-right">{m.upToDate}</td>
                 </tr>
-                <tr>
-                  <td className="font-medium bg-gray-50 uppercase">UPDT</td>
-                  <td className="text-center font-bold">{data?.plantUnitUpToDate?.toLocaleString() || '0'}</td>
-                </tr>
-              </tbody>
-            </table>
-            {data?.remarks && (
-              <div className="border border-black p-0.5 print-text leading-tight w-full mt-auto">
-                <span className="font-bold uppercase">Remarks:</span> {data.remarks}
-              </div>
-            )}
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
 
-        {/* Groups Grid - 1 Group per row sequentially */}
         <div className="flex flex-col gap-4 mt-2">
           {filteredGroups.map((group, idx) => (
             <div key={idx} className="border border-black/20 p-2 relative">
@@ -845,9 +1022,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                 {group.groupName} ({group.loomRanges})
               </div>
 
-              {/* 4 Tables side-by-side within the group for optimal landscape packing */}
               <div className="flex flex-row flex-wrap items-start gap-4 mt-2 w-full">
-                {/* Table 1: Shift Matrix */}
                 <table className="print-table print-text self-start min-w-[150px] max-w-fit">
                   <thead>
                     <tr className="bg-gray-50">
@@ -885,7 +1060,6 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                   </tbody>
                 </table>
 
-                {/* Table 2: Group Summary Metrics */}
                 <table className="print-table print-text self-start min-w-[150px] max-w-fit">
                   <thead>
                     <tr className="bg-gray-50">
@@ -923,7 +1097,6 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                   </tbody>
                 </table>
 
-                {/* Table 3: Sort Wise Production */}
                 {group.sortProduction && group.sortProduction.length > 0 && (() => {
                   const ROWS_PER_COL = 10;
                   const chunks: any[][] = [];
@@ -1001,7 +1174,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                     <tbody>
                       {group.detentions.filter(m => !m.excludeFromTotal).map((d, i) => (
                         <tr key={i}>
-                          <td>{d.reason}</td>
+                          <td className="uppercase">{d.reason}</td>
                           <td className="text-right">{formatMinsToTime(d.today)}</td>
                           <td className="text-right">{formatMinsToTime(d.upToDate)}</td>
                         </tr>
@@ -1011,11 +1184,11 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                           <td>Total</td>
                           <td className="text-right">{(() => {
                             const total = group.detentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.today || "0", 10)), 0);
-                            return formatMinsToTime(total.toString());
+                            return formatMinsToTime(total);
                           })()}</td>
                           <td className="text-right">{(() => {
                             const total = group.detentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (parseInt(curr.upToDate || "0", 10)), 0);
-                            return formatMinsToTime(total.toString());
+                            return formatMinsToTime(total);
                           })()}</td>
                         </tr>
                       )}
@@ -1029,6 +1202,42 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                     </tbody>
                   </table>
                 )}
+                {/* Table 5: Machine Wise Matrix (Compact) */}
+                {group.loomDetails && group.loomDetails.length > 0 && (
+                  <div className="w-full mt-2">
+                    <div className="bg-gray-100 font-bold px-2 py-0.5 print-text border border-black mb-1 text-center">
+                      Machine Wise Details (RPM: A-{group.shiftA.rpm} | B-{group.shiftB.rpm} | C-{group.shiftC.rpm})
+                    </div>
+                    <table className="print-table print-text w-full">
+                      <thead>
+                        <tr className="bg-gray-50">
+                          <th rowSpan={2}>Loom</th>
+                          <th colSpan={3}>Shift A</th>
+                          <th colSpan={3}>Shift B</th>
+                          <th colSpan={3}>Shift C</th>
+                          <th colSpan={2}>Average</th>
+                        </tr>
+                        <tr className="bg-gray-50 text-[5pt]">
+                          <th>V/P</th><th>Mtr</th><th>Eff</th>
+                          <th>V/P</th><th>Mtr</th><th>Eff</th>
+                          <th>V/P</th><th>Mtr</th><th>Eff</th>
+                          <th>Mtr</th><th>Eff</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[...(group.loomDetails || [])].sort((a, b) => (parseInt(a.loomNo) || 0) - (parseInt(b.loomNo) || 0)).map((l) => (
+                          <tr key={l.loomNo}>
+                            <td className="font-bold text-center bg-gray-50">{l.loomNo}</td>
+                            <td className="text-center">{l.varietyPickA}</td><td className="text-right">{l.meterA.toFixed(1)}</td><td className="text-right font-bold">{l.effA.toFixed(1)}</td>
+                            <td className="text-center">{l.varietyPickB}</td><td className="text-right">{l.meterB.toFixed(1)}</td><td className="text-right font-bold">{l.effB.toFixed(1)}</td>
+                            <td className="text-center">{l.varietyPickC}</td><td className="text-right">{l.meterC.toFixed(1)}</td><td className="text-right font-bold">{l.effC.toFixed(1)}</td>
+                            <td className="text-right font-bold">{l.avgMeter.toFixed(1)}</td><td className="text-right font-bold text-blue-800">{l.avgEff.toFixed(1)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
           ))}
@@ -1039,10 +1248,11 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
         isOpen={isDetentionOpen}
         onClose={() => setIsDetentionOpen(false)}
         defaultDate={date}
-        onSuccess={fetchData}
         mode="loomType"
         loomTypes={data?.groups?.map(g => g.groupName) || []}
+        onSuccess={fetchData}
       />
+
     </ReportContainer>
   );
 }

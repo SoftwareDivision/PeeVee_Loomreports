@@ -117,7 +117,7 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess, mo
 
                 // Fill with fetched data
                 data.forEach((d: any) => {
-                    const idKey = mode === 'group' ? d.groupId?.toString() : d.loomType;
+                    const idKey = mode === 'group' ? d.groupId?.toString() : d.loomType?.trim();
                     if (idKey && newEntries[idKey]) {
                         newEntries[idKey][d.detentionReasonId] = d.minutes?.toString() || '';
                     }
@@ -149,12 +149,13 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess, mo
             const payload = {
                 date: format(date, 'yyyy-MM-dd'),
                 shift,
+                mode,
                 entries: Object.entries(entries).map(([id, reasonMap]) => ({
                     groupId: mode === 'group' ? parseInt(id) : null,
                     loomType: mode === 'loomType' ? id : null,
                     detentions: Object.entries(reasonMap).map(([reasonId, value]) => ({
                         reasonId: parseInt(reasonId),
-                        minutes: parseInt(value || "0", 10)
+                        minutes: parseFloat(value || "0")
                     })).filter(d => d.minutes > 0)
                 })).filter(g => g.detentions.length > 0)
             };

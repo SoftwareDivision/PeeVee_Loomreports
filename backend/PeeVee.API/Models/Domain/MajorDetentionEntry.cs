@@ -15,7 +15,6 @@ namespace PeeVee.API.Models.Domain
         [MaxLength(10)]
         public string Shift { get; set; } = string.Empty; // "A", "B", "C"
 
-        [Required]
         public int? GroupId { get; set; }
 
         [ForeignKey("GroupId")]

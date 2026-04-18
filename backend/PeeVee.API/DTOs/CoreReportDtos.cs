@@ -42,6 +42,23 @@ namespace PeeVee.API.DTOs
         // Detailed breakdowns for this group
         public List<DetentionSummaryMetricDto> Detentions { get; set; } = new();
         public List<SortProductionItemDto> SortProduction { get; set; } = new();
+        public List<LoomSortProductionDto> LoomDetails { get; set; } = new();
+    }
+
+    public class LoomSortProductionDto
+    {
+        public string LoomNo { get; set; } = string.Empty;
+        public string VarietyPickA { get; set; } = string.Empty;
+        public decimal MeterA { get; set; }
+        public decimal EffA { get; set; }
+        public string VarietyPickB { get; set; } = string.Empty;
+        public decimal MeterB { get; set; }
+        public decimal EffB { get; set; }
+        public string VarietyPickC { get; set; } = string.Empty;
+        public decimal MeterC { get; set; }
+        public decimal EffC { get; set; }
+        public decimal AvgMeter { get; set; }
+        public decimal AvgEff { get; set; }
     }
 
     public class SortProductionItemDto

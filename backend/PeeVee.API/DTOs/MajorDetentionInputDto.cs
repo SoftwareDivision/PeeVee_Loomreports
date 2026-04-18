@@ -4,6 +4,7 @@ namespace PeeVee.API.DTOs
     {
         public DateOnly Date { get; set; }
         public required string Shift { get; set; }
+        public string? Mode { get; set; } // "group" or "loomType"
         public List<GroupDetentionEntryDto> Entries { get; set; } = new();
     }
 

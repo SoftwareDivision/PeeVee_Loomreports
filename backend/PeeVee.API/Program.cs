@@ -149,7 +149,18 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<AppDbContext>();
-        context.Database.Migrate(); // Apply migrations safely
+        
+        // Manual fix for GroupId nullability if migrations are failing
+        try {
+            await context.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[MajorDetentionEntries]') AND name = N'GroupId') ALTER TABLE [MajorDetentionEntries] ALTER COLUMN [GroupId] INT NULL;");
+        } catch { /* Ignore if it fails */ }
+
+        try {
+            context.Database.Migrate(); // Apply migrations safely
+        } catch (Exception migEx) {
+            Console.WriteLine("Migration warning: " + migEx.Message);
+        }
+        
         await DbInitializer.Initialize(context);
     }
     catch (Exception ex)

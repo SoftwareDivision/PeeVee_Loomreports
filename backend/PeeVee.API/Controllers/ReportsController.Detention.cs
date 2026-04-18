@@ -36,12 +36,19 @@ namespace PeeVee.API.Controllers
         [HttpGet("major-detentions")]
         [PeeVee.API.Attributes.PagePermission("Group Wise Report")]
         public async Task<ActionResult<IEnumerable<MajorDetentionEntry>>> GetMajorDetentions(
-            [FromQuery] DateOnly date)
+            [FromQuery] DateOnly date,
+            [FromQuery] string? shift = null)
         {
-            var data = await _context.MajorDetentionEntries
+            var query = _context.MajorDetentionEntries
                 .Include(d => d.Reason)
-                .Where(d => d.Date == date)
-                .ToListAsync();
+                .Where(d => d.Date == date);
+
+            if (!string.IsNullOrEmpty(shift))
+            {
+                query = query.Where(d => d.Shift == shift);
+            }
+
+            var data = await query.ToListAsync();
             return Ok(data);
         }
     }
