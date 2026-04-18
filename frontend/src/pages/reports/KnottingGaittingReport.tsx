@@ -504,53 +504,14 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
     }
   };
 
-  // Calculate weighted total hours for an array of records
-  const calculateWeightedTotal = (records: KnottingGaittingData[]) => {
-    if (!detentionFormula || plantTotalLooms === 0) {
-      // Fallback to simple sum if formula or plant looms is missing
-      return records.reduce((acc, curr) => acc + (curr.timeHours || 0), 0);
-    }
-
-    // Group records by GroupId
-    const groupedMins: Record<string, number> = {};
-    const ungroupedMins = { val: 0 }; // For looms not found in any group
-
-    records.forEach(row => {
-      const gId = getGroupIdForLoom(row.loomNo);
-      const mins = (row.timeHours || 0) * 60; // Convert to minutes for formula
-      if (gId !== null) {
-        groupedMins[gId] = (groupedMins[gId] || 0) + mins;
-      } else {
-        ungroupedMins.val += mins;
-      }
-    });
-
-    let totalWeightedMins = 0;
-
-    // Calculate weighted mins for grouped
-    Object.entries(groupedMins).forEach(([gIdStr, sumOfMinutes]) => {
-      const group = loomGroups.find(g => String(g.groupId) === gIdStr);
-      if (group) {
-        const numberOfLoomsInGroup = getLoomsInGroup(group.loomRanges);
-        const calculatedMins = evaluateMath(detentionFormula, {
-          SumOfMinutes: sumOfMinutes,
-          NumberOfLoomsInGroup: numberOfLoomsInGroup,
-          TotalNumberOfLooms: plantTotalLooms
-        });
-        totalWeightedMins += calculatedMins;
-      }
-    });
-
-    // Add ungrouped directly (fallback)
-    totalWeightedMins += ungroupedMins.val;
-
-    // Convert back to hours
-    return totalWeightedMins / 60;
+  // Calculate total hours for an array of records (Simple Sum)
+  const calculateTotalHours = (records: KnottingGaittingData[]) => {
+    return records.reduce((acc, curr) => acc + (curr.timeHours || 0), 0);
   };
 
 
   // Summary Stats
-  const totalHours = calculateWeightedTotal(filteredData);
+  const totalHours = calculateTotalHours(filteredData);
   const topCategory = [...chartData].sort((a, b) => b.value - a.value)[0]?.name || "N/A";
   const recordCount = filteredData.length;
 
@@ -644,7 +605,7 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
 
             return sortedCategories.map(cat => {
               const catData = filteredData.filter(d => d.category === cat);
-              const catTotalHours = calculateWeightedTotal(catData);
+              const catTotalHours = calculateTotalHours(catData);
 
               return (
                 <div key={cat} className="space-y-4">
@@ -659,13 +620,19 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
                   </div>
 
                   {/* Web View Table */}
-                  <div className="print:hidden">
+                  <div className="print:hidden space-y-2">
                     <DataTable
                       columns={columns}
                       data={catData}
                       keyField="id"
                       pageSize={50}
                     />
+                    <div className="flex justify-end pr-4 py-2 bg-muted/20 rounded-lg border border-border/50">
+                      <div className="flex items-center gap-4">
+                        <span className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Total {cat} Hours:</span>
+                        <span className="text-lg font-bold font-mono text-blue-600">{catTotalHours.toFixed(2)} <span className="text-xs font-normal text-muted-foreground">Hrs</span></span>
+                      </div>
+                    </div>
                   </div>
 
                   {/* Print View Table */}
