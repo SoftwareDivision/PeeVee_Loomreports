@@ -103,14 +103,74 @@ namespace PeeVee.API.Controllers
                 .ToListAsync();
 
             // Fetch necessary formulae
-            var formulaNames = new[] { "CalculatedProduction", "Efficiency", "LossEfficiency", "TotalEfficiency" };
+            var formulaNames = new[] { "CalculatedProduction", "Efficiency", "LossEfficiency", "TotalEfficiency", "AvgPPI", "AvgEPI" };
             var formulaMap = await _formulaService.GetEffectiveFormulasAsync(formulaNames, today);
             var calcProdFormula = formulaMap["CalculatedProduction"];
             var effFormula = formulaMap["Efficiency"];
             var lossEffFormula = formulaMap["LossEfficiency"];
             var totalEffFormula = formulaMap["TotalEfficiency"];
+            var pickFormula = formulaMap["AvgPPI"];
+            var epiFormula = formulaMap["AvgEPI"];
 
-            // 2. Group Performance Processing (mirroring ReportsController.cs)
+
+            // 2. Pre-calculate Sort Metrics Cache
+            var sortTotalsCache = new Dictionary<string, (double Epi, double Pick)>();
+            foreach (var s in sorts)
+            {
+                var pDict = new Dictionary<string, double> {
+                    { "EPI", (double)(s.EndsInch1 ?? 0) },
+                    { "PPI", (double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) }
+                };
+                double evalPick = pickFormula != null ? _formulaService.Evaluate(pickFormula.Expression, pDict) : 0;
+                double evalEpi = epiFormula != null ? _formulaService.Evaluate(epiFormula.Expression, pDict) : 0;
+                sortTotalsCache[s.SortNo] = (evalEpi, evalPick);
+            }
+
+            // 3. MTD Efficiency: Daily Accumulation Loop (Ensures consistency with Group-wise Report)
+            var mtdDates = mtdData.Select(p => p.ProductionDate).Distinct().OrderBy(d => d).ToList();
+            var shiftMtdWeightedSum = new Dictionary<string, decimal> { { "A", 0m }, { "B", 0m }, { "C", 0m } };
+            var shiftMtdRunningLooms = new Dictionary<string, int> { { "A", 0 }, { "B", 0 }, { "C", 0 } };
+
+            foreach (var dayDate in mtdDates)
+            {
+                var dayProd = mtdData.Where(p => p.ProductionDate == dayDate).ToList();
+                var dayMajDet = await _context.MajorDetentionEntries.AsNoTracking().Where(d => d.Date == dayDate).ToListAsync();
+
+                foreach (var group in groups)
+                {
+                    var groupLoomNos = ParseLoomRanges(group.LoomRanges);
+                    foreach (var s in shifts)
+                    {
+                        var sData = dayProd.Where(p => p.ShiftName == s && int.TryParse(p.LoomNo, out int lNo) && groupLoomNos.Contains(lNo) && (p.ProductionMeters ?? 0) > 0).ToList();
+                        if (!sData.Any()) continue;
+
+                        var actualProd = (decimal)sData.Sum(p => p.ProductionMeters ?? 0);
+                        var avgRpm = sData.Average(p => (double)(p.RPM ?? 0));
+                        var sLoomsWithSort = sData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortTotalsCache.ContainsKey(p.SortNo)).ToList();
+                        
+                        decimal totalPick = 0m;
+                        foreach (var l in sLoomsWithSort) totalPick += (decimal)sortTotalsCache[l.SortNo!].Pick;
+                        var pick = sLoomsWithSort.Any() ? Math.Round(totalPick / sLoomsWithSort.Count, 2) : 0m;
+
+                        double dayCalc = 0;
+                        if (calcProdFormula != null && avgRpm > 0 && pick > 1.25m && sData.Count > 0)
+                            dayCalc = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double> { { "AvgRPM", avgRpm }, { "LoomCount", sData.Count }, { "AvgPPI", (double)pick } });
+
+                        var eff = (effFormula != null && dayCalc > 0)
+                            ? (decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double> { { "Production", (double)actualProd }, { "CalculatedProduction", dayCalc } })
+                            : 0m;
+
+                        var detMins = dayMajDet.Where(d => d.GroupId == group.GroupId && d.Shift == s && detentionReasonsDict.ContainsKey(d.DetentionReasonId) && !detentionReasonsDict[d.DetentionReasonId].ExcludeFromTotal).Sum(d => d.Minutes);
+                        var loss = (lossEffFormula != null && detMins > 0) ? (decimal)_formulaService.Evaluate(lossEffFormula.Expression, new Dictionary<string, double> { { "Minutes", (double)detMins } }) : 0m;
+                        var totalEff = (totalEffFormula != null) ? (decimal)_formulaService.Evaluate(totalEffFormula.Expression, new Dictionary<string, double> { { "Efficiency", (double)eff }, { "LossEfficiency", (double)loss } }) : eff + loss;
+
+                        shiftMtdWeightedSum[s] += sData.Count * totalEff;
+                        shiftMtdRunningLooms[s] += sData.Count;
+                    }
+                }
+            }
+
+            // 4. Shift Performance Processing (Today's Stats)
             var shiftPerformanceData = new Dictionary<string, (decimal WeightedEffSum, int TotalRunningLooms, decimal ActualProd, decimal ActualMtd)>();
             foreach (var s in shifts) shiftPerformanceData[s] = (0m, 0, 0m, 0m);
 
@@ -126,50 +186,33 @@ namespace PeeVee.API.Controllers
                     var actualProd = (decimal)sData.Sum(p => p.ProductionMeters ?? 0);
                     
                     var shiftAvgRpm = sData.Any() ? Math.Round(sData.Average(p => (double)(p.RPM ?? 0)), 2) : 0;
-                    var shiftTotalPick = sData.Sum(p => p.PPI ?? 0);
-                    var loomsWithStatusCount = sData.Count(p => (p.PPI ?? 0) > 0);
-                    var shiftPick = loomsWithStatusCount > 0 ? Math.Round(shiftTotalPick / loomsWithStatusCount, 2) : 0m;
+                    var sLoomsWithSort = sData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortTotalsCache.ContainsKey(p.SortNo)).ToList();
+                    decimal totalPick = 0m;
+                    foreach (var l in sLoomsWithSort) totalPick += (decimal)sortTotalsCache[l.SortNo!].Pick;
+                    var shiftPick = sLoomsWithSort.Any() ? Math.Round(totalPick / sLoomsWithSort.Count, 2) : 0m;
 
                     var shiftCalcProd = 0.0;
                     if (shiftAvgRpm > 0 && shiftPick > 1.25m && sData.Count > 0)
                     {
                         if (calcProdFormula != null)
-                        {
-                            shiftCalcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
-                            {
-                                { "AvgRPM", (double)shiftAvgRpm }, { "LoomCount", (double)sData.Count }, { "AvgPPI", (double)shiftPick }
-                            });
-                        }
+                            shiftCalcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double> { { "AvgRPM", (double)shiftAvgRpm }, { "LoomCount", (double)sData.Count }, { "AvgPPI", (double)shiftPick } });
                         else
-                        {
-                            // Standard Fallback: (RPM * Looms * 60 * 12) / (PPI * 39.37)
                             shiftCalcProd = (shiftAvgRpm * sData.Count * 720.0) / ((double)shiftPick * 39.37);
-                        }
                     }
 
-                    var eff = 0m;
-                    if (shiftCalcProd > 0)
-                    {
-                        if (effFormula != null)
-                            eff = (decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double> { { "Production", (double)actualProd }, { "CalculatedProduction", shiftCalcProd } });
-                        else
-                            eff = Math.Round((decimal)(((double)actualProd / shiftCalcProd) * 100), 2, MidpointRounding.AwayFromZero);
-                    }
+                    var eff = (effFormula != null && shiftCalcProd > 0)
+                        ? (decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double> { { "Production", (double)actualProd }, { "CalculatedProduction", shiftCalcProd } })
+                        : 0m;
                     
                     var shiftDetentions = majDetTodayTop.Where(d => d.GroupId == group.GroupId && d.Shift == s).ToList();
                     var detMins = shiftDetentions.Where(d => detentionReasonsDict.ContainsKey(d.DetentionReasonId) && !detentionReasonsDict[d.DetentionReasonId].ExcludeFromTotal).Sum(d => d.Minutes);
                     
-                    var lossEff = 0m;
-                    if (lossEffFormula != null && detMins > 0)
-                        lossEff = (decimal)_formulaService.Evaluate(lossEffFormula.Expression, new Dictionary<string, double> { { "Minutes", (double)detMins } });
-
-                    var totalEff = eff + lossEff;
-                    if (totalEffFormula != null)
-                        totalEff = (decimal)_formulaService.Evaluate(totalEffFormula.Expression, new Dictionary<string, double> { { "Efficiency", (double)eff }, { "LossEfficiency", (double)lossEff } });
+                    var lossEff = (lossEffFormula != null && detMins > 0) ? (decimal)_formulaService.Evaluate(lossEffFormula.Expression, new Dictionary<string, double> { { "Minutes", (double)detMins } }) : 0m;
+                    var totalEff = (totalEffFormula != null) ? (decimal)_formulaService.Evaluate(totalEffFormula.Expression, new Dictionary<string, double> { { "Efficiency", (double)eff }, { "LossEfficiency", (double)lossEff } }) : eff + lossEff;
 
                     var current = shiftPerformanceData[s];
                     shiftPerformanceData[s] = (
-                        current.WeightedEffSum + (sData.Count * eff),
+                        current.WeightedEffSum + (sData.Count * totalEff),
                         current.TotalRunningLooms + sData.Count,
                         current.ActualProd + actualProd,
                         current.ActualMtd + (decimal)groupMtd.Where(p => p.ShiftName == s).Sum(p => p.ProductionMeters ?? 0)
@@ -180,32 +223,21 @@ namespace PeeVee.API.Controllers
             var shiftPerformance = new List<ShiftPerformanceDto>();
             foreach (var s in shifts)
             {
-                var data = shiftPerformanceData[s];
-                var sEffToday = data.TotalRunningLooms > 0 ? Math.Round(data.WeightedEffSum / data.TotalRunningLooms, 2, MidpointRounding.AwayFromZero) : 0m;
-
-                // MTD Stats (Shift-wide Aggregate)
-                var sMtd = mtdData.Where(p => p.ShiftName == s && (p.ProductionMeters ?? 0) > 0).ToList();
-                var sRpmMtd = sMtd.Any() ? sMtd.Average(p => (double)(p.RPM ?? 0)) : 0.0;
-                var sPickMtd = sMtd.Count(p => (p.PPI ?? 0) > 0) > 0 ? (double)(sMtd.Sum(p => p.PPI ?? 0) / sMtd.Count(p => (p.PPI ?? 0) > 0)) : 0.0;
-                
-                var sCalcMtd = 0.0;
-                if (calcProdFormula != null && sRpmMtd > 0 && sPickMtd > 1.25 && sMtd.Count > 0)
-                    sCalcMtd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double> { { "AvgRPM", sRpmMtd }, { "LoomCount", (double)sMtd.Count }, { "AvgPPI", sPickMtd } });
-
-                var sEffMtd = 0m;
-                if (sCalcMtd > 0 && effFormula != null)
-                    sEffMtd = Math.Round((decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double> { { "Production", (double)data.ActualMtd }, { "CalculatedProduction", sCalcMtd } }), 2, MidpointRounding.AwayFromZero);
+                var pData = shiftPerformanceData[s];
+                var sEffToday = pData.TotalRunningLooms > 0 ? Math.Round(pData.WeightedEffSum / pData.TotalRunningLooms, 2, MidpointRounding.AwayFromZero) : 0m;
+                var sEffMtd = shiftMtdRunningLooms[s] > 0 ? Math.Round(shiftMtdWeightedSum[s] / shiftMtdRunningLooms[s], 2, MidpointRounding.AwayFromZero) : 0m;
 
                 shiftPerformance.Add(new ShiftPerformanceDto
                 {
                     Shift = s,
-                    TodayProduction = data.ActualProd,
+                    TodayProduction = pData.ActualProd,
                     TodayEfficiency = sEffToday,
-                    MtdProduction = data.ActualMtd,
+                    MtdProduction = pData.ActualMtd,
                     MtdEfficiency = sEffMtd,
                     Trend = sEffToday > sEffMtd ? "up" : sEffToday < sEffMtd ? "down" : "stable"
                 });
             }
+
 
             // Calculate Global Plant Efficiency for Dashboard Header (Simple Average of Shifts)
             var todayOverallEff = shiftPerformance.Any() ? Math.Round(shiftPerformance.Average(s => s.TodayEfficiency), 2, MidpointRounding.AwayFromZero) : 0m;

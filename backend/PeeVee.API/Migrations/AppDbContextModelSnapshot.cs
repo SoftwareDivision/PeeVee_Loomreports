@@ -161,6 +161,10 @@ namespace PeeVee.API.Migrations
                     b.Property<string>("Remarks")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Shift")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<decimal>("TotalDetention")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18, 2)");

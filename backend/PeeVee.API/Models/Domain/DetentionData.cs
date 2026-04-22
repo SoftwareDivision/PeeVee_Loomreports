@@ -10,6 +10,8 @@ namespace PeeVee.API.Models.Domain
         [Required]
         public DateOnly Date { get; set; }
 
+        [Required]
+        public string Shift { get; set; } = string.Empty;
 
         [Required]
         public required string LoomNo { get; set; }

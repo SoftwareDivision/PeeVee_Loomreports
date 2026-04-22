@@ -150,16 +150,32 @@ using (var scope = app.Services.CreateScope())
     {
         var context = services.GetRequiredService<AppDbContext>();
         
-        // Manual fix for GroupId nullability if migrations are failing
+        // Manual fix for GroupId nullability and missing columns if migrations are failing
         try {
             await context.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[MajorDetentionEntries]') AND name = N'GroupId') ALTER TABLE [MajorDetentionEntries] ALTER COLUMN [GroupId] INT NULL;");
-        } catch { /* Ignore if it fails */ }
+            
+            // Fix for missing columns in DailyProduction
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'Efficiency') ALTER TABLE [DailyProduction] ADD [Efficiency] DECIMAL(18, 2) NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'EPI') ALTER TABLE [DailyProduction] ADD [EPI] DECIMAL(18, 2) NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'PPI') ALTER TABLE [DailyProduction] ADD [PPI] DECIMAL(18, 2) NULL;");
+            
+            // Fix for missing columns in DetentionData
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DetentionData]') AND name = N'Shift') ALTER TABLE [DetentionData] ADD [Shift] NVARCHAR(MAX) DEFAULT '' NOT NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DetentionData]') AND name = N'ReedChange') ALTER TABLE [DetentionData] ADD [ReedChange] DECIMAL(18, 2) NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DetentionData]') AND name = N'Maintenance') ALTER TABLE [DetentionData] ADD [Maintenance] DECIMAL(18, 2) NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DetentionData]') AND name = N'BeamKnotting') ALTER TABLE [DetentionData] ADD [BeamKnotting] DECIMAL(18, 2) NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DetentionData]') AND name = N'BeamGaitting') ALTER TABLE [DetentionData] ADD [BeamGaitting] DECIMAL(18, 2) NULL;");
+        } catch (Exception ex) { 
+            Console.WriteLine("Manual schema fix warning: " + ex.Message);
+        }
+
 
         try {
             context.Database.Migrate(); // Apply migrations safely
         } catch (Exception migEx) {
             Console.WriteLine("Migration warning: " + migEx.Message);
         }
+
         
         await DbInitializer.Initialize(context);
     }
