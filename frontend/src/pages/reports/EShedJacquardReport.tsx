@@ -265,7 +265,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
   };
 
   const handlePrint = () => handlePrintReport({
-    title: 'E-Shed & Jacquard Production',
+    title: selectedGroupName && selectedGroupName !== 'all' ? `${selectedGroupName} Production Report` : 'E-Shed & Jacquard Production',
     dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range',
     filters: shift !== 'All' ? { Shift: shift } : undefined
   });
@@ -914,6 +914,9 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
           }
         `}} />
 
+        <div className="bg-gray-100 text-center py-1 mb-1 font-bold print-text uppercase border border-black">
+          Plant-wide Summary Overview
+        </div>
         <div className="grid grid-cols-3 gap-1 mb-2">
           <table className="print-table print-text">
             <thead>
@@ -1016,7 +1019,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
         </div>
 
         <div className="flex flex-col gap-4 mt-2">
-          {filteredGroups.map((group, idx) => (
+          {(selectedGroupName === 'all' || !selectedGroupName ? filteredGroups : filteredGroups.filter(g => g.groupName === selectedGroupName)).map((group, idx) => (
             <div key={idx} className="border border-black/20 p-2 relative">
               <div className="absolute top-[-10px] left-2 bg-white px-2 print-text font-bold z-10 border border-black text-sm">
                 {group.groupName} ({group.loomRanges})
