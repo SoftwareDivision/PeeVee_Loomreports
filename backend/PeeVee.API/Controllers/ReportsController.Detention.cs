@@ -36,18 +36,22 @@ namespace PeeVee.API.Controllers
             var kgData = await _knottingRepo.ListAsync(kgSpec);
 
             // Map KnottingGaittingData to DetentionData
-            var mappedKg = kgData.Select(kg => new DetentionData {
-                Date = kg.Date,
-                Shift = kg.Shift ?? "All",
-                LoomNo = kg.LoomNo,
-                BeamKnotting = kg.Category == "Knotting" ? kg.TimeHours * 60 : 0,
-                BeamGaitting = (kg.Category == "Gatting" || kg.Category == "Gaitting") ? kg.TimeHours * 60 : 0,
-                ReedChange = kg.Category == "Reed Change" ? kg.TimeHours * 60 : 0,
-                Electrical = kg.Category == "Electrical" ? kg.TimeHours * 60 : 0,
-                Maintenance = kg.Category == "Maintenance" ? kg.TimeHours * 60 : 0,
-                Other = (!new[] { "Knotting", "Gatting", "Gaitting", "Reed Change", "Electrical", "Maintenance" }.Contains(kg.Category)) ? kg.TimeHours * 60 : 0,
-                Remarks = kg.Remarks,
-                IsManualEntry = true
+            var mappedKg = kgData.Select(kg => {
+                var cat = (kg.Category ?? "").Trim();
+                var res = new DetentionData {
+                    Date = kg.Date,
+                    Shift = kg.Shift ?? "All",
+                    LoomNo = kg.LoomNo,
+                    BeamKnotting = (cat.Equals("Knotting", StringComparison.OrdinalIgnoreCase) || cat.Contains("Ktg", StringComparison.OrdinalIgnoreCase)) ? kg.TimeHours * 60 : 0,
+                    BeamGaitting = (cat.Equals("Gatting", StringComparison.OrdinalIgnoreCase) || cat.Equals("Gaitting", StringComparison.OrdinalIgnoreCase) || cat.Contains("Gtg", StringComparison.OrdinalIgnoreCase)) ? kg.TimeHours * 60 : 0,
+                    ReedChange = (cat.Contains("Reed", StringComparison.OrdinalIgnoreCase)) ? kg.TimeHours * 60 : 0,
+                    Electrical = (cat.Contains("Ele", StringComparison.OrdinalIgnoreCase)) ? kg.TimeHours * 60 : 0,
+                    Maintenance = (cat.Contains("Maint", StringComparison.OrdinalIgnoreCase)) ? kg.TimeHours * 60 : 0,
+                    Remarks = kg.Remarks,
+                    IsManualEntry = true
+                };
+                res.Other = (!new[] { "Knotting", "Ktg", "Gatting", "Gaitting", "Gtg", "Reed", "Ele", "Maint" }.Any(s => cat.Contains(s, StringComparison.OrdinalIgnoreCase))) ? kg.TimeHours * 60 : 0;
+                return res;
             });
 
             // Merge and group by LoomNo, Date, Shift

@@ -336,16 +336,46 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
     { name: 'Other', value: filteredData.reduce((acc, curr) => acc + curr.other, 0) },
   ].filter(d => d.value > 0);
 
+  // Aggregate data by Loom No
+  const aggregatedData = useMemo(() => {
+    const groups: Record<string, any> = {};
+    
+    filteredData.forEach(item => {
+      const key = item.loomNo;
+      if (!groups[key]) {
+        groups[key] = { 
+          ...item, 
+          beamKnotting: 0, 
+          beamGaitting: 0, 
+          reedChange: 0, 
+          electrical: 0, 
+          maintenance: 0, 
+          totalDetention: 0 
+        };
+      }
+      groups[key].beamKnotting += (item.beamKnotting || 0);
+      groups[key].beamGaitting += (item.beamGaitting || 0);
+      groups[key].reedChange += (item.reedChange || 0);
+      groups[key].electrical += (item.electrical || 0);
+      groups[key].maintenance += (item.maintenance || 0);
+      groups[key].totalDetention += (item.totalDetention || 0);
+    });
+
+    return Object.values(groups).sort((a, b) => {
+      const aNo = parseInt(a.loomNo) || 0;
+      const bNo = parseInt(b.loomNo) || 0;
+      return aNo - bNo;
+    });
+  }, [filteredData]);
+
   const columns = [
-    { key: 'date' as const, header: 'Date', render: (val: unknown) => format(new Date((val as string).includes('T') ? val as string : `${val}T00:00:00`), 'dd-MMM-yyyy') },
     { key: 'loomNo' as const, header: 'Loom No', sortable: true },
-    { key: 'beamKnotting' as const, header: 'Ktg', align: 'right' as const },
-    { key: 'beamGaitting' as const, header: 'Gtg', align: 'right' as const },
-    { key: 'reedChange' as const, header: 'Reed Change', align: 'right' as const },
-    { key: 'electrical' as const, header: 'Ele.', align: 'right' as const },
-    { key: 'maintenance' as const, header: 'Maint.', align: 'right' as const },
-    { key: 'other' as const, header: 'Other', align: 'right' as const },
-    { key: 'totalDetention' as const, header: 'Total (Min)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(0) },
+    { key: 'beamKnotting' as const, header: 'Ktg (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
+    { key: 'beamGaitting' as const, header: 'Gtg (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
+    { key: 'reedChange' as const, header: 'Reed Change (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
+    { key: 'electrical' as const, header: 'Ele. (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
+    { key: 'maintenance' as const, header: 'Maint. (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
+    { key: 'totalDetention' as const, header: 'Total (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
     { key: 'remarks' as const, header: 'Remarks' },
     {
       key: 'actions' as const,
@@ -366,13 +396,14 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
 
   // Summary Stats
   const totalMins = filteredData.reduce((acc, curr) => acc + (curr.totalDetention || 0), 0);
+  const totalHours = totalMins / 60;
   const topReason = [...chartData].sort((a, b) => b.value - a.value)[0]?.name || "N/A";
-  const totalRecords = filteredData.length;
+  const totalRecords = aggregatedData.length;
 
   return (
     <ReportContainer
       title="Monthly Detention Report"
-      description={`Shift-wise detention analysis • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
+      description={`Loom-wise detention analysis • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
@@ -385,7 +416,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
                   cx="50%"
                   cy="50%"
                   labelLine={true}
-                  label={({ name, percent, value }) => `${name}: ${value}m`}
+                  label={({ name, percent, value }) => `${name}: ${(value / 60).toFixed(1)}h`}
                   outerRadius={120}
                   innerRadius={60}
                   paddingAngle={5}
@@ -397,6 +428,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
                   ))}
                 </Pie>
                 <RechartsTooltip
+                  formatter={(value: number) => [`${(value / 60).toFixed(1)} hrs`, 'Detention']}
                   contentStyle={{
                     backgroundColor: 'hsl(var(--card))',
                     border: '1px solid hsl(var(--border))',
@@ -426,59 +458,54 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
                 .print\\:block { display: block !important; }
                 .break-inside-avoid { break-inside: avoid !important; }
                 @page { size: landscape !important; margin: 0.5cm !important; }
-                .print-text { font-size: 6pt !important; }
+                .print-text { font-size: 7pt !important; }
                 .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
-                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+                .print-table th, .print-table td { border: 0.5pt solid black; padding: 3px 5px; line-height: 1.2; }
                 .space-y-4 > * + * { margin-top: 0 !important; }
               }
             `}} />
           </div>
           <div className="print:hidden">
-            <DataTable data={filteredData} columns={columns} className="print-compact" />
+            <DataTable data={aggregatedData} columns={columns} className="print-compact" />
           </div>
 
           <div className="hidden print:block">
             <table className="print-table print-text">
               <thead>
                 <tr className="bg-gray-100 uppercase font-bold">
-                  <th className="text-left w-24">Date</th>
                   <th className="text-center w-16">Loom</th>
-                  <th className="text-right w-16">Ktg</th>
-                  <th className="text-right w-16">Gtg</th>
-                  <th className="text-right w-16">Reed</th>
-                  <th className="text-right w-16">Elec.</th>
-                  <th className="text-right w-16">Maint.</th>
-                  <th className="text-right w-16">Other</th>
-                  <th className="text-right font-bold w-16">Total</th>
+                  <th className="text-right w-20">Ktg (Hrs)</th>
+                  <th className="text-right w-20">Gtg (Hrs)</th>
+                  <th className="text-right w-20">Reed (Hrs)</th>
+                  <th className="text-right w-20">Elec. (Hrs)</th>
+                  <th className="text-right w-20">Maint. (Hrs)</th>
+                  <th className="text-right font-bold w-20">Total (Hrs)</th>
                   <th className="text-left">Remarks</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredData.map((row, i) => (
+                {aggregatedData.map((row, i) => (
                   <tr key={i}>
-                    <td>{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
                     <td className="text-center">{row.loomNo}</td>
-                    <td className="text-right">{row.beamKnotting}</td>
-                    <td className="text-right">{row.beamGaitting}</td>
-                    <td className="text-right">{row.reedChange}</td>
-                    <td className="text-right">{row.electrical}</td>
-                    <td className="text-right">{row.maintenance}</td>
-                    <td className="text-right">{row.other}</td>
-                    <td className="text-right font-bold">{row.totalDetention.toFixed(0)}</td>
+                    <td className="text-right">{(row.beamKnotting / 60).toFixed(1)}</td>
+                    <td className="text-right">{(row.beamGaitting / 60).toFixed(1)}</td>
+                    <td className="text-right">{(row.reedChange / 60).toFixed(1)}</td>
+                    <td className="text-right">{(row.electrical / 60).toFixed(1)}</td>
+                    <td className="text-right">{(row.maintenance / 60).toFixed(1)}</td>
+                    <td className="text-right font-bold">{(row.totalDetention / 60).toFixed(1)}</td>
                     <td>{row.remarks}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="bg-gray-100 font-bold border-t-2">
-                  <td colSpan={2} className="text-right uppercase">Total:</td>
-                  <td className="text-right">{filteredData.reduce((s, r) => s + r.beamKnotting, 0)}</td>
-                  <td className="text-right">{filteredData.reduce((s, r) => s + r.beamGaitting, 0)}</td>
-                  <td className="text-right">{filteredData.reduce((s, r) => s + r.reedChange, 0)}</td>
-                  <td className="text-right">{filteredData.reduce((s, r) => s + r.electrical, 0)}</td>
-                  <td className="text-right">{filteredData.reduce((s, r) => s + r.maintenance, 0)}</td>
-                  <td className="text-right">{filteredData.reduce((s, r) => s + r.other, 0)}</td>
-                  <td className="text-right bg-yellow-100">{totalMins.toFixed(0)}</td>
+                  <td className="text-right uppercase">Total:</td>
+                  <td className="text-right">{(aggregatedData.reduce((s, r) => s + r.beamKnotting, 0) / 60).toFixed(1)}</td>
+                  <td className="text-right">{(aggregatedData.reduce((s, r) => s + r.beamGaitting, 0) / 60).toFixed(1)}</td>
+                  <td className="text-right">{(aggregatedData.reduce((s, r) => s + r.reedChange, 0) / 60).toFixed(1)}</td>
+                  <td className="text-right">{(aggregatedData.reduce((s, r) => s + r.electrical, 0) / 60).toFixed(1)}</td>
+                  <td className="text-right">{(aggregatedData.reduce((s, r) => s + r.maintenance, 0) / 60).toFixed(1)}</td>
+                  <td className="text-right bg-yellow-100">{totalHours.toFixed(1)}</td>
                   <td></td>
                 </tr>
               </tfoot>
@@ -492,19 +519,19 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Total Detention</span>
-            <span className="text-2xl font-bold font-mono text-amber-600">{totalMins.toLocaleString()} <span className="text-sm font-normal text-muted-foreground">Min</span></span>
+            <span className="text-2xl font-bold font-mono text-amber-600">{totalHours.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} <span className="text-sm font-normal text-muted-foreground">Hrs</span></span>
           </div>
           <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Top Reason</span>
             <span className="text-lg font-bold truncate text-primary">{topReason}</span>
           </div>
           <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Record Count</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Total Looms</span>
             <span className="text-2xl font-bold font-mono">{totalRecords.toLocaleString()}</span>
           </div>
           <div className="bg-card/50 backdrop-blur-sm border rounded-xl p-4 shadow-sm flex flex-col justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Avg per Record</span>
-            <span className="text-2xl font-bold font-mono text-blue-600">{totalRecords > 0 ? (totalMins / totalRecords).toFixed(1) : 0} <span className="text-sm font-normal text-muted-foreground">Min</span></span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Avg per Loom</span>
+            <span className="text-2xl font-bold font-mono text-blue-600">{totalRecords > 0 ? (totalHours / totalRecords).toFixed(1) : 0} <span className="text-sm font-normal text-muted-foreground">Hrs</span></span>
           </div>
         </div>
 
