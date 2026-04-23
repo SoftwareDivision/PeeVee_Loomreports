@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Leaf,
   Activity,
@@ -7,27 +7,14 @@ import {
   AlertTriangle,
   Factory,
   Clock,
-  Settings,
-  MoreVertical,
-  Filter,
-  Calendar as CalendarIcon,
-  ChevronLeft,
-  ChevronRight
+  Settings
 } from 'lucide-react';
-import { format, subDays } from 'date-fns';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { toast } from 'sonner';
+import { ReportFilterBar, type FilterMode } from '@/components/reports/ReportFilterBar';
+import { DateRange } from 'react-day-picker';
 
 import { GlassCard } from '@/components/ui/glass-card';
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   BarChart,
   Bar,
@@ -43,8 +30,6 @@ import { api } from '@/lib/api';
 import { ShiftCard, type ShiftPerformance } from '@/components/dashboard/ShiftCard';
 
 // --- Types (match DTOs) ---
-
-
 
 interface TrendData {
   date: string;
@@ -99,64 +84,75 @@ function StatCard({
             <div className={`p-3 rounded-xl bg-background/50 backdrop-blur-sm ${color}`}>
               <Icon className="w-6 h-6" />
             </div>
-            {/* <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8">
-                  <MoreVertical className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem>View Details</DropdownMenuItem>
-                <DropdownMenuItem>Download PDF</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu> */}
           </div>
-          <h3 className="text-sm font-medium text-muted-foreground mb-1">{title}</h3>
-          <div className="text-2xl font-bold tracking-tight mb-1 from-foreground to-foreground/70 bg-clip-text text-transparent bg-gradient-to-br">
-            {value}
+          <div className="text-xs font-medium text-primary/70 uppercase tracking-wider mb-1">{title}</div>
+          <div className="text-2xl font-bold">{value}</div>
+          <div className="text-xs text-muted-foreground mt-1">
+            {subtitle}
           </div>
-          {subtitle && (
-            <p className="text-xs text-muted-foreground flex items-center gap-1">
-              {subtitle}
-            </p>
-          )}
         </div>
       </GlassCard>
     </motion.div>
   );
 }
 
-
-
 export default function Dashboard() {
-  const [selectedDate, setSelectedDate] = useState<Date>(subDays(new Date(), 1));
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [date, setDate] = useState<Date>(new Date());
+  const [filterMode, setFilterMode] = useState<FilterMode>('current');
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: startOfMonth(new Date()),
+    to: endOfMonth(new Date()),
+  });
+  const [shift, setShift] = useState<string>('All');
+
+  const fetchStats = async () => {
+    try {
+      setLoading(true);
+      let url = `/api/Reports/dashboard?`;
+      if (filterMode === 'current') {
+        url += `date=${format(date, 'yyyy-MM-dd')}`;
+      } else if (filterMode === 'month') {
+        url += `startDate=${format(startOfMonth(date), 'yyyy-MM-dd')}&endDate=${format(endOfMonth(date), 'yyyy-MM-dd')}`;
+      } else if (filterMode === 'custom' && dateRange?.from) {
+        url += `startDate=${format(dateRange.from, 'yyyy-MM-dd')}&endDate=${format(dateRange.to || dateRange.from, 'yyyy-MM-dd')}`;
+      }
+      
+      if (shift && shift !== 'All') {
+        url += `&shift=${shift}`;
+      }
+
+      const response = await api.get(url);
+      if (response.ok) {
+        const data = await response.json();
+        setStats(data);
+      }
+    } catch (error) {
+      console.error('Error fetching dashboard stats:', error);
+      toast.error('Failed to load dashboard statistics');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchStats = async () => {
-      setLoading(true);
-      try {
-        const formattedDate = format(selectedDate, 'yyyy-MM-dd');
-        const res = await api.get(`/api/Reports/dashboard?date=${formattedDate}`);
-        if (res.ok) {
-          const data = await res.json();
-          setStats(data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch dashboard stats", error);
-        toast.error("Failed to load dashboard statistics");
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchStats();
-  }, [selectedDate]);
+  }, [date, filterMode, dateRange, shift]);
 
-  if (loading) {
+  const getPeriodLabel = () => {
+    if (filterMode === 'current') return format(date, 'MMM d, yyyy');
+    if (filterMode === 'month') return format(date, 'MMMM yyyy');
+    if (filterMode === 'custom' && dateRange?.from) {
+      if (dateRange.to) return `${format(dateRange.from, 'MMM d')} - ${format(dateRange.to, 'MMM d, yyyy')}`;
+      return format(dateRange.from, 'MMM d, yyyy');
+    }
+    return '';
+  };
+
+  if (loading && !stats) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-[400px] flex items-center justify-center">
         <motion.div
           animate={{ rotate: 360 }}
           transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
@@ -172,75 +168,45 @@ export default function Dashboard() {
   return (
     <div className="space-y-4 sm:space-y-6 lg:space-y-8">
       {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 sm:gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
-            Dashboard
+          <h1 className="text-3xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary/60">
+            Operations Overview
           </h1>
           <p className="text-muted-foreground mt-1">
-            Real-time production monitoring • {format(selectedDate, 'EEEE, d MMMM yyyy')}
+            Real-time production and efficiency tracking • {getPeriodLabel()}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-9 w-9"
-            onClick={() => setSelectedDate(prev => subDays(prev, 1))}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                className="h-9 min-w-[160px] justify-start text-left font-normal"
-              >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {format(selectedDate, 'PPP')}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="end">
-              <Calendar
-                mode="single"
-                selected={selectedDate}
-                onSelect={(date) => date && setSelectedDate(date)}
-                initialFocus
-              />
-            </PopoverContent>
-          </Popover>
-
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-9 w-9"
-            onClick={() => setSelectedDate(prev => {
-              const next = new Date(prev);
-              next.setDate(next.getDate() + 1);
-              return next;
-            })}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
+        <ReportFilterBar
+          filterMode={filterMode}
+          onFilterModeChange={setFilterMode}
+          date={date}
+          onDateChange={setDate}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          shift={shift}
+          onShiftChange={setShift}
+          showShift={true}
+          onRefresh={fetchStats}
+          loading={loading}
+        />
       </div>
 
       {/* KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
         <StatCard
-          title="Production"
+          title="Period Output"
           value={`${(stats.todayProduction ?? 0).toLocaleString()} m`}
-          subtitle={`Total output for ${format(selectedDate, 'MMM d')}`}
+          subtitle={`Total production for ${getPeriodLabel()}`}
           icon={Factory}
           color="text-emerald-500"
           delay={0.1}
         />
         <StatCard
-          title="Average Efficiency"
-          value={`${(stats.todayEfficiency ?? 0).toFixed(1)}%`}
-          subtitle="Across all active looms"
+          title="Avg. Efficiency"
+          value={`${(stats.todayEfficiency ?? 0).toFixed(2)}%`}
+          subtitle={`Across all ${stats.activeLooms} active looms`}
           icon={Activity}
           color="text-blue-500"
           delay={0.2}
@@ -248,14 +214,14 @@ export default function Dashboard() {
         <StatCard
           title="Active Looms"
           value={`${stats.activeLooms ?? 0}`}
-          subtitle="Running / Total Looms"
-          icon={Leaf}
+          subtitle="Looms with production entries"
+          icon={TrendingUp}
           color="text-indigo-500"
           delay={0.3}
         />
         <StatCard
           title="Total Detention"
-          value={`${Math.round(stats.totalDetention ?? 0)} hrs`}
+          value={`${(stats.totalDetention ?? 0).toFixed(1)} hrs`}
           subtitle="Cumulative stoppage time"
           icon={Clock}
           color="text-amber-500"
@@ -265,10 +231,10 @@ export default function Dashboard() {
 
       {/* Shift Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
-        {(stats.shiftPerformance || []).map((shift, idx) => (
+        {(stats.shiftPerformance || []).map((shiftData, idx) => (
           <ShiftCard
-            key={shift.shift}
-            data={shift}
+            key={shiftData.shift}
+            data={shiftData}
             delay={idx * 0.1}
           />
         ))}
@@ -276,48 +242,73 @@ export default function Dashboard() {
 
       {/* Production Trend Chart */}
       <GlassCard className="p-3 sm:p-4 lg:p-6">
-        <h3 className="text-base sm:text-lg font-semibold text-foreground mb-3 sm:mb-4">Production Trend (7 Days)</h3>
-        <div className="h-[250px] sm:h-[300px]">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-semibold text-foreground">Production & Efficiency Trend</h3>
+          <div className="text-xs text-muted-foreground flex gap-4">
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary" /> Production</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" /> Efficiency</span>
+          </div>
+        </div>
+        <div className="h-[350px]">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={stats.productionTrend || []} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+            <BarChart data={stats.productionTrend || []} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+              <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} axisLine={false} />
+              <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
+              <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} axisLine={false} domain={[0, 100]} />
               <Tooltip
-                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }}
+                cursor={{ fill: 'hsl(var(--muted)/0.1)' }}
+                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12, boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
               />
-              <Legend />
-              <Bar yAxisId="left" dataKey="production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Production (m)" />
-              <Bar yAxisId="right" dataKey="efficiency" fill="hsl(36, 100%, 50%)" radius={[4, 4, 0, 0]} name="Efficiency (%)" />
+              <Bar yAxisId="left" dataKey="production" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} barSize={24} name="Production (m)" />
+              <Bar yAxisId="right" dataKey="efficiency" fill="hsl(36, 100%, 50%)" radius={[6, 6, 0, 0]} barSize={24} name="Efficiency (%)" />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </GlassCard>
 
-      {/* Major Detentions - Quick Summary */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 lg:gap-6">
-        <GlassCard className="p-3 sm:p-4 lg:p-6">
-          <h3 className="text-base sm:text-lg font-semibold text-foreground mb-3 sm:mb-4">
-            Major Detentions ({format(selectedDate, 'MMM d')} - Top 10)
-          </h3>
-          <div className="space-y-4">
-            {(stats.majorDetentions || []).map((item, i) => (
-              <div key={i} className="flex justify-between items-center p-3 rounded-lg bg-card/50">
-                <div>
-                  <span className="font-medium block">{item.type}</span>
-                  <span className="text-xs text-muted-foreground">{item.affectedLooms} looms affected</span>
+      {/* Major Detentions */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <GlassCard className="p-6">
+          <h3 className="text-lg font-semibold text-foreground mb-4">Major Detentions (Top Categorized)</h3>
+          <div className="space-y-3">
+            {(stats.majorDetentions || []).length > 0 ? (
+              stats.majorDetentions!.map((item, i) => (
+                <div key={i} className="flex justify-between items-center p-4 rounded-xl bg-muted/30 border border-border/50 hover:border-primary/20 transition-colors">
+                  <div className="flex items-center gap-4">
+                    <div className="p-2 rounded-lg bg-destructive/10 text-destructive">
+                      <AlertTriangle className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="font-semibold block">{item.type}</span>
+                      <span className="text-xs text-muted-foreground">{item.affectedLooms} looms affected</span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="block font-bold text-lg text-destructive">{Math.round(item.today)} <span className="text-xs font-normal">min</span></span>
+                    <span className="text-xs text-muted-foreground">Range Total</span>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <span className="block font-bold text-destructive">{item.today} min</span>
-                  <span className="text-xs text-muted-foreground">{format(selectedDate, 'MMM d')}</span>
-                </div>
-              </div>
-            ))}
+              ))
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">No major detentions reported for this period.</div>
+            )}
+          </div>
+        </GlassCard>
+        
+        {/* Placeholder for future detailed detention analysis or machine status */}
+        <GlassCard className="p-6 bg-gradient-to-br from-primary/5 to-transparent border-primary/10">
+          <div className="h-full flex flex-col items-center justify-center text-center p-4">
+             <div className="p-4 rounded-full bg-primary/10 text-primary mb-4">
+                <TrendingUp className="w-10 h-10" />
+             </div>
+             <h3 className="text-xl font-bold mb-2">Performance Insights</h3>
+             <p className="text-muted-foreground max-w-xs mx-auto">
+                Select different filters to see how production and efficiency fluctuate across shifts and months.
+             </p>
           </div>
         </GlassCard>
       </div>
-
     </div>
   );
 }

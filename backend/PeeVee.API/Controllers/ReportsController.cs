@@ -196,12 +196,14 @@ namespace PeeVee.API.Controllers
         [PeeVee.API.Attributes.PagePermission("Group Wise Report")]
         public async Task<ActionResult<GroupWiseReportDto>> GetGroupWiseReport(
             [FromQuery] DateOnly? date,
-            [FromQuery] string? shift)
+            [FromQuery] string? shift,
+            [FromQuery] DateOnly? startDate,
+            [FromQuery] DateOnly? endDate)
         {
             try
             {
-                var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
-                var startOfMonth = new DateOnly(targetDate.Year, targetDate.Month, 1);
+                var targetDate = endDate ?? date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+                var startOfMonth = startDate ?? new DateOnly(targetDate.Year, targetDate.Month, 1);
                 
                 var groups = await _context.LoomGroups.ToListAsync();
                 var sorts = await _context.SortMaster.ToListAsync();
