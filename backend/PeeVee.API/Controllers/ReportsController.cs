@@ -1867,23 +1867,40 @@ namespace PeeVee.API.Controllers
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         [HttpGet("reed-space")]
         [PeeVee.API.Attributes.PagePermission("Reed Space Reports")]
-        public async Task<ActionResult<ReedSpaceReportDto>> GetReedSpaceReport()
+        public async Task<ActionResult<ReedSpaceReportDto>> GetReedSpaceReport(DateTime? date = null, DateTime? startDate = null, DateTime? endDate = null)
         {
             var looms = await _context.LoomMaster.ToListAsync();
             var sorts = await _context.SortMaster.ToListAsync();
             var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
-            // Get active loom numbers from recent production data (last 7 days)
-            var recentDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-7));
-            var activeLooms = await _context.DailyProduction
-                .Where(p => p.ProductionDate >= recentDate)
+            // Determine target date range
+            var targetEnd = endDate ?? date ?? DateTime.UtcNow;
+            var targetEndOnly = DateOnly.FromDateTime(targetEnd);
+            var targetStartOnly = startDate != null ? DateOnly.FromDateTime(startDate.Value) : (date != null ? DateOnly.FromDateTime(date.Value) : (DateOnly?)null);
+
+            // Get active loom numbers from production data
+            var runningQuery = _context.DailyProduction.AsQueryable();
+            if (targetStartOnly.HasValue)
+            {
+                // Range or specific date
+                runningQuery = runningQuery.Where(p => p.ProductionDate >= targetStartOnly.Value && p.ProductionDate <= targetEndOnly);
+            }
+            else
+            {
+                // Current status (last 7 days)
+                var recentDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-7));
+                runningQuery = runningQuery.Where(p => p.ProductionDate >= recentDate);
+            }
+
+            var activeLooms = await runningQuery
                 .Select(p => p.LoomNo)
                 .Distinct()
                 .ToListAsync();
             var activeLoomSet = new HashSet<string>(activeLooms);
 
-            // Get current sort assignments from most recent production
+            // Get current sort assignments up to targetEnd
             var loomSorts = await _context.DailyProduction
+                .Where(p => p.ProductionDate <= targetEndOnly)
                 .GroupBy(p => p.LoomNo)
                 .Select(g => new { LoomNo = g.Key, SortNo = g.OrderByDescending(p => p.ProductionDate).First().SortNo })
                 .ToListAsync();

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
-import { format } from 'date-fns';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { useSearchParams } from 'react-router-dom';
+import { DateRange } from 'react-day-picker';
 import { motion } from 'framer-motion';
 import { Loader2, Ruler, Maximize, Hash } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
@@ -77,6 +78,12 @@ export default function ReedSpaceReportsPage() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'overall');
   const [searchTerm, setSearchTerm] = useState('');
+  const [date, setDate] = useState<Date | undefined>(new Date());
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: startOfMonth(new Date()),
+    to: new Date()
+  });
+  const [filterType, setFilterType] = useState<'date' | 'month' | 'custom'>('date');
 
   useEffect(() => {
     const tab = searchParams.get('tab');
@@ -90,13 +97,24 @@ export default function ReedSpaceReportsPage() {
     setSearchParams({ tab: val });
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [date, dateRange, filterType]);
 
   const fetchData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get('/api/Reports/reed-space');
+      const params = new URLSearchParams();
+      if (filterType === 'date' && date) {
+        params.append('date', format(date, 'yyyy-MM-dd'));
+      } else if (filterType === 'month' && date) {
+        params.append('startDate', format(startOfMonth(date), 'yyyy-MM-dd'));
+        params.append('endDate', format(endOfMonth(date), 'yyyy-MM-dd'));
+      } else if (filterType === 'custom' && dateRange?.from) {
+        params.append('startDate', format(dateRange.from, 'yyyy-MM-dd'));
+        if (dateRange.to) params.append('endDate', format(dateRange.to, 'yyyy-MM-dd'));
+      }
+      
+      const res = await api.get(`/api/Reports/reed-space?${params.toString()}`);
       if (!res.ok) throw new Error('Failed to fetch reed space data');
       const d = await res.json();
       setData(d);
@@ -367,7 +385,13 @@ export default function ReedSpaceReportsPage() {
 
       <div className="mb-4">
         <ReportFilterBar
-          showDate={false}
+          showDate={true}
+          date={date}
+          onDateChange={setDate}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          filterType={filterType}
+          onFilterTypeChange={setFilterType}
           showSearch={true}
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
