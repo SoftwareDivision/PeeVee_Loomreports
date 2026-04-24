@@ -197,7 +197,8 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
       .sort((a, b) => {
         if (a.groupName === unassignedGroup) return 1;
         if (b.groupName === unassignedGroup) return -1;
-        return a.groupName.localeCompare(b.groupName);
+        // Use natural alphanumeric sort (Group 2 before Group 10)
+        return a.groupName.localeCompare(b.groupName, undefined, { numeric: true, sensitivity: 'base' });
       });
   }, [filteredData, groups]);
 
