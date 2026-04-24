@@ -571,7 +571,7 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
                 body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
                 .print\\:block { display: block !important; }
                 .break-inside-avoid { break-inside: avoid !important; }
-                @page { size: landscape !important; margin: 0.5cm !important; }
+                @page { size: portrait !important; margin: 0.5cm !important; }
                 .print-text { font-size: 6pt !important; }
                 .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
                 .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
@@ -657,14 +657,12 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
                             <td>{row.remarks}</td>
                           </tr>
                         ))}
-                      </tbody>
-                      <tfoot>
                         <tr className="bg-gray-100 font-bold">
                           <td colSpan={3} className="text-right uppercase">Total Hours:</td>
                           <td className="text-right bg-yellow-100">{catTotalHours.toFixed(2)}</td>
                           <td></td>
                         </tr>
-                      </tfoot>
+                      </tbody>
                     </table>
                   </div>
                 </div>
