@@ -375,7 +375,6 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
     { key: 'reedChange' as const, header: 'Reed Change (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
     { key: 'electrical' as const, header: 'Ele. (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
     { key: 'maintenance' as const, header: 'Maint. (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
-    { key: 'totalDetention' as const, header: 'Total (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
     { key: 'remarks' as const, header: 'Remarks' },
     {
       key: 'actions' as const,
@@ -479,7 +478,6 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
                   <th className="text-right w-20">Reed (Hrs)</th>
                   <th className="text-right w-20">Elec. (Hrs)</th>
                   <th className="text-right w-20">Maint. (Hrs)</th>
-                  <th className="text-right font-bold w-20">Total (Hrs)</th>
                   <th className="text-left">Remarks</th>
                 </tr>
               </thead>
@@ -492,7 +490,6 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
                     <td className="text-right">{(row.reedChange / 60).toFixed(1)}</td>
                     <td className="text-right">{(row.electrical / 60).toFixed(1)}</td>
                     <td className="text-right">{(row.maintenance / 60).toFixed(1)}</td>
-                    <td className="text-right font-bold">{(row.totalDetention / 60).toFixed(1)}</td>
                     <td>{row.remarks}</td>
                   </tr>
                 ))}
@@ -503,7 +500,6 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
                   <td className="text-right">{(aggregatedData.reduce((s, r) => s + r.reedChange, 0) / 60).toFixed(1)}</td>
                   <td className="text-right">{(aggregatedData.reduce((s, r) => s + r.electrical, 0) / 60).toFixed(1)}</td>
                   <td className="text-right">{(aggregatedData.reduce((s, r) => s + r.maintenance, 0) / 60).toFixed(1)}</td>
-                  <td className="text-right bg-yellow-100">{totalHours.toFixed(1)}</td>
                   <td></td>
                 </tr>
               </tbody>
