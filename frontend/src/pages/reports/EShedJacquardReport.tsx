@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import * as XLSX from 'xlsx';
 import { useSearchParams } from 'react-router-dom';
 import { ReportProps } from '@/types/reports';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
@@ -240,28 +241,153 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
   };
 
   const handleExport = () => {
-    if (!data?.groups?.length) return;
+    if (!data) return;
 
-    exportToExcel({
-      data: data.groups.map(g => ({
-        groupName: g.groupName,
-        loomCount: g.loomRanges,
-        todayProd: g.totalMeters.today,
-        mtdProd: g.totalMeters.upToDate,
-        todayEff: g.averageEfficiency.today,
-        mtdEff: g.averageEfficiency.upToDate,
-      })),
-      columns: [
-        { key: 'groupName', header: 'Loom Type' },
-        { key: 'loomCount', header: 'Looms' },
-        { key: 'todayProd', header: 'Total Prod (Today)' },
-        { key: 'mtdProd', header: 'Total Prod (MTD)' },
-        { key: 'todayEff', header: 'Avg Eff (Today)' },
-        { key: 'mtdEff', header: 'Avg Eff (MTD)' },
-      ],
-      filename: `eshed-jacquard-report-${format(date, 'yyyy-MM-dd')}`,
-      sheetName: 'E-Shed & Jacquard',
+    const wb = XLSX.utils.book_new();
+    const rows: any[][] = [];
+
+    // --- Title ---
+    rows.push(['E-SHED & JACQUARD PRODUCTION REPORT']);
+    rows.push(['Date:', format(date, 'MMM d, yyyy')]);
+    rows.push(['Shift:', shift]);
+    rows.push([]); // Spacer
+
+    // --- Plant-wide Summary Overview ---
+    rows.push(['PLANT-WIDE SUMMARY OVERVIEW']);
+    rows.push(['Shift', 'Today\'s Prod', 'Upto Date Prod', 'Today\'s Effi', 'Upto Dt Effi']);
+    data.shiftSummary.forEach(s => {
+      rows.push([
+        s.shift,
+        s.production.today,
+        s.production.upToDate,
+        s.efficiency.today,
+        s.efficiency.upToDate
+      ]);
     });
+    const totalTodayProd = data.shiftSummary.reduce((acc, s) => acc + s.production.today, 0);
+    const totalMtdProd = data.shiftSummary.reduce((acc, s) => acc + s.production.upToDate, 0);
+    const avgTodayEff = data.shiftSummary.reduce((acc, s) => acc + s.efficiency.today, 0) / (data.shiftSummary.length || 1);
+    const avgMtdEff = data.shiftSummary.reduce((acc, s) => acc + s.efficiency.upToDate, 0) / (data.shiftSummary.length || 1);
+    rows.push(['Total', totalTodayProd, totalMtdProd, avgTodayEff.toFixed(2), avgMtdEff.toFixed(2)]);
+    rows.push([]); // Spacer
+
+    // --- Plant Averages ---
+    rows.push(['PLANT AVERAGES']);
+    rows.push(['Parameter', 'Today\'s', 'Upto Date']);
+    rows.push(['Avg Pick', data.plantAvg.avgPick.today, data.plantAvg.avgPick.upToDate]);
+    rows.push(['Avg EPI', data.plantAvg.avgEPI.today, data.plantAvg.avgEPI.upToDate]);
+    rows.push(['Avg RPM', data.plantAvg.avgRPM.today, data.plantAvg.avgRPM.upToDate]);
+    rows.push(['Total Pick', data.plantAvg.totalPick.today, data.plantAvg.totalPick.upToDate]);
+    rows.push([]); // Spacer
+
+    // --- Major Detentions (Global) ---
+    const globalDetentions = getGlobalDetentions();
+    if (globalDetentions.length > 0) {
+      rows.push(['GLOBAL MAJOR DETENTIONS']);
+      rows.push(['Reason', 'Today (Time)', 'Upto Date (Time)']);
+      globalDetentions.filter(m => !m.excludeFromTotal).forEach(m => {
+        rows.push([m.reason, formatMinsToTime(m.today), formatMinsToTime(m.upToDate)]);
+      });
+      const totalDetToday = globalDetentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (curr.today || 0), 0);
+      const totalDetMtd = globalDetentions.filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (curr.upToDate || 0), 0);
+      rows.push(['Total', formatMinsToTime(totalDetToday), formatMinsToTime(totalDetMtd)]);
+      
+      globalDetentions.filter(m => m.excludeFromTotal).forEach(m => {
+        rows.push([m.reason + ' (Excluded)', m.today, m.upToDate]);
+      });
+      rows.push([]); // Spacer
+    }
+
+    // --- Group Detailed Reports ---
+    const groupsToExport = selectedGroupName === 'all' || !selectedGroupName 
+      ? filteredGroups 
+      : filteredGroups.filter(g => g.groupName === selectedGroupName);
+
+    groupsToExport.forEach(group => {
+      rows.push([`── ${group.groupName.toUpperCase()} (${group.loomRanges}) ──`]);
+      
+      // Shift Breakdown
+      rows.push(['Shift Breakdown']);
+      rows.push(['', 'Shift A', 'Shift B', 'Shift C']);
+      rows.push(['Production', group.shiftA.production, group.shiftB.production, group.shiftC.production]);
+      rows.push(['Efficiency', group.shiftA.efficiency, group.shiftB.efficiency, group.shiftC.efficiency]);
+      rows.push(['Loss Eff', group.shiftA.lossEfficiency, group.shiftB.lossEfficiency, group.shiftC.lossEfficiency]);
+      rows.push(['Total Eff', group.shiftA.totalEfficiency, group.shiftB.totalEfficiency, group.shiftC.totalEfficiency]);
+      rows.push([]);
+
+      // Group Metrics
+      rows.push(['Group Metrics']);
+      rows.push(['Metric', 'Today', 'Upto Date']);
+      rows.push(['Total Meter', group.totalMeters.today, group.totalMeters.upToDate]);
+      rows.push(['Avg Effi', group.averageEfficiency.today, group.averageEfficiency.upToDate]);
+      rows.push(['Avg EPI', group.avgEPI.today, group.avgEPI.upToDate]);
+      rows.push(['Avg Pick', group.avgPick.today, group.avgPick.upToDate]);
+      rows.push(['Avg RPM', group.avgRPM.today, group.avgRPM.upToDate]);
+      rows.push([]);
+
+      // Sort Wise Production
+      if (group.sortProduction && group.sortProduction.length > 0) {
+        rows.push(['Sort Wise Production']);
+        rows.push(['Sort Name', 'Avg Speed', 'Today\'s Meter', 'Upto Date']);
+        group.sortProduction.forEach(s => {
+          rows.push([s.sortName, s.avgSpeed, s.todayMeters, s.upToDateMeters]);
+        });
+        const totalSortToday = group.sortProduction.reduce((acc, s) => acc + s.todayMeters, 0);
+        const totalSortMtd = group.sortProduction.reduce((acc, s) => acc + s.upToDateMeters, 0);
+        rows.push(['Total', '', totalSortToday, totalSortMtd]);
+        rows.push([]);
+      }
+
+      // Group Detentions
+      if (group.detentions && group.detentions.length > 0) {
+        rows.push(['Group Major Detentions']);
+        rows.push(['Reason', 'Today', 'Upto Date']);
+        group.detentions.filter(d => !d.excludeFromTotal).forEach(d => {
+          rows.push([d.reason, formatMinsToTime(d.today), formatMinsToTime(d.upToDate)]);
+        });
+        const totalGrpDetToday = group.detentions.filter(d => !d.excludeFromTotal).reduce((acc, curr) => acc + parseInt(curr.today || "0", 10), 0);
+        const totalGrpDetMtd = group.detentions.filter(d => !d.excludeFromTotal).reduce((acc, curr) => acc + parseInt(curr.upToDate || "0", 10), 0);
+        rows.push(['Total', formatMinsToTime(totalGrpDetToday), formatMinsToTime(totalGrpDetMtd)]);
+        rows.push([]);
+      }
+
+      // Machine Wise Details
+      if (group.loomDetails && group.loomDetails.length > 0) {
+        rows.push([`Machine Wise Details (RPM: A-${group.shiftA.rpm} | B-${group.shiftB.rpm} | C-${group.shiftC.rpm})`]);
+        rows.push([
+          'Loom', 
+          'Shift A Var/Pick', 'Shift A Mtr', 'Shift A Eff',
+          'Shift B Var/Pick', 'Shift B Mtr', 'Shift B Eff',
+          'Shift C Var/Pick', 'Shift C Mtr', 'Shift C Eff',
+          'Avg Mtr', 'Avg Eff'
+        ]);
+        [...(group.loomDetails || [])].sort((a, b) => (parseInt(a.loomNo) || 0) - (parseInt(b.loomNo) || 0)).forEach(l => {
+          rows.push([
+            l.loomNo,
+            l.varietyPickA, l.meterA, l.effA,
+            l.varietyPickB, l.meterB, l.effB,
+            l.varietyPickC, l.meterC, l.effC,
+            l.avgMeter, l.avgEff
+          ]);
+        });
+        rows.push([]);
+      }
+      
+      rows.push([]); // Extra spacer between groups
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    
+    // Auto-size columns (rough estimate)
+    const colWidths = [
+      { wch: 30 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, 
+      { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, 
+      { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }
+    ];
+    ws['!cols'] = colWidths;
+
+    XLSX.utils.book_append_sheet(wb, ws, 'Report');
+    XLSX.writeFile(wb, `eshed-jacquard-report-${format(date, 'yyyy-MM-dd')}.xlsx`);
   };
 
   const handlePrint = () => handlePrintReport({
