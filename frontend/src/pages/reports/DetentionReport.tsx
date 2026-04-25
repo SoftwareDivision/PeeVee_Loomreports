@@ -128,19 +128,40 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
   }, [data, searchTerm]);
 
   const handleExport = () => {
-    if (!filteredData.length) return;
+    if (!aggregatedData.length) return;
+
+    // 1. Prepare Export Data (Converted to Hours)
+    const exportData = aggregatedData.map(row => ({
+      loomNo: row.loomNo,
+      beamKnotting: (row.beamKnotting / 60).toFixed(1),
+      beamGaitting: (row.beamGaitting / 60).toFixed(1),
+      reedChange: (row.reedChange / 60).toFixed(1),
+      electrical: (row.electrical / 60).toFixed(1),
+      maintenance: (row.maintenance / 60).toFixed(1),
+      remarks: row.remarks || ""
+    }));
+
+    // 2. Add Grand Total Row
+    const totalRow = {
+      loomNo: 'TOTAL',
+      beamKnotting: (aggregatedData.reduce((s, r) => s + r.beamKnotting, 0) / 60).toFixed(1),
+      beamGaitting: (aggregatedData.reduce((s, r) => s + r.beamGaitting, 0) / 60).toFixed(1),
+      reedChange: (aggregatedData.reduce((s, r) => s + r.reedChange, 0) / 60).toFixed(1),
+      electrical: (aggregatedData.reduce((s, r) => s + r.electrical, 0) / 60).toFixed(1),
+      maintenance: (aggregatedData.reduce((s, r) => s + r.maintenance, 0) / 60).toFixed(1),
+      remarks: ''
+    };
+    exportData.push(totalRow);
+
     exportToExcel({
-      data: filteredData as unknown as Record<string, unknown>[],
+      data: exportData as unknown as Record<string, unknown>[],
       columns: [
-        { key: 'date', header: 'Date' },
-        { key: 'loomNo', header: 'Loom No' },
-        { key: 'beamKnotting', header: 'Ktg' },
-        { key: 'beamGaitting', header: 'Gtg' },
-        { key: 'reedChange', header: 'Reed Change' },
-        { key: 'electrical', header: 'Ele.' },
-        { key: 'maintenance', header: 'Maint.' },
-        { key: 'other', header: 'Other' },
-        { key: 'totalDetention', header: 'Total' },
+        { key: 'loomNo', header: 'Loom' },
+        { key: 'beamKnotting', header: 'Ktg (Hrs)' },
+        { key: 'beamGaitting', header: 'Gtg (Hrs)' },
+        { key: 'reedChange', header: 'Reed (Hrs)' },
+        { key: 'electrical', header: 'Elec. (Hrs)' },
+        { key: 'maintenance', header: 'Maint. (Hrs)' },
         { key: 'remarks', header: 'Remarks' },
       ],
       filename: `monthly-detention-report-${format(date, 'yyyy-MM-dd')}`,
@@ -171,24 +192,34 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
       const payload = importedData.map(d => {
         // Normalize date: avoid UTC timezone shift
         let dateStr: string;
-        if (d.date instanceof Date) {
-          dateStr = format(d.date, 'yyyy-MM-dd'); // date-fns uses local time
-        } else if (typeof d.date === 'string' && d.date.includes('T')) {
-          dateStr = d.date.split('T')[0];
+        const rawDate = d.date || d.Date;
+        if (rawDate instanceof Date) {
+          dateStr = format(rawDate, 'yyyy-MM-dd');
+        } else if (typeof rawDate === 'string' && rawDate.includes('T')) {
+          dateStr = rawDate.split('T')[0];
         } else {
-          dateStr = d.date || '';
+          dateStr = rawDate || format(date, 'yyyy-MM-dd');
         }
+
+        // Support both old and new headers
+        const loom = d.loomNo || d.Loom || d['Loom No'];
+        const ktg = d.beamKnotting || d['Ktg (Hrs)'] || d.Ktg;
+        const gtg = d.beamGaitting || d['Gtg (Hrs)'] || d.Gtg;
+        const reed = d.reedChange || d['Reed (Hrs)'] || d['Reed Change'];
+        const elec = d.electrical || d['Elec. (Hrs)'] || d.Electrical;
+        const maint = d.maintenance || d['Maint. (Hrs)'] || d.Maintenance;
+        const other = d.other || d['Other (Hrs)'] || d.Other;
+
         return {
-          ...d,
           date: dateStr,
-          loomNo: String(d.loomNo).trim(),
-          beamKnotting: Number(d.beamKnotting || 0),
-          beamGaitting: Number(d.beamGaitting || 0),
-          reedChange: Number(d.reedChange || 0),
-          electrical: Number(d.electrical || 0),
-          maintenance: Number(d.maintenance || 0),
-          other: Number(d.other || 0),
-          remarks: d.remarks || "",
+          loomNo: String(loom || '').trim(),
+          beamKnotting: Math.round(Number(ktg || 0) * 60), // Convert Hours to Minutes
+          beamGaitting: Math.round(Number(gtg || 0) * 60),
+          reedChange: Math.round(Number(reed || 0) * 60),
+          electrical: Math.round(Number(elec || 0) * 60),
+          maintenance: Math.round(Number(maint || 0) * 60),
+          other: Math.round(Number(other || 0) * 60),
+          remarks: d.remarks || d.Remarks || "",
           isManualEntry: false,
         };
       });
@@ -196,15 +227,19 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
       // Validation Loop
       for (let i = 0; i < payload.length; i++) {
         const row = payload[i];
+        if (row.loomNo === 'TOTAL') continue; // Skip total row if present
         if (!row.loomNo || !validLooms.has(row.loomNo)) {
           toast.error(`Invalid Loom No '${row.loomNo}' at row ${i + 1}`);
           return;
         }
       }
 
-      const res = await api.post('/api/Reports/detentions/bulk', payload);
+      // Filter out total row before sending to API
+      const finalPayload = payload.filter(r => r.loomNo !== 'TOTAL');
+
+      const res = await api.post('/api/Reports/detentions/bulk', finalPayload);
       if (res.ok) {
-        toast.success(`Imported ${importedData.length} records`);
+        toast.success(`Imported ${finalPayload.length} records`);
         fetchData();
       } else {
         toast.error("Failed to save imported data");
@@ -574,12 +609,12 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
         onUpload={handleImport}
         title="Import Detention Data"
         sampleFileLink="/templates/Detention_Report_Template.xlsx"
-        expectedColumns={['date', 'loomNo', 'beamKnotting', 'beamGaitting', 'reedChange', 'electrical', 'maintenance', 'other', 'remarks']}
+        expectedColumns={['Date', 'Loom', 'Ktg (Hrs)', 'Gtg (Hrs)', 'Reed (Hrs)', 'Elec. (Hrs)', 'Maint. (Hrs)', 'Remarks']}
         validationRules={[
           "File cannot be empty.",
           "Loom numbers must be valid and exist in the system.",
-          "Shift must exclusively be 'A', 'B', or 'C'.",
-          "Breakdown categories (e.g. Beam Knotting, Electrical) require numerical values in Minutes."
+          "Detention values (e.g. Ktg, Elec) must be in Hours (e.g., 1.5 for 90 mins).",
+          "If a 'TOTAL' row is included, it will be automatically ignored."
         ]}
       />
 
