@@ -312,10 +312,10 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
                 .print\\:block { display: block !important; }
                 .print\\:page-break { break-after: page !important; page-break-after: always !important; }
                 .break-inside-avoid { break-inside: avoid !important; }
-                @page { size: landscape !important; margin: 0.2cm !important; }
+                @page { size: landscape !important; margin: 2mm !important; }
                 .print-text { font-size: 5.8pt !important; }
                 .print-table { border-collapse: collapse; width: 100%; border: 0.25pt solid black; }
-                .print-table th, .print-table td { border: 0.15pt solid black; padding: 0.2px 1px; line-height: 0.85; }
+                .print-table th, .print-table td { border: 0.15pt solid black; padding: 0.1mm 0.5mm; line-height: 1.0; }
               }
             `}} />
           </div>
@@ -385,7 +385,7 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
             ))}
           </div>
 
-          <div className="hidden print:block space-y-1">
+          <div className="hidden print:block space-y-0.5">
             <div className="flex items-center gap-4 text-[6pt] font-bold uppercase mb-0.5 py-0.5 border-y border-black">
               <span>RPM found as :</span>
               <span>Shift:A - {shiftRPMs.a.toFixed(2)}</span>
@@ -394,84 +394,85 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
             </div>
             
             {groupedData.map((group, index) => (
-              <div key={group.groupName} className={`space-y-0.5 ${index < groupedData.length - 1 ? 'print:page-break' : ''}`}>
-                <h3 className="text-[6.5pt] font-bold uppercase border-b border-black pb-0">
+              <div key={group.groupName} className={`space-y-0 ${index < groupedData.length - 1 ? 'print:page-break' : ''}`}>
+                <h3 className="text-[6.5pt] font-bold uppercase border-b border-black pb-0 mb-0.5">
                   {group.groupName} {group.loomRanges && `(${group.loomRanges})`}
                 </h3>
-                <table className="print-table print-text">
+                <table className="print-table print-text" style={{ tableLayout: 'fixed' }}>
                   <thead>
                     <tr className="bg-gray-100 font-bold uppercase text-center">
-                      <th rowSpan={2} className="w-8">Sr No.</th>
-                      <th rowSpan={2} className="w-16">Loom No</th>
+                      <th rowSpan={2} style={{ width: '25px' }}>Sr.</th>
+                      <th rowSpan={2} style={{ width: '40px' }}>Loom</th>
                       <th colSpan={3} className="border-b">Shift A</th>
                       <th colSpan={3} className="border-b">Shift B</th>
                       <th colSpan={3} className="border-b">Shift C</th>
                       <th colSpan={2} className="border-b">Average</th>
                     </tr>
-                    <tr className="bg-gray-100 font-bold uppercase">
-                      <th className="w-24">Variety/Pick</th>
-                      <th className="w-16">Meter</th>
-                      <th className="w-16">Eff (%)</th>
-                      <th className="w-24">Variety/Pick</th>
-                      <th className="w-16">Meter</th>
-                      <th className="w-16">Eff (%)</th>
-                      <th className="w-24">Variety/Pick</th>
-                      <th className="w-16">Meter</th>
-                      <th className="w-16">Eff (%)</th>
-                      <th className="w-20">Meter</th>
-                      <th className="w-20">Eff (%)</th>
+                    <tr className="bg-gray-100 font-bold uppercase text-[5.5pt]">
+                      <th style={{ width: '100px' }}>Variety/Pick</th>
+                      <th style={{ width: '45px' }}>Meter</th>
+                      <th style={{ width: '40px' }}>Eff%</th>
+                      <th style={{ width: '100px' }}>Variety/Pick</th>
+                      <th style={{ width: '45px' }}>Meter</th>
+                      <th style={{ width: '40px' }}>Eff%</th>
+                      <th style={{ width: '100px' }}>Variety/Pick</th>
+                      <th style={{ width: '45px' }}>Meter</th>
+                      <th style={{ width: '40px' }}>Eff%</th>
+                      <th style={{ width: '50px' }}>Meter</th>
+                      <th style={{ width: '50px' }}>Eff%</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {group.looms.map((row, index) => (
-                      <tr key={row.loomNo + index.toString()}>
-                        <td className="text-center">{index + 1}</td>
-                        <td className="font-bold">{row.loomNo}</td>
-                        <td className="text-[7pt] uppercase">{row.varietyPickA}</td>
+                    {group.looms.map((row, idx) => (
+                      <tr key={row.loomNo + idx.toString()}>
+                        <td className="text-center">{idx + 1}</td>
+                        <td className="font-bold text-center">{row.loomNo}</td>
+                        <td className="uppercase truncate whitespace-nowrap overflow-hidden text-[5.4pt]" title={row.varietyPickA}>{row.varietyPickA}</td>
                         <td className="text-right">{Number(row.shiftAMeter || 0).toLocaleString()}</td>
-                        <td className="text-right">{Number(row.shiftAEff || 0).toFixed(2)}%</td>
-                        <td className="text-[7pt] uppercase">{row.varietyPickB}</td>
+                        <td className="text-right">{Number(row.shiftAEff || 0).toFixed(1)}</td>
+                        <td className="uppercase truncate whitespace-nowrap overflow-hidden text-[5.4pt]" title={row.varietyPickB}>{row.varietyPickB}</td>
                         <td className="text-right">{Number(row.shiftBMeter || 0).toLocaleString()}</td>
-                        <td className="text-right">{Number(row.shiftBEff || 0).toFixed(2)}%</td>
-                        <td className="text-[7pt] uppercase">{row.varietyPickC}</td>
+                        <td className="text-right">{Number(row.shiftBEff || 0).toFixed(1)}</td>
+                        <td className="uppercase truncate whitespace-nowrap overflow-hidden text-[5.4pt]" title={row.varietyPickC}>{row.varietyPickC}</td>
                         <td className="text-right">{Number(row.shiftCMeter || 0).toLocaleString()}</td>
-                        <td className="text-right">{Number(row.shiftCEff || 0).toFixed(2)}%</td>
+                        <td className="text-right">{Number(row.shiftCEff || 0).toFixed(1)}</td>
                         <td className="text-right font-bold">{Number(row.averageMeter || 0).toLocaleString()}</td>
-                        <td className="text-right font-bold">{Number(row.averageEfficiency || 0).toFixed(2)}%</td>
+                        <td className="text-right font-bold">{Number(row.averageEfficiency || 0).toFixed(1)}</td>
                       </tr>
                     ))}
-                    <tr className="bg-gray-50 font-bold">
-                      <td colSpan={2} className="text-right uppercase">Group Sub-Total:</td>
+                    <tr className="bg-gray-50 font-bold border-t border-black">
+                      <td colSpan={2} className="text-right uppercase px-2">Sub-Total:</td>
                       <td></td>
-                      <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftAMeter, 0).toLocaleString()}</td>
-                      <td></td>
-                      <td></td>
-                      <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftBMeter, 0).toLocaleString()}</td>
+                      <td className="text-right">{group.looms.reduce((acc, l) => acc + (l.shiftAMeter || 0), 0).toLocaleString()}</td>
                       <td></td>
                       <td></td>
-                      <td className="text-right">{group.looms.reduce((acc, l) => acc + l.shiftCMeter, 0).toLocaleString()}</td>
+                      <td className="text-right">{group.looms.reduce((acc, l) => acc + (l.shiftBMeter || 0), 0).toLocaleString()}</td>
                       <td></td>
-                      <td className="text-right">{group.looms.reduce((acc, l) => acc + l.averageMeter, 0).toLocaleString()}</td>
-                      <td className="text-right">{(group.looms.reduce((acc, l) => acc + l.averageEfficiency, 0) / group.looms.length).toFixed(2)}%</td>
+                      <td></td>
+                      <td className="text-right">{group.looms.reduce((acc, l) => acc + (l.shiftCMeter || 0), 0).toLocaleString()}</td>
+                      <td></td>
+                      <td className="text-right">{group.looms.reduce((acc, l) => acc + (l.averageMeter || 0), 0).toLocaleString()}</td>
+                      <td className="text-right">{(group.looms.reduce((acc, l) => acc + (l.averageEfficiency || 0), 0) / (group.looms.length || 1)).toFixed(2)}%</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
             ))}
 
-            <div className="mt-4">
-              <table className="print-table print-text">
-                <tfoot>
-                  <tr className="bg-gray-100 font-bold">
-                    <td colSpan={9} className="text-right uppercase p-2 text-sm">Grand Total Average:</td>
-                    <td className="text-right bg-yellow-100 p-2 text-sm">
-                      {totalAverageMeter.toLocaleString()}
-                    </td>
-                    <td className="text-right bg-yellow-100 p-2 text-sm">
-                      {totalAverageEfficiency.toFixed(2)}%
-                    </td>
+            <div className="mt-4 border border-black p-1 bg-yellow-50/30">
+              <table className="w-full print-text font-bold">
+                <tbody>
+                  <tr className="uppercase">
+                    <td className="text-right pr-4">Grand Total Average Production (Meter):</td>
+                    <td className="text-right w-24 bg-yellow-100/50 border border-black px-2">{totalAverageMeter.toLocaleString()}</td>
+                    <td className="text-right w-64 px-4 text-gray-500 italic font-normal">(Avg across all groups)</td>
                   </tr>
-                </tfoot>
+                  <tr className="uppercase border-t border-black/10">
+                    <td className="text-right pr-4">Grand Total Average Efficiency:</td>
+                    <td className="text-right w-24 bg-yellow-100/50 border border-black px-2">{totalAverageEfficiency.toFixed(2)}%</td>
+                    <td className="text-right w-64"></td>
+                  </tr>
+                </tbody>
               </table>
             </div>
           </div>

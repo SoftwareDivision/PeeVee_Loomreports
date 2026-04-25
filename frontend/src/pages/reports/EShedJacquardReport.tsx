@@ -607,6 +607,39 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                   </table>
                 </div>
               </div>
+              
+              {/* Remarks Section */}
+              <div className="border border-border/50 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-all duration-300">
+                <div className="bg-muted/10 border-b border-border/40 px-3 py-1.5 flex justify-between items-center">
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Remarks</span>
+                  {!remarksEditing && (
+                    <button onClick={() => { setRemarksDraft(data?.remarks || ''); setRemarksEditing(true); }}
+                      className="text-primary hover:underline text-[10px] font-medium">Edit</button>
+                  )}
+                </div>
+                <div className="p-3">
+                  {remarksEditing ? (
+                    <div className="flex flex-col gap-2">
+                      <textarea
+                        autoFocus
+                        rows={2}
+                        value={remarksDraft}
+                        onChange={e => setRemarksDraft(e.target.value)}
+                        className="w-full border border-border/60 rounded-md p-2 text-xs bg-background focus:outline-none focus:ring-2 focus:ring-primary/50"
+                        placeholder="Enter remarks..."
+                      />
+                      <div className="flex gap-2 justify-end">
+                        <Button variant="outline" size="sm" onClick={() => setRemarksEditing(false)} className="h-6 text-[10px] px-2">Cancel</Button>
+                        <Button size="sm" onClick={saveRemarks} className="h-6 text-[10px] px-2">Save</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground cursor-pointer hover:text-foreground transition-colors min-h-[2.5rem]" onClick={() => { setRemarksDraft(data?.remarks || ''); setRemarksEditing(true); }}>
+                      {data?.remarks || 'Click to add remarks for this shift...'}
+                    </p>
+                  )}
+                </div>
+              </div>
 
               <div className="border border-rose-200/60 dark:border-rose-900/40 rounded-xl overflow-hidden bg-card shadow-sm hover:shadow-md transition-shadow duration-300">
                 <div
@@ -1043,6 +1076,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
         <div className="bg-gray-100 text-center py-1 mb-1 font-bold print-text uppercase border border-black">
           Plant-wide Summary Overview
         </div>
+
         <div className="grid grid-cols-3 gap-1 mb-2">
           <table className="print-table print-text">
             <thead>
@@ -1144,9 +1178,17 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
           </table>
         </div>
 
-        <div className="flex flex-col gap-4 mt-2">
+        {/* Global Remarks Row - Full Width at TOP */}
+        {data?.remarks && (
+          <div className="border border-black px-2 py-1 mb-2 print-text leading-tight w-full bg-gray-50/50 flex gap-2">
+            <span className="font-bold uppercase text-[6.5pt]">Remarks:</span> 
+            <span className="text-[6.5pt] italic">{data.remarks}</span>
+          </div>
+        )}
+
+        <div className="space-y-6">
           {(selectedGroupName === 'all' || !selectedGroupName ? filteredGroups : filteredGroups.filter(g => g.groupName === selectedGroupName)).map((group, idx) => (
-            <div key={idx} className="border border-black/20 p-2 relative">
+            <div key={idx} className="border border-black/20 p-2 relative break-inside-avoid">
               <div className="absolute top-[-10px] left-2 bg-white px-2 print-text font-bold z-10 border border-black text-sm">
                 {group.groupName} ({group.loomRanges})
               </div>

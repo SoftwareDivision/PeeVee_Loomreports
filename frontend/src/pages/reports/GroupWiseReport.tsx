@@ -1050,7 +1050,7 @@ export default function GroupWiseReport({ date: propDate, shift: propShift, isPr
             </tbody>
           </table>
 
-          {/* 4. Units & Remarks */}
+          {/* 4. Units & Excluded Detentions */}
           <div className="flex flex-col gap-1">
             <table className="print-table print-text">
               <thead>
@@ -1070,11 +1070,6 @@ export default function GroupWiseReport({ date: propDate, shift: propShift, isPr
                 </tr>
               </tbody>
             </table>
-            {data?.remarks && (
-              <div className="border border-black p-0.5 print-text leading-tight">
-                <span className="font-bold uppercase">Remarks:</span> {data.remarks}
-              </div>
-            )}
             {/* Non-total detention metrics like No of Power Failures */}
             {data?.majorDetentions.some(m => m.excludeFromTotal) && (
               <table className="print-table print-text mt-auto">
@@ -1091,6 +1086,14 @@ export default function GroupWiseReport({ date: propDate, shift: propShift, isPr
             )}
           </div>
         </div>
+
+        {/* Global Remarks Row - Full Width at TOP */}
+        {data?.remarks && (
+          <div className="border border-black px-2 py-1 mb-2 print-text leading-tight w-full bg-gray-50/50 flex gap-2">
+            <span className="font-bold uppercase text-[6.5pt]">Remarks:</span> 
+            <span className="text-[6.5pt] italic">{data.remarks}</span>
+          </div>
+        )}
 
         {/* Groups Grid - 3 Groups per row in landscape for vertical space optimization */}
         <div className="grid grid-cols-3 gap-x-1 gap-y-1">
