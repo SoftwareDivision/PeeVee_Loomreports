@@ -310,11 +310,12 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
                 * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
                 body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
                 .print\\:block { display: block !important; }
+                .print\\:page-break { break-after: page !important; page-break-after: always !important; }
                 .break-inside-avoid { break-inside: avoid !important; }
-                @page { size: landscape !important; margin: 0.5cm !important; }
-                .print-text { font-size: 6pt !important; }
-                .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
-                .print-table th, .print-table td { border: 0.5pt solid black; padding: 2px 4px; line-height: 1.15; }
+                @page { size: landscape !important; margin: 0.2cm !important; }
+                .print-text { font-size: 5.8pt !important; }
+                .print-table { border-collapse: collapse; width: 100%; border: 0.25pt solid black; }
+                .print-table th, .print-table td { border: 0.15pt solid black; padding: 0.2px 1px; line-height: 0.85; }
               }
             `}} />
           </div>
@@ -384,17 +385,17 @@ export default function ShiftWiseRPMReport({ date: propDate, shift: propShift, i
             ))}
           </div>
 
-          <div className="hidden print:block space-y-6">
-            <div className="flex items-center gap-4 text-[7pt] font-bold uppercase mb-4 py-2 border-y border-black">
+          <div className="hidden print:block space-y-1">
+            <div className="flex items-center gap-4 text-[6pt] font-bold uppercase mb-0.5 py-0.5 border-y border-black">
               <span>RPM found as :</span>
               <span>Shift:A - {shiftRPMs.a.toFixed(2)}</span>
               <span>Shift:B - {shiftRPMs.b.toFixed(2)}</span>
               <span>Shift:C - {shiftRPMs.c.toFixed(2)}</span>
             </div>
             
-            {groupedData.map((group) => (
-              <div key={group.groupName} className="space-y-2">
-                <h3 className="text-xs font-bold uppercase border-b border-black pb-1">
+            {groupedData.map((group, index) => (
+              <div key={group.groupName} className={`space-y-0.5 ${index < groupedData.length - 1 ? 'print:page-break' : ''}`}>
+                <h3 className="text-[6.5pt] font-bold uppercase border-b border-black pb-0">
                   {group.groupName} {group.loomRanges && `(${group.loomRanges})`}
                 </h3>
                 <table className="print-table print-text">
