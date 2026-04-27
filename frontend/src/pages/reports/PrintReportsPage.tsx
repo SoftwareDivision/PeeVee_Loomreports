@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CORE_REPORTS } from '@/types/reports';
 import { subDays, format } from 'date-fns';
+import { api } from '@/lib/api';
 
 // Import actual report components — NO modifications made to them
 import GroupWiseReport from './GroupWiseReport';
@@ -44,10 +45,29 @@ const DAILY_SET = ['group-wise', 'sort-wise-production', 'shift-wise-rpm'];
 export default function PrintReportsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>(DAILY_SET);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [isoNumber, setIsoNumber] = useState<string>('');
 
   // Global Filters
   const [globalDate, setGlobalDate] = useState<Date>(subDays(new Date(), 1));
   const [globalShift, setGlobalShift] = useState<string>('All');
+
+  useEffect(() => {
+    fetchIsoNumber();
+  }, []);
+
+  const fetchIsoNumber = async () => {
+    try {
+      const res = await api.get('/api/IsoNumberMasters');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          setIsoNumber(data[0].isoNumber);
+        }
+      }
+    } catch (error) {
+      console.error("Failed to fetch ISO number", error);
+    }
+  };
 
   const toggleReport = (id: string) => {
     setSelectedIds(prev =>
@@ -174,7 +194,12 @@ export default function PrintReportsPage() {
         <div className="print-reports-grid">
           {/* ── SINGLE Formal Company Header for the whole bundle ── */}
           {selectedReports.length > 0 && (
-            <div className="hidden print:block print-company-header mb-6">
+            <div className="hidden print:block print-company-header mb-6 relative">
+              {isoNumber && (
+                <div style={{ position: 'absolute', right: 0, top: 0, fontSize: '9pt', fontWeight: 'bold', border: '1px solid #000', padding: '1px 6px', zIndex: 10 }}>
+                  {isoNumber}
+                </div>
+              )}
               <div className="print-company-name">Pee Vee Textiles Ltd. JAMB</div>
               <div className="print-division">Weaving Division</div>
               <div className="print-report-title">
