@@ -16,6 +16,20 @@ namespace PeeVee.API.Data
             // Ensure database is created
             // await context.Database.EnsureCreatedAsync(); // Using migrations instead
 
+            // 0. Ensure IsoNumberMasters table exists (using raw SQL since migrations are problematic on this db state)
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync(@"
+                    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='IsoNumberMasters' and xtype='U')
+                    CREATE TABLE [IsoNumberMasters] (
+                        [Id] int NOT NULL IDENTITY,
+                        [IsoNumber] nvarchar(max) NOT NULL,
+                        CONSTRAINT [PK_IsoNumberMasters] PRIMARY KEY ([Id])
+                    );
+                ");
+            }
+            catch (Exception ex) { Console.WriteLine($"ISO Number table creation error: {ex.Message}"); }
+
             // 1. Seed Roles
             try {
                 if (!await context.Roles.AnyAsync(r => r.Name == "Administrator"))

@@ -236,6 +236,12 @@ namespace PeeVee.API.Controllers
                 var mtdAddInfo = await _context.ReportAdditionalInfo.Where(a => a.Date >= startOfMonth && a.Date <= targetDate).ToListAsync();
                 result.PlantUnitUpToDate = mtdAddInfo.Sum(a => a.PlantUnitToday);
 
+                var isoMaster = await _context.IsoNumberMasters.FirstOrDefaultAsync();
+                if (isoMaster != null)
+                {
+                    result.IsoNumber = isoMaster.IsoNumber;
+                }
+
                 var formulaNames = new[] { "AveragePick", "AverageEPI", "CalculatedProduction", "Efficiency", "LossEfficiency", "TotalMajorDetention", "TotalEfficiency", "TotalPick" };
                 var formulaMap = await _formulaService.GetEffectiveFormulasAsync(formulaNames, targetDate);
 

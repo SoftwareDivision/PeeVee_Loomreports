@@ -29,6 +29,7 @@ namespace PeeVee.API.Data
         public DbSet<ImportHistory> ImportHistories { get; set; }
         public DbSet<LoomStatus> LoomStatus { get; set; }
         public DbSet<TestingGroupWiseReport> TestingGroupWiseReports { get; set; }
+        public DbSet<IsoNumberMaster> IsoNumberMasters { get; set; }
 
 
 

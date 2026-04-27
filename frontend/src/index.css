@@ -323,6 +323,15 @@
 
   * {
     overflow: visible !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  body, html, #root {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    background: white !important;
   }
 
   .grid {
@@ -353,15 +362,16 @@
   /* Print header (injected by printUtils.ts) */
   .print-header {
     display: block !important;
-    margin-bottom: 8px !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   /* ===== STANDARDIZED COMPANY HEADER FORMAT ===== */
   .print-company-header {
     text-align: center;
     border: 1px solid #000;
-    padding: 6px 8px;
-    margin-bottom: 8px;
+    padding: 2px 4px;
+    margin: 0 !important;
     background: white !important;
   }
 
@@ -419,6 +429,19 @@
     backdrop-filter: none !important;
     box-shadow: none !important;
     border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Aggressive reset for any container */
+  [class*="ReportContainer"], 
+  [class*="GlassCard"],
+  main, 
+  #root,
+  .flex-1 {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    top: 0 !important;
   }
 
   /* Table print rules */

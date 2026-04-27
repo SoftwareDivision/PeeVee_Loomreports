@@ -319,7 +319,8 @@ export function Sidebar({ className }: SidebarProps) {
                       { to: '/masters/sort', label: 'Sort Master', icon: Layers },
                       { to: '/masters/shift', label: 'Shift Master', icon: Timer },
                       { to: '/masters/formula', label: 'Formula Master', icon: Calculator },
-                      { to: '/masters/loomstatus', label: 'Loom Status', icon: ClipboardList }
+                      { to: '/masters/loomstatus', label: 'Loom Status', icon: ClipboardList },
+                      { to: '/masters/iso-number', label: 'ISO Number Master', icon: ClipboardList }
                     ].map(item => {
                       const allowed = canViewPage(item.to);
                       const ItemIcon = item.icon;
@@ -360,7 +361,8 @@ export function Sidebar({ className }: SidebarProps) {
               { to: '/masters/sort', label: 'Sort Master', icon: Layers },
               { to: '/masters/shift', label: 'Shift Master', icon: Timer },
               { to: '/masters/formula', label: 'Formula Master', icon: Calculator },
-              { to: '/masters/loomstatus', label: 'Loom Status', icon: ClipboardList }
+              { to: '/masters/loomstatus', label: 'Loom Status', icon: ClipboardList },
+              { to: '/masters/iso-number', label: 'ISO Number Master', icon: ClipboardList }
             ].map(item => {
               const allowed = canViewPage(item.to);
               const ItemIcon = item.icon;

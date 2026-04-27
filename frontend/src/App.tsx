@@ -57,6 +57,7 @@ import SortMasterPage from "./pages/masters/SortMasterPage";
 import ShiftMasterPage from "./pages/masters/ShiftMasterPage";
 import FormulaMasterPage from "./pages/FormulaMaster";
 import LoomStatusReport from "./pages/reports/LoomStatusReport";
+import IsoNumberMasterPage from "./pages/masters/IsoNumberMasterPage";
 import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import UserLogsPage from "./pages/UserLogsPage";
@@ -141,6 +142,7 @@ const App = () => (
                 <Route path="/masters/shift" element={<ShiftMasterPage />} />
                 <Route path="/masters/formula" element={<FormulaMasterPage />} />
                 <Route path="/masters/loomstatus" element={<LoomStatusReport />} />
+                <Route path="/masters/iso-number" element={<IsoNumberMasterPage />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Route>

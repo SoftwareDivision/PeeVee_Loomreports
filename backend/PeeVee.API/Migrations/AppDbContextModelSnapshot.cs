@@ -40,7 +40,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AppPages");
+                    b.ToTable("AppPages", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.DailyProduction", b =>
@@ -110,7 +110,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("ProductionDate", "LoomNo", "ShiftName");
 
-                    b.ToTable("DailyProduction");
+                    b.ToTable("DailyProduction", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.DetentionData", b =>
@@ -171,7 +171,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("DetentionData");
+                    b.ToTable("DetentionData", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.DetentionReason", b =>
@@ -198,7 +198,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("DetentionReasons");
+                    b.ToTable("DetentionReasons", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.FormulaMaster", b =>
@@ -234,7 +234,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("FormulaMaster");
+                    b.ToTable("FormulaMaster", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.ImportHistory", b =>
@@ -255,7 +255,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ImportHistories");
+                    b.ToTable("ImportHistories", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.KnottingGaittingData", b =>
@@ -298,7 +298,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("KnottingGaittingData");
+                    b.ToTable("KnottingGaittingData", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.LoomGroups", b =>
@@ -325,7 +325,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("GroupId");
 
-                    b.ToTable("LoomGroups");
+                    b.ToTable("LoomGroups", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.LoomMaster", b =>
@@ -364,7 +364,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("WvgShed");
 
-                    b.ToTable("LoomMaster");
+                    b.ToTable("LoomMaster", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.LoomStatus", b =>
@@ -417,7 +417,7 @@ namespace PeeVee.API.Migrations
                     b.HasIndex("ProductionDate", "LoomNo")
                         .IsUnique();
 
-                    b.ToTable("LoomStatus");
+                    b.ToTable("LoomStatus", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.MachineProductionData", b =>
@@ -459,7 +459,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("MachineProductionData");
+                    b.ToTable("MachineProductionData", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.MajorDetentionEntry", b =>
@@ -500,7 +500,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("GroupId");
 
-                    b.ToTable("MajorDetentionEntries");
+                    b.ToTable("MajorDetentionEntries", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.ReportAdditionalInfo", b =>
@@ -530,7 +530,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ReportAdditionalInfo");
+                    b.ToTable("ReportAdditionalInfo", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.RolePermissions", b =>
@@ -562,7 +562,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("RolePermissions");
+                    b.ToTable("RolePermissions", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.Roles", b =>
@@ -583,7 +583,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Roles");
+                    b.ToTable("Roles", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.ShiftMaster", b =>
@@ -615,7 +615,7 @@ namespace PeeVee.API.Migrations
                     b.HasIndex("ShiftName")
                         .IsUnique();
 
-                    b.ToTable("ShiftMaster");
+                    b.ToTable("ShiftMaster", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.SortMaster", b =>
@@ -744,7 +744,7 @@ namespace PeeVee.API.Migrations
                     b.HasIndex("SortNo")
                         .IsUnique();
 
-                    b.ToTable("SortMaster");
+                    b.ToTable("SortMaster", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.TestingGroupWiseReport", b =>
@@ -807,7 +807,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("TestingGroupWiseReports");
+                    b.ToTable("TestingGroupWiseReports", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.UserLog", b =>
@@ -845,7 +845,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("UserLogs");
+                    b.ToTable("UserLogs", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.Users", b =>
@@ -885,7 +885,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.LoomStatus", b =>

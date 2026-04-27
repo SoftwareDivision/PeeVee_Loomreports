@@ -93,7 +93,7 @@ export function ReportContainer({
               <TabsContent value="table">{tableView}</TabsContent>
             </Tabs>
             {/* Print View - Show Table Only */}
-            <div className="hidden print:block mt-4 print:overflow-visible">
+            <div className="hidden print:block print:mt-0 print:overflow-visible">
               {tableView}
             </div>
           </>

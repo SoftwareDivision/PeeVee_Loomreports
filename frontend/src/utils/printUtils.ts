@@ -33,6 +33,7 @@ interface PrintOptions {
   title: ReportTitle;
   dateLabel: string;
   filters?: Record<string, string>; // e.g. { Shift: 'A', Shed: 'Shed-1' }
+  isoNumber?: string;
 }
 
 /**
@@ -43,10 +44,10 @@ interface PrintOptions {
  * - Report Title
  * - Date
  */
-export function handlePrintReport({ title, dateLabel, filters }: PrintOptions): void {
+export function handlePrintReport({ title, dateLabel, filters, isoNumber }: PrintOptions): void {
   // Create temporary print header
   const header = document.createElement('div');
-  header.className = 'print-header';
+  header.className = 'print-header relative';
   header.id = '__print-header__';
 
   // Build filter display string
@@ -62,11 +63,15 @@ export function handlePrintReport({ title, dateLabel, filters }: PrintOptions): 
 
   // Standardized header format matching the legacy report style
   header.innerHTML = `
-    <div class="print-company-header">
-      <div class="print-company-name">Pee Vee Textiles Ltd. JAMB</div>
-      <div class="print-division">Weaving Division</div>
-      <div class="print-report-title">${title}</div>
-      <div class="print-date-line">Date: ${dateLabel}${filterText}</div>
+    ${isoNumber ? `<div style="position: absolute; right: 0; top: 0; font-size: 9pt; font-weight: bold; border: 1px solid #000; padding: 1px 6px; z-index: 10;">${isoNumber}</div>` : ''}
+    <div class="print-company-header" style="text-align: center; width: 100%; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 4px;">
+      <div class="print-company-name" style="font-size: 13pt; font-weight: bold; margin-bottom: 1px;">Pee Vee Textiles Ltd. JAMB</div>
+      <div class="print-division" style="font-size: 11pt; font-weight: bold; margin-bottom: 1px;">Weaving Division</div>
+      <div class="print-report-title" style="font-size: 10pt; font-weight: bold; margin-bottom: 2px;">${title}</div>
+      <div class="print-date-line" style="font-size: 8.5pt; display: flex; justify-content: center; gap: 4px; border-top: 1px solid #000; padding-top: 1px;">
+        <span style="font-weight: bold;">Date: ${dateLabel}</span>
+        ${filterText ? `<span style="font-weight: normal; color: #000;">${filterText}</span>` : ''}
+      </div>
     </div>
   `;
   document.body.prepend(header);

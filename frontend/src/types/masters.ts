@@ -99,3 +99,8 @@ export interface LoomStatusWithDetails extends LoomStatus {
         hsnCode?: string;
     };
 }
+
+export interface IsoNumberMaster {
+    id?: number;
+    isoNumber: string;
+}

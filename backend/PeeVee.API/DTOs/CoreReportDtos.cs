@@ -12,6 +12,7 @@ namespace PeeVee.API.DTOs
         public string Remarks { get; set; } = string.Empty;
         public decimal PlantUnitToday { get; set; }
         public decimal PlantUnitUpToDate { get; set; }
+        public string IsoNumber { get; set; } = string.Empty;
     }
 
     public class MetricPairDto

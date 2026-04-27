@@ -112,3 +112,125 @@ export function exportToCSV(
     a.click();
     URL.revokeObjectURL(url);
 }
+/**
+ * Specialized Excel export for GroupWise report to mimic the 2-column print layout.
+ */
+export function exportGroupWiseReportToExcel(data: any, filename: string): void {
+    const wb = XLSX.utils.book_new();
+    const ws_data: any[][] = [];
+
+    // Header Rows
+    ws_data.push(["Pee Vee Textiles Ltd. JAMB"]);
+    ws_data.push(["Weaving Division"]);
+    ws_data.push(["Loom Production Report (Group-wise)"]);
+    ws_data.push([`Date: ${data.dateLabel}`]);
+    ws_data.push([]); // Spacer
+
+    // ISO Number (Top Right equivalent)
+    if (data.isoNumber) {
+        ws_data[0][8] = `ISO: ${data.isoNumber}`; // Position in column I
+    }
+
+    // We'll build the two-column layout by maintaining a current row for the left (Groups) and right (Summaries)
+    let leftRow = 6;
+    let rightRow = 6;
+
+    // Helper to write a Group block starting at a specific row/col
+    const writeGroup = (group: any, startRow: number, startCol: number) => {
+        const r = startRow;
+        const c = startCol;
+        
+        // Ensure rows exist
+        for (let i = 0; i < 10; i++) if (!ws_data[r + i]) ws_data[r + i] = [];
+
+        // Title
+        ws_data[r][c] = `${group.groupName} (${group.loomRanges})`;
+        
+        // Table 1 Header
+        ws_data[r+1][c] = ""; ws_data[r+1][c+1] = "A"; ws_data[r+1][c+2] = "B"; ws_data[r+1][c+3] = "C";
+        // Table 1 Body
+        ws_data[r+2][c] = "Total Mtrs"; ws_data[r+2][c+1] = group.shiftA.production; ws_data[r+2][c+2] = group.shiftB.production; ws_data[r+2][c+3] = group.shiftC.production;
+        ws_data[r+3][c] = "Efficiency"; ws_data[r+3][c+1] = group.shiftA.efficiency; ws_data[r+3][c+2] = group.shiftB.efficiency; ws_data[r+3][c+3] = group.shiftC.efficiency;
+        ws_data[r+4][c] = "Loss Eff"; ws_data[r+4][c+1] = group.shiftA.lossEfficiency; ws_data[r+4][c+2] = group.shiftB.lossEfficiency; ws_data[r+4][c+3] = group.shiftC.lossEfficiency;
+        ws_data[r+5][c] = "Total"; ws_data[r+5][c+1] = group.shiftA.totalEfficiency; ws_data[r+5][c+2] = group.shiftB.totalEfficiency; ws_data[r+5][c+3] = group.shiftC.totalEfficiency;
+
+        // Table 2 Header
+        ws_data[r+1][c+5] = "Metric"; ws_data[r+1][c+6] = "Today"; ws_data[r+1][c+7] = "Upto Date";
+        // Table 2 Body
+        ws_data[r+2][c+5] = "Total Mtr"; ws_data[r+2][c+6] = group.totalMeters.today; ws_data[r+2][c+7] = group.totalMeters.upToDate;
+        ws_data[r+3][c+5] = "Avg Effi"; ws_data[r+3][c+6] = group.averageEfficiency.today; ws_data[r+3][c+7] = group.averageEfficiency.upToDate;
+        ws_data[r+4][c+5] = "Avg EPI"; ws_data[r+4][c+6] = group.avgEPI.today; ws_data[r+4][c+7] = group.avgEPI.upToDate;
+        ws_data[r+5][c+5] = "Avg Pick"; ws_data[r+5][c+6] = group.avgPick.today; ws_data[r+5][c+7] = group.avgPick.upToDate;
+        ws_data[r+6][c+5] = "Avg RPM"; ws_data[r+6][c+6] = group.avgRPM.today; ws_data[r+6][c+7] = group.avgRPM.upToDate;
+
+        return r + 8; // Next group start
+    };
+
+    // Write Groups in 2 columns (Left area: columns A-D and F-H approx)
+    // Actually, let's just do 1 group per block vertically for simplicity in Excel, or 2 groups side-by-side.
+    // Let's do 2 groups per row like print layout.
+    for (let i = 0; i < data.groups.length; i++) {
+        const group = data.groups[i];
+        if (i % 2 === 0) {
+            writeGroup(group, leftRow, 0); // Col A
+        } else {
+            const nextRow = writeGroup(group, leftRow, 9); // Col J
+            leftRow = nextRow;
+        }
+    }
+
+    // Right Column: Summary Tables (Starting at Col S or something far right)
+    let sRow = 6;
+    const sCol = 18; // Column S
+
+    const ensureRow = (r: number) => { if (!ws_data[r]) ws_data[r] = []; };
+
+    // 1. Shift Summary
+    ensureRow(sRow); ws_data[sRow][sCol] = "Shift Summary";
+    ensureRow(sRow+1); ws_data[sRow+1][sCol] = "Shift"; ws_data[sRow+1][sCol+1] = "Today's Prod"; ws_data[sRow+1][sCol+2] = "Upto Date Prod"; ws_data[sRow+1][sCol+3] = "Today Effi"; ws_data[sRow+1][sCol+4] = "Upto Dt Effi";
+    data.shiftSummary.forEach((s: any, idx: number) => {
+        ensureRow(sRow+2+idx);
+        ws_data[sRow+2+idx][sCol] = s.shift;
+        ws_data[sRow+2+idx][sCol+1] = s.production.today;
+        ws_data[sRow+2+idx][sCol+2] = s.production.upToDate;
+        ws_data[sRow+2+idx][sCol+3] = s.efficiency.today;
+        ws_data[sRow+2+idx][sCol+4] = s.efficiency.upToDate;
+    });
+    sRow += 2 + data.shiftSummary.length + 1;
+
+    // 2. Plant Averages
+    ensureRow(sRow); ws_data[sRow][sCol] = "Plant Averages";
+    ensureRow(sRow+1); ws_data[sRow+1][sCol+1] = "Today's"; ws_data[sRow+1][sCol+2] = "Upto Date";
+    ensureRow(sRow+2); ws_data[sRow+2][sCol] = "Avg Pick"; ws_data[sRow+2][sCol+1] = data.plantAvg.avgPick.today; ws_data[sRow+2][sCol+2] = data.plantAvg.avgPick.upToDate;
+    ensureRow(sRow+3); ws_data[sRow+3][sCol] = "Avg EPI"; ws_data[sRow+3][sCol+1] = data.plantAvg.avgEPI.today; ws_data[sRow+3][sCol+2] = data.plantAvg.avgEPI.upToDate;
+    ensureRow(sRow+4); ws_data[sRow+4][sCol] = "Avg RPM"; ws_data[sRow+4][sCol+1] = data.plantAvg.avgRPM.today; ws_data[sRow+4][sCol+2] = data.plantAvg.avgRPM.upToDate;
+    ensureRow(sRow+5); ws_data[sRow+5][sCol] = "Total Pick"; ws_data[sRow+5][sCol+1] = data.plantAvg.totalPick.today; ws_data[sRow+5][sCol+2] = data.plantAvg.totalPick.upToDate;
+    sRow += 7;
+
+    // 3. Major Detentions
+    ensureRow(sRow); ws_data[sRow][sCol] = "Major Detentions";
+    ensureRow(sRow+1); ws_data[sRow+1][sCol] = "Reason"; ws_data[sRow+1][sCol+1] = "Today"; ws_data[sRow+1][sCol+2] = "Upto Date";
+    data.majorDetentions.filter((m: any) => !m.excludeFromTotal).forEach((m: any, idx: number) => {
+        ensureRow(sRow+2+idx);
+        ws_data[sRow+2+idx][sCol] = m.reason;
+        ws_data[sRow+2+idx][sCol+1] = m.today;
+        ws_data[sRow+2+idx][sCol+2] = m.upToDate;
+    });
+    sRow += 2 + data.majorDetentions.filter((m: any) => !m.excludeFromTotal).length + 2;
+
+    // 4. Units
+    ensureRow(sRow); ws_data[sRow][sCol] = "UNITS"; ws_data[sRow][sCol+1] = "WVG PLANT";
+    ensureRow(sRow+1); ws_data[sRow+1][sCol] = "TDSY"; ws_data[sRow+1][sCol+1] = data.plantUnitToday;
+    ensureRow(sRow+2); ws_data[sRow+2][sCol] = "UPDT"; ws_data[sRow+2][sCol+1] = data.plantUnitUpToDate;
+    sRow += 4;
+
+    // Remarks at bottom of left column (after groups)
+    if (data.remarks) {
+        ensureRow(leftRow + 2);
+        ws_data[leftRow+2][0] = `REMARKS: ${data.remarks}`;
+    }
+
+    const ws = XLSX.utils.aoa_to_sheet(ws_data);
+    XLSX.utils.book_append_sheet(wb, ws, "Group-wise Report");
+    XLSX.writeFile(wb, `${filename}.xlsx`);
+}
