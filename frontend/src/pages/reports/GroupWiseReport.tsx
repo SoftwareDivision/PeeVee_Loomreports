@@ -1139,34 +1139,33 @@ export default function GroupWiseReport({ date: propDate, shift: propShift, isPr
                     </tbody>
                   </table>
 
-                  {/* 4. Units & Remarks Stacked */}
-                  <div className="grid grid-cols-2 gap-1">
-                    <table className="print-table print-text">
-                      <thead>
-                        <tr>
-                          <th className="text-left">UNITS</th>
-                          <th className="text-center">WVG PLANT</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td className="font-bold bg-gray-50 uppercase">TDSY</td>
-                          <td className="text-center font-black">{data?.plantUnitToday?.toLocaleString() || '0'}</td>
-                        </tr>
-                        <tr>
-                          <td className="font-bold bg-gray-50 uppercase">UPDT</td>
-                          <td className="text-center font-black">{data?.plantUnitUpToDate?.toLocaleString() || '0'}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                    
-                    {data?.remarks && (
-                      <div className="border border-black px-1 py-0.5 print-text leading-tight bg-gray-50 flex flex-col gap-0.5 justify-center">
-                        <span className="font-bold uppercase text-[5.5pt] border-b border-black/20">Remarks:</span> 
-                        <span className="text-[5.5pt] italic font-medium">{data.remarks}</span>
-                      </div>
-                    )}
-                  </div>
+                  {/* 4. Units */}
+                  <table className="print-table print-text">
+                    <thead>
+                      <tr>
+                        <th className="text-left">UNITS</th>
+                        <th className="text-center">WVG PLANT</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="font-bold bg-gray-50 uppercase">TDSY</td>
+                        <td className="text-center font-black">{data?.plantUnitToday?.toLocaleString() || '0'}</td>
+                      </tr>
+                      <tr>
+                        <td className="font-bold bg-gray-50 uppercase">UPDT</td>
+                        <td className="text-center font-black">{data?.plantUnitUpToDate?.toLocaleString() || '0'}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  
+                  {/* Remarks - Moved below Units */}
+                  {data?.remarks && (
+                    <div className="border border-black px-1 py-0.5 print-text leading-tight bg-gray-50 flex gap-1 items-center">
+                      <span className="font-bold uppercase text-[5.5pt]">Remarks:</span> 
+                      <span className="text-[5.5pt] italic font-medium">{data.remarks}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
