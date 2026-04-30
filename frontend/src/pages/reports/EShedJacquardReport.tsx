@@ -10,8 +10,12 @@ import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { GlassCard } from '@/components/ui/glass-card';
 import { DateRange } from 'react-day-picker';
-import { Loader2, ArrowLeft, ArrowRight, Plus, RefreshCw } from 'lucide-react';
+import { Loader2, ArrowLeft, ArrowRight, Plus, RefreshCw, ChevronsUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { MajorDetentionForm } from '@/components/reports/forms/MajorDetentionForm';
 import {
   BarChart,
@@ -108,6 +112,10 @@ interface GroupWiseReportData {
   plantUnitUpToDate?: number;
 }
 
+interface EShedJacquardFilterOptions {
+  frames: string[];
+}
+
 const MIN_CHART_WIDTH = 800;
 
 export default function EShedJacquardReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
@@ -139,44 +147,145 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
     setSearchParams(newParams);
   };
 
-  const [frameFilter, setFrameFilter] = useState(searchParams.get('frame') || '');
+  const initialFrameSelection = (searchParams.get('frames') || searchParams.get('frame') || '')
+    .split(',')
+    .map(frame => frame.trim())
+    .filter(Boolean);
+  const [selectedFrames, setSelectedFrames] = useState<string[]>(initialFrameSelection);
+  const [loomNoFilter, setLoomNoFilter] = useState(searchParams.get('loomNo') || 'All');
   const [sortFilter, setSortFilter] = useState(searchParams.get('sort') || '');
+  const [availableFrames, setAvailableFrames] = useState<string[]>([]);
+  const [availableLoomNos, setAvailableLoomNos] = useState<string[]>([]);
+  const [availableSorts, setAvailableSorts] = useState<string[]>([]);
+  const [loadingFilterOptions, setLoadingFilterOptions] = useState(true);
+  const [filterOptionsInitialized, setFilterOptionsInitialized] = useState(false);
 
   useEffect(() => {
     const newParams = new URLSearchParams(searchParams);
-    if (frameFilter) newParams.set('frame', frameFilter); else newParams.delete('frame');
+    const shouldApplyFrameFilter =
+      selectedFrames.length > 0 &&
+      availableFrames.length > 0 &&
+      selectedFrames.length < availableFrames.length;
+
+    if (shouldApplyFrameFilter) newParams.set('frames', selectedFrames.join(','));
+    else newParams.delete('frames');
+
+    newParams.delete('frame');
+    if (loomNoFilter && loomNoFilter !== 'All') newParams.set('loomNo', loomNoFilter); else newParams.delete('loomNo');
     if (sortFilter) newParams.set('sort', sortFilter); else newParams.delete('sort');
     setSearchParams(newParams, { replace: true });
-  }, [frameFilter, sortFilter]);
+  }, [selectedFrames, availableFrames, loomNoFilter, sortFilter]);
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isDetentionOpen, setIsDetentionOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
   const [remarksEditing, setRemarksEditing] = useState(false);
   const [remarksDraft, setRemarksDraft] = useState('');
   const [plantEditing, setPlantEditing] = useState(false);
   const [plantTodayDraft, setPlantTodayDraft] = useState<number>(0);
   const [plantUpToDateDraft, setPlantUpToDateDraft] = useState<number>(0);
+
+  useEffect(() => {
+    const fetchFilterOptions = async () => {
+      setLoadingFilterOptions(true);
+      try {
+        const res = await api.get('/api/Reports/e-shed-jacquard/filter-options');
+        if (!res.ok) throw new Error('Failed to fetch filter options');
+
+        const json: EShedJacquardFilterOptions = await res.json();
+        const frames = json.frames || [];
+        const loomRes = await api.get('/api/LoomMaster');
+        const loomJson = loomRes.ok ? await loomRes.json() : [];
+        const loomNos = Array.isArray(loomJson)
+          ? Array.from(
+              new Set(
+                loomJson
+                  .map((item: { loomNo?: string }) => item.loomNo?.trim())
+                  .filter((loomNo: string | undefined): loomNo is string => !!loomNo)
+              )
+            ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+          : [];
+        const sortRes = await api.get('/api/SortMaster');
+        const sortJson = sortRes.ok ? await sortRes.json() : [];
+        const sorts = Array.isArray(sortJson)
+          ? Array.from(
+              new Set(
+                sortJson
+                  .map((item: { sortNo?: string }) => item.sortNo?.trim())
+                  .filter((sortNo: string | undefined): sortNo is string => !!sortNo)
+              )
+            ).sort((a, b) => a.localeCompare(b))
+          : [];
+
+        setAvailableFrames(frames);
+        setAvailableLoomNos(loomNos);
+        setAvailableSorts(sorts);
+
+        if (!filterOptionsInitialized) {
+          setSelectedFrames(initialFrameSelection.length > 0 ? initialFrameSelection.filter(frame => frames.includes(frame)) : frames);
+          setFilterOptionsInitialized(true);
+        } else {
+          setSelectedFrames(current => current.filter(frame => frames.includes(frame)));
+        }
+
+        if (loomNoFilter !== 'All' && !loomNos.includes(loomNoFilter)) {
+          setLoomNoFilter('All');
+        }
+        if (sortFilter && !sorts.includes(sortFilter)) {
+          setSortFilter('');
+        }
+      } catch (error) {
+        console.error('Failed to fetch E-Shed filter options', error);
+        toast.error('Failed to load filter options');
+      } finally {
+        setLoadingFilterOptions(false);
+      }
+    };
+
+    fetchFilterOptions();
+  }, []);
+
+  const toggleFrame = (frame: string) => {
+    setSelectedFrames(current =>
+      current.includes(frame)
+        ? current.filter(item => item !== frame)
+        : [...current, frame]
+    );
+  };
+
+  const getFrameFilterLabel = () => {
+    if (loadingFilterOptions) return 'Loading Frames...';
+    if (availableFrames.length === 0) return 'All Frames';
+    if (selectedFrames.length === availableFrames.length) return 'All Frames';
+    return `${selectedFrames.length} Frames Selected`;
+  };
   
   const fetchData = async () => {
     setLoading(true);
     try {
-      let url = `/api/Reports/e-shed-jacquard?`;
+      const params = new URLSearchParams();
 
       if (filterMode === 'current') {
-        url += `date=${format(date, 'yyyy-MM-dd')}`;
+        params.set('date', format(date, 'yyyy-MM-dd'));
       } else if (filterMode === 'month') {
-        url += `startDate=${format(startOfMonth(date), 'yyyy-MM-dd')}&endDate=${format(endOfMonth(date), 'yyyy-MM-dd')}`;
+        params.set('startDate', format(startOfMonth(date), 'yyyy-MM-dd'));
+        params.set('endDate', format(endOfMonth(date), 'yyyy-MM-dd'));
       } else if (filterMode === 'custom' && dateRange?.from) {
-        url += `startDate=${format(dateRange.from, 'yyyy-MM-dd')}&endDate=${format(dateRange.to, 'yyyy-MM-dd')}`;
+        params.set('startDate', format(dateRange.from, 'yyyy-MM-dd'));
+        params.set('endDate', format(dateRange.to, 'yyyy-MM-dd'));
       }
 
       if (shift && shift !== 'All') {
-        url += `&shift=${shift}`;
+        params.set('shift', shift);
       }
-      if (frameFilter) url += `&frame=${frameFilter}`;
-      if (sortFilter) url += `&sort=${sortFilter}`;
+      if (availableFrames.length > 0 && selectedFrames.length > 0 && selectedFrames.length < availableFrames.length) {
+        params.set('frames', selectedFrames.join(','));
+      }
+      if (loomNoFilter && loomNoFilter !== 'All') {
+        params.set('loomNo', loomNoFilter);
+      }
+      if (sortFilter) params.set('sort', sortFilter);
 
+      const url = `/api/Reports/e-shed-jacquard?${params.toString()}`;
       const res = await api.get(url);
       if (res.ok) {
         const json = await res.json();
@@ -195,7 +304,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
 
   useEffect(() => {
     fetchData();
-  }, [date, filterMode, dateRange, shift, frameFilter, sortFilter]);
+  }, [date, filterMode, dateRange, shift, selectedFrames, loomNoFilter, sortFilter, availableFrames]);
 
   const saveRemarks = async () => {
     try {
@@ -300,9 +409,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
     }));
   };
 
-  const filteredGroups = data?.groups.filter(g =>
-    searchTerm ? g.groupName.toLowerCase().includes(searchTerm.toLowerCase()) : true
-  ) || [];
+  const filteredGroups = data?.groups || [];
 
   return (
     <ReportContainer
@@ -324,23 +431,101 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
           onRefresh={fetchData}
           loading={loading}
           showShift={!isPrintHub}
-          showSearch={!isPrintHub}
-          onSearchChange={setSearchTerm}
-          searchPlaceholder="Search Loom Type..."
+          showSearch={false}
           extraFilters={!isPrintHub ? (
             <div className="flex gap-2">
-              <input
-                placeholder="Frame No"
-                value={frameFilter}
-                onChange={e => setFrameFilter(e.target.value)}
-                className="h-8 w-24 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              />
-              <input
-                placeholder="Sort No"
-                value={sortFilter}
-                onChange={e => setSortFilter(e.target.value)}
-                className="h-8 w-24 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              />
+              {(loadingFilterOptions || availableFrames.length > 0) && (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9 min-w-[160px] justify-between"
+                      disabled={loadingFilterOptions}
+                    >
+                      <span>{getFrameFilterLabel()}</span>
+                      {loadingFilterOptions ? <Loader2 className="ml-2 h-4 w-4 animate-spin" /> : <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[240px] p-2" align="start">
+                    <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                      <span className="text-xs font-medium text-muted-foreground">Frame No.</span>
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => setSelectedFrames(availableFrames)}
+                        >
+                          Select All
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => setSelectedFrames([])}
+                        >
+                          Clear All
+                        </Button>
+                      </div>
+                    </div>
+                    <ScrollArea className="h-[220px]">
+                      <div className="space-y-1">
+                        {availableFrames.map(frame => (
+                          <label
+                            key={frame}
+                            className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                          >
+                            <Checkbox
+                              checked={selectedFrames.includes(frame)}
+                              onCheckedChange={() => toggleFrame(frame)}
+                            />
+                            <span>{frame}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </PopoverContent>
+                </Popover>
+              )}
+              {(loadingFilterOptions || availableLoomNos.length > 0) && (
+                <Select
+                  value={loomNoFilter}
+                  onValueChange={setLoomNoFilter}
+                  disabled={loadingFilterOptions}
+                >
+                  <SelectTrigger className="h-9 w-[180px]">
+                    <SelectValue placeholder={loadingFilterOptions ? 'Loading Loom Nos...' : 'All Loom Nos'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All">All Loom Nos</SelectItem>
+                    {availableLoomNos.map(loomNo => (
+                      <SelectItem key={loomNo} value={loomNo}>
+                        {loomNo}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {(loadingFilterOptions || availableSorts.length > 0) && (
+                <Select
+                  value={sortFilter || 'All'}
+                  onValueChange={(value) => setSortFilter(value === 'All' ? '' : value)}
+                  disabled={loadingFilterOptions}
+                >
+                  <SelectTrigger className="h-9 w-[160px]">
+                    <SelectValue placeholder={loadingFilterOptions ? 'Loading Sort Nos...' : 'All Sort Nos'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All">All Sort Nos</SelectItem>
+                    {availableSorts.map(sortNo => (
+                      <SelectItem key={sortNo} value={sortNo}>
+                        {sortNo}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
           ) : null}
         />

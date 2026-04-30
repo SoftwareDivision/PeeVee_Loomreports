@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend } from 'recharts';
+import { BarChart, Bar, ResponsiveContainer, Tooltip as RechartsTooltip, Legend, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { useAuth } from '@/hooks/useAuth';
 import { ExcelImportModal } from '@/components/reports/ExcelImportModal';
 import { KnottingGaittingForm } from '@/components/reports/forms/KnottingGaittingForm';
@@ -40,6 +40,16 @@ interface KnottingGaittingData {
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
 
 import { ReportProps } from '@/types/reports';
+
+const getCategoryPos = (cat: string) => {
+  const lower = cat.toLowerCase();
+  if (lower.includes('knotting')) return 0;
+  if (lower.includes('gatting') || lower.includes('gaitting')) return 1;
+  if (lower.includes('reed')) return 2;
+  if (lower.includes('electr') || lower.includes('elecr')) return 3;
+  if (lower.includes('maint') || lower === 'general') return 4;
+  return 5;
+};
 
 export default function KnottingGaittingReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<KnottingGaittingData[]>([]);
@@ -370,35 +380,15 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
   };
 
 
-  // Chart Data (dynamically grouped by category)
-  const chartData = useMemo(() => {
-    // Shared sorting function
-    const getCategoryPos = (cat: string) => {
-      const lower = cat.toLowerCase();
-      if (lower.includes('knotting')) return 0;
-      if (lower.includes('gatting') || lower.includes('gaitting')) return 1;
-      if (lower.includes('reed')) return 2;
-      if (lower.includes('electr') || lower.includes('elecr')) return 3;
-      if (lower.includes('maint') || lower === 'general') return 4;
-      return 5;
-    };
-
-    const categories = Array.from(new Set(filteredData.map(d => d.category)));
-    
-    // Sort categories explicitly
-    const sortedCategories = categories.sort((a, b) => {
+  const sortedCategories = useMemo(() => (
+    Array.from(new Set(filteredData.map(d => d.category))).sort((a, b) => {
       const posA = getCategoryPos(a);
       const posB = getCategoryPos(b);
-      
+
       if (posA !== posB) return posA - posB;
       return a.localeCompare(b);
-    });
-
-    return sortedCategories.map(cat => ({
-      name: cat,
-      value: filteredData.filter(d => d.category === cat).length
-    })).filter(d => d.value > 0);
-  }, [filteredData]);
+    })
+  ), [filteredData]);
 
   const columns = [
     { key: 'date' as const, header: 'Date', render: (val: unknown) => format(new Date((val as string).includes('T') ? val as string : `${val}T00:00:00`), 'dd-MMM-yyyy') },
@@ -509,10 +499,82 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
     return records.reduce((acc, curr) => acc + (curr.timeHours || 0), 0);
   };
 
+  const categorySummaryData = useMemo(() => (
+    sortedCategories.map(cat => ({
+      name: cat,
+      value: calculateTotalHours(filteredData.filter(d => d.category === cat))
+    })).filter(d => d.value > 0)
+  ), [filteredData, sortedCategories]);
+
+  const groupedTableData = useMemo(() => {
+    const orderedGroups = [...loomGroups].sort((a, b) => {
+      const aId = Number(a.groupId);
+      const bId = Number(b.groupId);
+
+      if (!Number.isNaN(aId) && !Number.isNaN(bId)) return aId - bId;
+      return String(a.groupId).localeCompare(String(b.groupId), undefined, { numeric: true });
+    });
+
+    const buildSection = (
+      groupKey: string | number | null,
+      groupName: string,
+      loomCountLabel: string,
+      records: KnottingGaittingData[]
+    ) => ({
+      key: groupKey === null ? 'unassigned' : String(groupKey),
+      groupName,
+      loomCountLabel,
+      records,
+      categories: sortedCategories
+        .map(category => ({
+          category,
+          records: records.filter(record => record.category === category)
+        }))
+        .filter(section => section.records.length > 0),
+      totalHours: calculateTotalHours(records)
+    });
+
+    const groupSections = orderedGroups.map(group => {
+      const groupRecords = filteredData.filter(record => getGroupIdForLoom(record.loomNo) === group.groupId);
+      return buildSection(
+        group.groupId,
+        group.groupName || `G${group.groupId}`,
+        `${getLoomsInGroup(group.loomRanges)} Looms`,
+        groupRecords
+      );
+    });
+
+    const unassignedRecords = filteredData.filter(record => getGroupIdForLoom(record.loomNo) === null);
+
+    return [
+      ...groupSections,
+      ...(unassignedRecords.length > 0
+        ? [buildSection(null, 'Unassigned', `${unassignedRecords.length} Records`, unassignedRecords)]
+        : [])
+    ];
+  }, [filteredData, loomGroups, sortedCategories]);
+
+  const groupChartData = useMemo(() => (
+    groupedTableData.map(section => {
+      const categoryHours = Object.fromEntries(
+        sortedCategories.map(category => [
+          category,
+          calculateTotalHours(section.records.filter(record => record.category === category))
+        ])
+      );
+
+      return {
+        name: section.groupName,
+        totalHours: section.totalHours,
+        ...categoryHours
+      };
+    })
+  ), [groupedTableData, sortedCategories]);
+
 
   // Summary Stats
   const totalHours = calculateTotalHours(filteredData);
-  const topCategory = [...chartData].sort((a, b) => b.value - a.value)[0]?.name || "N/A";
+  const topCategory = [...categorySummaryData].sort((a, b) => b.value - a.value)[0]?.name || "N/A";
   const recordCount = filteredData.length;
 
   return (
@@ -523,26 +585,14 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
       onPrint={handlePrint}
       chartView={
         <div className="h-[400px] flex items-center justify-center p-4 bg-card rounded-xl border border-border/50">
-          {chartData.length > 0 ? (
+          {filteredData.length > 0 && sortedCategories.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={chartData}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={true}
-                  label={({ name, percent, value }) => `${name}: ${value} Records`}
-                  outerRadius={120}
-                  innerRadius={60}
-                  paddingAngle={5}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
+              <BarChart data={groupChartData} margin={{ top: 16, right: 24, left: 8, bottom: 16 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="name" />
+                <YAxis />
                 <RechartsTooltip
+                  formatter={(value: number, name: string) => [`${Number(value).toFixed(2)} Hrs`, name]}
                   contentStyle={{
                     backgroundColor: 'hsl(var(--card))',
                     border: '1px solid hsl(var(--border))',
@@ -551,7 +601,16 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
                   }}
                 />
                 <Legend verticalAlign="bottom" height={36} />
-              </PieChart>
+                {sortedCategories.map((category, index) => (
+                  <Bar
+                    key={category}
+                    dataKey={category}
+                    stackId="hours"
+                    fill={COLORS[index % COLORS.length]}
+                    name={category}
+                  />
+                ))}
+              </BarChart>
             </ResponsiveContainer>
           ) : (
             <div className="text-muted-foreground flex flex-col items-center">
@@ -580,97 +639,93 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
               }
             `}} />
           </div>
-          {(() => {
-            // Define positions for categories (handling typos and legacy data)
-            const getCategoryPos = (cat: string) => {
-              const lower = cat.toLowerCase();
-              if (lower.includes('knotting')) return 0;
-              if (lower.includes('gatting') || lower.includes('gaitting')) return 1;
-              if (lower.includes('reed')) return 2;
-              if (lower.includes('electr') || lower.includes('elecr')) return 3; // Handles "Elecricals" typo
-              if (lower.includes('maint') || lower === 'general') return 4;
-              return 5;
-            };
+          {groupedTableData.map(group => (
+            <div key={group.key} className="space-y-4">
+              <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-2">
+                <div className="flex items-center gap-2">
+                  <div className="h-5 w-1.5 bg-primary rounded-full print:hidden" />
+                  <h2 className="text-xl font-bold text-foreground print:text-sm print:font-bold print:uppercase print-text">
+                    {group.groupName} — {group.loomCountLabel}
+                  </h2>
+                </div>
+                <span className="text-sm text-muted-foreground print:hidden">
+                  {group.records.length} Records
+                </span>
+              </div>
 
-            const categories = Array.from(new Set(filteredData.map(d => d.category)));
-            
-            // Custom sort function
-            const sortedCategories = categories.sort((a, b) => {
-              const posA = getCategoryPos(a);
-              const posB = getCategoryPos(b);
-              
-              if (posA !== posB) return posA - posB;
-              return a.localeCompare(b);
-            });
+              {group.categories.map(({ category, records }) => {
+                const catTotalHours = calculateTotalHours(records);
 
-            return sortedCategories.map(cat => {
-              const catData = filteredData.filter(d => d.category === cat);
-              const catTotalHours = calculateTotalHours(catData);
+                return (
+                  <div key={`${group.key}-${category}`} className="space-y-4">
+                    <div className="flex items-center gap-2">
+                      <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
+                      <h3 className="text-lg font-bold text-foreground print:text-xs print:font-bold print:uppercase print:mb-1 print-text mt-2">
+                        {category}
+                      </h3>
+                      <span className="text-sm text-muted-foreground ml-2 print:hidden">
+                        ({records.length} Records)
+                      </span>
+                    </div>
 
-              return (
-                <div key={cat} className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <div className="h-4 w-1 bg-primary rounded-full print:hidden" />
-                    <h3 className="text-lg font-bold text-foreground print:text-xs print:font-bold print:uppercase print:mb-1 print-text mt-2">
-                      {cat}
-                    </h3>
-                    <span className="text-sm text-muted-foreground ml-2 print:hidden">
-                      ({catData.length} Records)
-                    </span>
-                  </div>
-
-                  {/* Web View Table */}
-                  <div className="print:hidden space-y-2">
-                    <DataTable
-                      columns={columns}
-                      data={catData}
-                      keyField="id"
-                      pageSize={50}
-                    />
-                    <div className="flex justify-end pr-4 py-2 bg-muted/20 rounded-lg border border-border/50">
-                      <div className="flex items-center gap-4">
-                        <span className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Total {cat} Hours:</span>
-                        <span className="text-lg font-bold font-mono text-blue-600">{catTotalHours.toFixed(2)} <span className="text-xs font-normal text-muted-foreground">Hrs</span></span>
+                    <div className="print:hidden space-y-2">
+                      <DataTable
+                        columns={columns}
+                        data={records}
+                        keyField="id"
+                        pageSize={50}
+                      />
+                      <div className="flex justify-end pr-4 py-2 bg-muted/20 rounded-lg border border-border/50">
+                        <div className="flex items-center gap-4">
+                          <span className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Total {category} Hours:</span>
+                          <span className="text-lg font-bold font-mono text-blue-600">{catTotalHours.toFixed(2)} <span className="text-xs font-normal text-muted-foreground">Hrs</span></span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Print View Table */}
-                  <div className="hidden print:block">
-                    <table className="print-table print-text">
-                      <thead>
-                        <tr className="bg-gray-100 font-bold uppercase">
-                          <th className="text-left w-24">Date</th>
-                          <th className="text-center w-16">Shift</th>
-                          <th className="text-center w-24">Loom</th>
-                          <th className="text-right w-24">Time (Hrs)</th>
-                          <th className="text-left">Remarks</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {catData.map((row) => (
-                          <tr key={row.id}>
-                            <td>{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
-                            <td className="text-center">{row.shift}</td>
-                            <td className="text-center">{row.loomNo}</td>
-                            <td className="text-right">{row.timeHours.toFixed(2)}</td>
-                            <td>{row.remarks}</td>
+                    <div className="hidden print:block">
+                      <table className="print-table print-text">
+                        <thead>
+                          <tr className="bg-gray-100 font-bold uppercase">
+                            <th className="text-left w-24">Date</th>
+                            <th className="text-center w-16">Shift</th>
+                            <th className="text-center w-24">Loom</th>
+                            <th className="text-right w-24">Time (Hrs)</th>
+                            <th className="text-left">Remarks</th>
                           </tr>
-                        ))}
-                      </tbody>
-                      <tfoot>
-                        <tr className="bg-gray-100 font-bold">
-                          <td colSpan={3} className="text-right uppercase">Total Hours:</td>
-                          <td className="text-right bg-yellow-100">{catTotalHours.toFixed(2)}</td>
-                          <td></td>
-                        </tr>
-                      </tfoot>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {records.map((row) => (
+                            <tr key={row.id}>
+                              <td>{format(new Date(row.date.includes('T') ? row.date : `${row.date}T00:00:00`), 'dd-MMM-yy')}</td>
+                              <td className="text-center">{row.shift}</td>
+                              <td className="text-center">{row.loomNo}</td>
+                              <td className="text-right">{row.timeHours.toFixed(2)}</td>
+                              <td>{row.remarks}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr className="bg-gray-100 font-bold">
+                            <td colSpan={3} className="text-right uppercase">Total Hours:</td>
+                            <td className="text-right bg-yellow-100">{catTotalHours.toFixed(2)}</td>
+                            <td></td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
                   </div>
+                );
+              })}
+
+              <div className="flex justify-end pr-4 py-3 bg-primary/5 rounded-lg border border-primary/20">
+                <div className="flex items-center gap-4">
+                  <span className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Total {group.groupName} Hours:</span>
+                  <span className="text-xl font-bold font-mono text-primary">{group.totalHours.toFixed(2)} <span className="text-xs font-normal text-muted-foreground">Hrs</span></span>
                 </div>
-              );
-            });
-          })()}
+              </div>
+            </div>
+          ))}
           {filteredData.length === 0 && (
             <div className="text-center p-8 text-muted-foreground border rounded-lg border-dashed">
               No data to display in table
