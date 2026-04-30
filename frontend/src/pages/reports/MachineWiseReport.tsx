@@ -336,6 +336,39 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
     })).sort((a, b) => b.Production - a.Production);
   }, [filteredData]);
 
+  const sizingChartData = useMemo(() => {
+    return filteredData
+      .filter(d => d.machineName.toLowerCase().includes('sizing'))
+      .map(item => ({
+        name: item.machineName,
+        Production: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
+      }))
+      .sort((a, b) => b.Production - a.Production);
+  }, [filteredData]);
+
+  const warpingChartData = useMemo(() => {
+    return filteredData
+      .filter(d => d.machineName.toLowerCase().includes('warping'))
+      .map(item => ({
+        name: item.machineName,
+        Production: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
+      }))
+      .sort((a, b) => b.Production - a.Production);
+  }, [filteredData]);
+
+  const othersChartData = useMemo(() => {
+    return filteredData
+      .filter(d => {
+        const machineName = d.machineName.toLowerCase();
+        return !machineName.includes('sizing') && !machineName.includes('warping');
+      })
+      .map(item => ({
+        name: item.machineName,
+        Production: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
+      }))
+      .sort((a, b) => b.Production - a.Production);
+  }, [filteredData]);
+
   const columns = [
     { key: 'machineName' as const, header: 'Machine Name', sortable: true },
     { key: 'shiftA' as const, header: 'Shift A', align: 'right' as const, render: (v: unknown) => (v as number)?.toLocaleString() },
@@ -368,16 +401,13 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
   const highestProd = filteredData.length > 0 ? Math.max(...filteredData.map(d => d.totalProduction || ((d.shiftA || 0) + (d.shiftB || 0) + (d.shiftC || 0)))) : 0;
   const avgProd = filteredData.length > 0 ? totalProduction / filteredData.length : 0;
 
-  return (
-    <ReportContainer
-      title="Sizing & Warping Production"
-      description={`Production details per machine • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
-      onExport={handleExport}
-      onPrint={handlePrint}
-      chartView={
-        <div className="h-[450px] p-4 bg-card rounded-xl border border-border/50">
+  const renderMachineChart = (title: string, data: { name: string; Production: number }[], barColor: string) => (
+    <div className="bg-card rounded-xl border border-border/50 p-4">
+      <h3 className="text-lg font-semibold text-foreground mb-4">{title}</h3>
+      <div className="h-[350px]">
+        {data.length > 0 ? (
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
+            <BarChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
               <XAxis
                 dataKey="name"
@@ -403,11 +433,31 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
                 cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
                 formatter={(value: number) => [value.toLocaleString(), 'Production']}
               />
-              <Bar dataKey="Production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={Math.max(10, 300 / (chartData.length || 1))} >
+              <Bar dataKey="Production" fill={barColor} radius={[4, 4, 0, 0]} barSize={Math.max(10, 300 / (data.length || 1))}>
                 <LabelList dataKey="Production" position="top" fontSize={10} formatter={(v: number) => v > 0 ? v.toLocaleString() : ''} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+        ) : (
+          <div className="h-full flex items-center justify-center text-muted-foreground border border-dashed rounded-lg">
+            No data available
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <ReportContainer
+      title="Sizing & Warping Production"
+      description={`Production details per machine • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
+      onExport={handleExport}
+      onPrint={handlePrint}
+      chartView={
+        <div className="space-y-6">
+          {renderMachineChart('Warping Machines', warpingChartData, 'hsl(var(--primary))')}
+          {renderMachineChart('Sizing Machines', sizingChartData, '#10b981')}
+          {othersChartData.length > 0 && renderMachineChart('Others', othersChartData, 'hsl(var(--muted-foreground))')}
         </div>
       }
       tableView={
