@@ -143,7 +143,7 @@ namespace PeeVee.API.DTOs
     public class CountLoomDetailDto
     {
         public int Id { get; set; }
-        public string LoomNo { get; set; } = null!;
+        public string LoomNo { get; set; } = "";
         public string SortNo { get; set; } = "";
         public string GroupKey { get; set; } = "";
         public string Description { get; set; } = "";
@@ -154,6 +154,9 @@ namespace PeeVee.API.DTOs
         public string Value3 { get; set; } = "";
         public string Value3Label { get; set; } = "";
         public string Extra { get; set; } = "";
+        public string WeftMaterial { get; set; } = "";
+        public string WeftYarnType { get; set; } = "";
+        public string WeftBlend { get; set; } = "";
     }
 
     // ─────────────────────────────────────────────

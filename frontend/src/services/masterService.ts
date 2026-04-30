@@ -101,6 +101,13 @@ export const bulkCreateShiftMasters = async (data: ShiftMaster[]) => {
     return await response.json();
 };
 
+// --- Loom Groups ---
+export const getLoomGroups = async () => {
+    const response = await api.get('/api/LoomGroups');
+    if (!response.ok) throw new Error("Failed to fetch loom groups");
+    return await response.json();
+};
+
 // --- Production ---
 export const uploadProductionData = async (data: any[]) => {
     const response = await api.post('/api/Production/upload', data);

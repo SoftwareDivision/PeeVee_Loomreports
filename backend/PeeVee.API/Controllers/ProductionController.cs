@@ -205,6 +205,9 @@ namespace PeeVee.API.Controllers
                     await _context.DailyProduction.AddRangeAsync(group.ToList());
                 }
 
+                // Create Snapshots for historical accuracy
+                await CreateSortSnapshots(productions, sortMasterLookup);
+
                 await _context.SaveChangesAsync();
                 
                 await transaction.CommitAsync();
@@ -343,6 +346,9 @@ namespace PeeVee.API.Controllers
                     await _context.DailyProduction.AddRangeAsync(group.ToList());
                 }
 
+                // Create Snapshots for historical accuracy
+                await CreateSortSnapshots(allProductions, sortMasterLookup);
+
                 await _context.SaveChangesAsync();
                 
                 await transaction.CommitAsync();
@@ -471,6 +477,74 @@ namespace PeeVee.API.Controllers
         }
 
         // DELETE: api/Production/{id}
+
+        private async Task CreateSortSnapshots(IEnumerable<DailyProduction> productions, Dictionary<string, SortMaster> sortLookup)
+        {
+            var snapshots = new List<SortAssignmentSnapshot>();
+            foreach (var prod in productions)
+            {
+                if (string.IsNullOrWhiteSpace(prod.SortNo) || !sortLookup.TryGetValue(prod.SortNo.Trim(), out var sm))
+                    continue;
+
+                snapshots.Add(new SortAssignmentSnapshot
+                {
+                    ProductionDate = prod.ProductionDate,
+                    ShiftName = prod.ShiftName,
+                    LoomNo = prod.LoomNo,
+                    SortNo = prod.SortNo,
+                    // Technical Details from SortMaster
+                    WarpCount1 = sm.WarpCount1,
+                    WarpYarnType1 = sm.WarpYarnType1,
+                    WarpMaterial1 = sm.WarpMaterial1,
+                    WarpBlendPer1 = sm.WarpBlendPer1,
+                    WarpCount2 = sm.WarpCount2,
+                    WarpYarnType2 = sm.WarpYarnType2,
+                    WarpMaterial2 = sm.WarpMaterial2,
+                    WarpBlendPer2 = sm.WarpBlendPer2,
+                    WeftCount1 = sm.WeftCount1,
+                    WeftYarnType1 = sm.WeftYarnType1,
+                    WeftMaterial1 = sm.WeftMaterial1,
+                    WeftBlendPer1 = sm.WeftBlendPer1,
+                    WeftCount2 = sm.WeftCount2,
+                    WeftYarnType2 = sm.WeftYarnType2,
+                    WeftMaterial2 = sm.WeftMaterial2,
+                    WeftBlendPer2 = sm.WeftBlendPer2,
+                    WeftCount3 = sm.WeftCount3,
+                    WeftYarnType3 = sm.WeftYarnType3,
+                    WeftMaterial3 = sm.WeftMaterial3,
+                    WeftBlendPer3 = sm.WeftBlendPer3,
+                    EndsInch1 = sm.EndsInch1,
+                    EndsInch2 = sm.EndsInch2,
+                    ReedCount = sm.ReedCount,
+                    NoOfEndsDent = sm.NoOfEndsDent,
+                    PicksInch1 = sm.PicksInch1,
+                    PicksInch2 = sm.PicksInch2,
+                    PicksInch3 = sm.PicksInch3,
+                    ReedSpace = sm.ReedSpace,
+                    Weave = sm.Weave,
+                    Direction = sm.Direction,
+                    UnsizedGlm = sm.UnsizedGlm,
+                    UnsizedGsm = sm.UnsizedGsm,
+                    HsnCode = sm.HsnCode,
+                    Remarks = sm.Remarks
+                });
+            }
+
+            if (snapshots.Any())
+            {
+                // Clear existing snapshots for the same Date/Shift to prevent unique constraint violation
+                var groups = snapshots.GroupBy(s => new { s.ProductionDate, s.ShiftName }).ToList();
+                foreach (var g in groups)
+                {
+                    var existing = await _context.SortAssignmentSnapshots
+                        .Where(s => s.ProductionDate == g.Key.ProductionDate && s.ShiftName == g.Key.ShiftName)
+                        .ToListAsync();
+                    if (existing.Any()) _context.SortAssignmentSnapshots.RemoveRange(existing);
+                }
+                
+                await _context.SortAssignmentSnapshots.AddRangeAsync(snapshots);
+            }
+        }
 
         private bool ProductionExists(int id)
         {

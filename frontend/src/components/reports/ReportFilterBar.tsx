@@ -54,6 +54,12 @@ interface ReportFilterBarProps {
     showShed?: boolean;
     availableSheds?: string[];
 
+    // Loom Group Filter
+    groupId?: number;
+    onGroupIdChange?: (groupId: number | undefined) => void;
+    showGroup?: boolean;
+    availableGroups?: { groupId: number, groupName: string }[];
+
     // Extra custom filters
     extraFilters?: React.ReactNode;
 }
@@ -83,6 +89,10 @@ export function ReportFilterBar({
     onShedsChange,
     showShed = false,
     availableSheds = [],
+    groupId,
+    onGroupIdChange,
+    showGroup = false,
+    availableGroups = [],
     extraFilters,
     className,
 }: ReportFilterBarProps & { className?: string }) {
@@ -289,6 +299,26 @@ export function ReportFilterBar({
                         </ScrollArea>
                     </PopoverContent>
                 </Popover>
+            )}
+
+            {/* Loom Group Selector */}
+            {showGroup && onGroupIdChange && (
+                <Select 
+                    value={groupId?.toString() || 'All'} 
+                    onValueChange={(v) => onGroupIdChange(v === 'All' ? undefined : parseInt(v))}
+                >
+                    <SelectTrigger className="w-[160px] h-9">
+                        <SelectValue placeholder="All Groups" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="All">All Groups</SelectItem>
+                        {availableGroups.map(g => (
+                            <SelectItem key={g.groupId} value={g.groupId.toString()}>
+                                {g.groupName}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
             )}
 
             {/* Extra Filters */}
