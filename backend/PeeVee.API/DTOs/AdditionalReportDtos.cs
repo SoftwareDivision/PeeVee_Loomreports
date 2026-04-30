@@ -10,10 +10,14 @@ namespace PeeVee.API.DTOs
         public List<ReedSpaceSummaryDto> SummaryOverall { get; set; } = new();
         public List<ReedSpaceSummaryDto> SummaryBelow74 { get; set; } = new();
         public List<ReedSpaceRangeDto> Ranges { get; set; } = new();
+        public List<LoomGroupReedSpaceDto> GroupDistribution { get; set; } = new();
         
         public decimal GrandAvgReedSpace { get; set; }
         public decimal GrandAvgWidth { get; set; }
         public int TotalLoomCount { get; set; }
+        public int TotalRunningLooms { get; set; }
+        public decimal TotalProduction { get; set; }
+        public decimal OverallEfficiency { get; set; }
 
         // Legacy/Table Data (kept for drill-down if needed, but primary focus is Summaries)
         public List<ReedSpaceLoomDto> AllLooms { get; set; } = new(); 
@@ -26,6 +30,20 @@ namespace PeeVee.API.DTOs
         public string LoomNos { get; set; } = ""; // Compact list like "L101, L102"
         public string RunningLoomNos { get; set; } = ""; // Only running ones
         public int Count { get; set; }
+        public int RunningCount { get; set; }
+        public decimal TotalProduction { get; set; }
+        public decimal AverageEfficiency { get; set; }
+    }
+
+    public class LoomGroupReedSpaceDto
+    {
+        public string GroupName { get; set; } = "";
+        public List<ReedSpaceSummaryDto> Distribution { get; set; } = new();
+        public int TotalLooms { get; set; }
+        public int TotalRunning { get; set; }
+        public decimal AvgReedSpace { get; set; }
+        public decimal TotalProduction { get; set; }
+        public decimal AvgEfficiency { get; set; }
     }
 
     public class ReedSpaceLoomDto

@@ -18,9 +18,10 @@ interface DataTableProps<T> {
   keyField?: keyof T;
   pageSize?: number;
   className?: string;
+  renderFooter?: () => React.ReactNode;
 }
 
-export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSize = 10, className }: DataTableProps<T>) {
+export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSize = 10, className, renderFooter }: DataTableProps<T>) {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(defaultPageSize);
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -144,6 +145,11 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
               </tr>
             )}
           </tbody>
+          {renderFooter && (
+            <tfoot className="border-t-2 border-border/60 bg-muted/20 font-bold">
+              {renderFooter()}
+            </tfoot>
+          )}
         </table>
       </div>
 
@@ -197,6 +203,11 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
               </tr>
             )}
           </tbody>
+          {renderFooter && (
+            <tfoot className="border-t-2 border-black font-bold bg-gray-100">
+              {renderFooter()}
+            </tfoot>
+          )}
         </table>
       </div>
 

@@ -1873,40 +1873,55 @@ namespace PeeVee.API.Controllers
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         [HttpGet("reed-space")]
         [PeeVee.API.Attributes.PagePermission("Reed Space Reports")]
-        public async Task<ActionResult<ReedSpaceReportDto>> GetReedSpaceReport(DateTime? date = null, DateTime? startDate = null, DateTime? endDate = null)
+        public async Task<ActionResult<ReedSpaceReportDto>> GetReedSpaceReport(DateTime? date = null, DateTime? startDate = null, DateTime? endDate = null, string? shift = null)
         {
             var looms = await _context.LoomMaster.ToListAsync();
             var sorts = await _context.SortMaster.ToListAsync();
             var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
+            var groups = await _context.LoomGroups.ToListAsync();
 
             // Determine target date range
             var targetEnd = endDate ?? date ?? DateTime.UtcNow;
             var targetEndOnly = DateOnly.FromDateTime(targetEnd);
             var targetStartOnly = startDate != null ? DateOnly.FromDateTime(startDate.Value) : (date != null ? DateOnly.FromDateTime(date.Value) : (DateOnly?)null);
 
-            // Get active loom numbers from production data
-            var runningQuery = _context.DailyProduction.AsQueryable();
+            // 1. Fetch production metrics (Server-side aggregation)
+            var prodMetricsQuery = _context.DailyProduction.AsQueryable();
             if (targetStartOnly.HasValue)
-            {
-                // Range or specific date
-                runningQuery = runningQuery.Where(p => p.ProductionDate >= targetStartOnly.Value && p.ProductionDate <= targetEndOnly);
-            }
+                prodMetricsQuery = prodMetricsQuery.Where(p => p.ProductionDate >= targetStartOnly.Value && p.ProductionDate <= targetEndOnly);
             else
-            {
-                // Current status (last 7 days)
-                var recentDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-7));
-                runningQuery = runningQuery.Where(p => p.ProductionDate >= recentDate);
-            }
+                prodMetricsQuery = prodMetricsQuery.Where(p => p.ProductionDate >= targetEndOnly.AddDays(-7) && p.ProductionDate <= targetEndOnly);
 
-            var activeLooms = await runningQuery
-                .Select(p => p.LoomNo)
-                .Distinct()
+            if (!string.IsNullOrEmpty(shift) && shift != "All")
+                prodMetricsQuery = prodMetricsQuery.Where(p => p.ShiftName == shift);
+
+            var prodMetricsList = await prodMetricsQuery
+                .GroupBy(p => p.LoomNo)
+                .Select(g => new {
+                    LoomNo = g.Key,
+                    Production = g.Sum(p => p.ProductionMeters ?? 0),
+                    AvgEfficiency = g.Any(p => (p.Efficiency ?? 0) > 0) ? g.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0m
+                })
                 .ToListAsync();
-            var activeLoomSet = new HashSet<string>(activeLooms);
+            
+            var prodByLoom = prodMetricsList.ToDictionary(x => x.LoomNo, x => new { x.Production, x.AvgEfficiency });
 
-            // Get current sort assignments up to targetEnd
-            var loomSorts = await _context.DailyProduction
-                .Where(p => p.ProductionDate <= targetEndOnly)
+            // 2. Fetch active looms for the target date
+            var activeLoomsQuery = _context.DailyProduction.Where(p => p.ProductionDate == targetEndOnly);
+            if (!string.IsNullOrEmpty(shift) && shift != "All")
+                activeLoomsQuery = activeLoomsQuery.Where(p => p.ShiftName == shift);
+
+            var activeLoomSet = (await activeLoomsQuery.Select(p => p.LoomNo).Distinct().ToListAsync()).ToHashSet();
+
+            // 3. Get most recent sort assignments (Limit lookback to 90 days for performance)
+            var sortLookbackDate = targetEndOnly.AddDays(-90);
+            var sortQuery = _context.DailyProduction
+                .Where(p => p.ProductionDate >= sortLookbackDate && p.ProductionDate <= targetEndOnly);
+            
+            if (!string.IsNullOrEmpty(shift) && shift != "All")
+                sortQuery = sortQuery.Where(p => p.ShiftName == shift);
+
+            var loomSorts = await sortQuery
                 .GroupBy(p => p.LoomNo)
                 .Select(g => new { LoomNo = g.Key, SortNo = g.OrderByDescending(p => p.ProductionDate).First().SortNo })
                 .ToListAsync();
@@ -1950,59 +1965,46 @@ namespace PeeVee.API.Controllers
                 result.AllLooms.Add(dto);
             }
 
+            ReedSpaceSummaryDto MapToSummary(decimal reedSpace, IEnumerable<ReedSpaceLoomDto> groupLooms)
+            {
+                var lList = groupLooms.ToList();
+                var prodMetrics = lList.Select(l => prodByLoom.ContainsKey(l.LoomNo) ? prodByLoom[l.LoomNo] : null).Where(m => m != null).ToList();
+                
+                return new ReedSpaceSummaryDto {
+                    ReedSpace = reedSpace,
+                    LoomWidth = string.Join(", ", lList.Select(x => x.WidthInch).Distinct().OrderBy(x => x).Select(x => x.ToString("0") + " cm")),
+                    LoomNos = string.Join(", ", lList.OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
+                    RunningLoomNos = string.Join(", ", lList.Where(x => x.Status == "Running").OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
+                    Count = lList.Count,
+                    RunningCount = lList.Count(x => x.Status == "Running"),
+                    TotalProduction = Math.Round(prodMetrics.Sum(m => m!.Production), 2),
+                    AverageEfficiency = prodMetrics.Any(m => m!.AvgEfficiency > 0) ? Math.Round(prodMetrics.Where(m => m!.AvgEfficiency > 0).Average(m => m!.AvgEfficiency), 2) : 0m
+                };
+            }
+
             // Classification by Loom Width
-            // 190 cm machines (Standard raw width around 190)
-            var summary190 = loomsData
+            result.Summary190cm = loomsData
                 .Where(l => l.WidthInch > 0 && l.WidthInch <= 200)
                 .GroupBy(l => l.ReedSpace)
                 .OrderBy(g => g.Key)
-                .Select(g => new ReedSpaceSummaryDto {
-                    ReedSpace = g.Key,
-                    LoomWidth = string.Join(", ", g.Select(x => x.WidthInch).Distinct().OrderBy(x => x).Select(x => x.ToString("0") + " cm")),
-                    LoomNos = string.Join(", ", g.OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
-                    RunningLoomNos = string.Join(", ", g.Where(x => x.Status == "Running").OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
-                    Count = g.Count()
-                }).ToList();
-            result.Summary190cm = summary190;
+                .Select(g => MapToSummary(g.Key, g)).ToList();
 
-            // 210 cm machines (Standard raw width around 210)
-            var summary210 = loomsData
+            result.Summary210cm = loomsData
                 .Where(l => l.WidthInch > 200)
                 .GroupBy(l => l.ReedSpace)
                 .OrderBy(g => g.Key)
-                .Select(g => new ReedSpaceSummaryDto {
-                    ReedSpace = g.Key,
-                    LoomWidth = string.Join(", ", g.Select(x => x.WidthInch).Distinct().OrderBy(x => x).Select(x => x.ToString("0") + " cm")),
-                    LoomNos = string.Join(", ", g.OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
-                    RunningLoomNos = string.Join(", ", g.Where(x => x.Status == "Running").OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
-                    Count = g.Count()
-                }).ToList();
-            result.Summary210cm = summary210;
+                .Select(g => MapToSummary(g.Key, g)).ToList();
 
-            var summaryOverall = loomsData
+            result.SummaryOverall = loomsData
                 .GroupBy(l => l.ReedSpace)
                 .OrderBy(g => g.Key)
-                .Select(g => new ReedSpaceSummaryDto {
-                    ReedSpace = g.Key,
-                    LoomWidth = string.Join(", ", g.Select(x => x.WidthInch).Distinct().OrderBy(x => x).Select(x => x.ToString("0") + " cm")),
-                    LoomNos = string.Join(", ", g.OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
-                    RunningLoomNos = string.Join(", ", g.Where(x => x.Status == "Running").OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
-                    Count = g.Count()
-                }).ToList();
-            result.SummaryOverall = summaryOverall;
+                .Select(g => MapToSummary(g.Key, g)).ToList();
 
-            // Special Condition: Below 74.5" (210 cm machines only)
             result.SummaryBelow74 = loomsData
                 .Where(l => l.WidthInch > 200 && l.ReedSpace < 74.5m)
                 .GroupBy(l => l.ReedSpace)
                 .OrderBy(g => g.Key)
-                .Select(g => new ReedSpaceSummaryDto {
-                    ReedSpace = g.Key,
-                    LoomWidth = string.Join(", ", g.Select(x => x.WidthInch).Distinct().OrderBy(x => x).Select(x => x.ToString("0") + " cm")),
-                    LoomNos = string.Join(", ", g.OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
-                    RunningLoomNos = string.Join(", ", g.Where(x => x.Status == "Running").OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
-                    Count = g.Count()
-                }).ToList();
+                .Select(g => MapToSummary(g.Key, g)).ToList();
 
             // Range Summary
             var ranges = new[] {
@@ -2025,11 +2027,40 @@ namespace PeeVee.API.Controllers
                     LoomNos = string.Join(", ", inRange.OrderBy(x => x.LoomNo).Select(x => x.LoomNo)),
                     LoomCount = inRange.Count,
                     RunningCount = inRange.Count(l => l.Status == "Running"),
+                    AvgReedSpace = inRange.Any() ? Math.Round(inRange.Average(l => l.ReedSpace), 2) : 0m
                 });
             }
 
-            // Grand Averages
+            // Loom Group Distribution
+            foreach (var group in groups)
+            {
+                var gLoomNos = ParseLoomRanges(group.LoomRanges);
+                var gLooms = loomsData.Where(l => int.TryParse(l.LoomNo, out int lNo) && gLoomNos.Contains(lNo)).ToList();
+                if (!gLooms.Any()) continue;
+
+                var dist = gLooms.GroupBy(l => l.ReedSpace)
+                    .OrderBy(g => g.Key)
+                    .Select(g => MapToSummary(g.Key, g)).ToList();
+
+                result.GroupDistribution.Add(new LoomGroupReedSpaceDto {
+                    GroupName = group.GroupName,
+                    Distribution = dist,
+                    TotalLooms = gLooms.Count,
+                    TotalRunning = gLooms.Count(l => l.Status == "Running"),
+                    AvgReedSpace = gLooms.Any() ? Math.Round(gLooms.Average(l => l.ReedSpace), 2) : 0m,
+                    TotalProduction = Math.Round(dist.Sum(d => d.TotalProduction), 2),
+                    AvgEfficiency = dist.Any(d => d.AverageEfficiency > 0) ? Math.Round(dist.Where(d => d.AverageEfficiency > 0).Average(d => d.AverageEfficiency), 2) : 0m
+                });
+            }
+
+            // Grand Averages & Totals
             result.TotalLoomCount = loomsData.Count;
+            result.TotalRunningLooms = loomsData.Count(l => l.Status == "Running");
+            result.TotalProduction = Math.Round(result.SummaryOverall.Sum(s => s.TotalProduction), 2);
+            result.OverallEfficiency = result.SummaryOverall.Any(s => s.AverageEfficiency > 0) 
+                ? Math.Round(result.SummaryOverall.Where(s => s.AverageEfficiency > 0).Average(s => s.AverageEfficiency), 2) 
+                : 0m;
+
             result.GrandAvgReedSpace = loomsData.Any(l => l.ReedSpace > 0) 
                 ? Math.Round(loomsData.Where(l => l.ReedSpace > 0).Average(l => l.ReedSpace), 2) 
                 : 0m;
@@ -2039,6 +2070,7 @@ namespace PeeVee.API.Controllers
 
             return Ok(result);
         }
+
 
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //  8. Shed-wise Summary Report
