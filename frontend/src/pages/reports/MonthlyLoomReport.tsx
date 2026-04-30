@@ -35,6 +35,7 @@ import { ReportProps } from '@/types/reports';
 export default function MonthlyLoomReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<MonthlyLoomReportData[]>([]);
   const [days, setDays] = useState<string[]>([]);
+  const [loomGroups, setLoomGroups] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +65,22 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
   useEffect(() => {
     fetchData();
   }, [date, filterMode, dateRange, shift]);
+
+  useEffect(() => {
+    const fetchLoomGroups = async () => {
+      try {
+        const res = await api.get('/api/LoomGroups');
+        if (!res.ok) throw new Error('Failed to fetch loom groups');
+        const json = await res.json();
+        setLoomGroups(Array.isArray(json) ? json : []);
+      } catch (err) {
+        console.error(err);
+        setLoomGroups([]);
+      }
+    };
+
+    fetchLoomGroups();
+  }, []);
 
   const fetchData = async () => {
     setLoading(true);
@@ -121,6 +138,89 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
     }
     return [...result].sort((a, b) => a.loomNo - b.loomNo);
   }, [data, searchTerm]);
+
+  const getGroupForLoom = (loomNo: number) => {
+    for (const group of loomGroups) {
+      const parts = (group.loomRanges || '').split(',');
+      for (const part of parts) {
+        if (part.includes('-')) {
+          const bounds = part.split('-');
+          if (bounds.length === 2) {
+            const start = parseInt(bounds[0], 10);
+            const end = parseInt(bounds[1], 10);
+            if (!isNaN(start) && !isNaN(end) && loomNo >= start && loomNo <= end) {
+              return group;
+            }
+          }
+        } else {
+          const value = parseInt(part, 10);
+          if (!isNaN(value) && loomNo === value) {
+            return group;
+          }
+        }
+      }
+    }
+
+    return null;
+  };
+
+  const getLoomsInGroup = (loomRangesStr: string) => {
+    let count = 0;
+    if (!loomRangesStr) return count;
+
+    loomRangesStr.split(',').forEach((part: string) => {
+      if (part.includes('-')) {
+        const bounds = part.split('-');
+        if (bounds.length === 2) {
+          const start = parseInt(bounds[0], 10);
+          const end = parseInt(bounds[1], 10);
+          if (!isNaN(start) && !isNaN(end)) count += (end - start + 1);
+        }
+      } else {
+        const value = parseInt(part, 10);
+        if (!isNaN(value)) count += 1;
+      }
+    });
+
+    return count;
+  };
+
+  const groupedListData = useMemo(() => {
+    const orderedGroups = [...loomGroups].sort((a, b) => {
+      const aId = Number(a.groupId);
+      const bId = Number(b.groupId);
+
+      if (!Number.isNaN(aId) && !Number.isNaN(bId)) return aId - bId;
+      return String(a.groupId).localeCompare(String(b.groupId), undefined, { numeric: true });
+    });
+
+    const sections = orderedGroups.map(group => {
+      const rows = filteredData.filter(item => getGroupForLoom(item.loomNo)?.groupId === group.groupId);
+      return {
+        key: String(group.groupId),
+        title: group.groupName || `G${group.groupId}`,
+        loomCount: getLoomsInGroup(group.loomRanges),
+        rows,
+        totalProduction: rows.reduce((acc, curr) => acc + (curr.totalProduction || 0), 0),
+        avgEfficiency: rows.length > 0 ? rows.reduce((acc, curr) => acc + curr.averageEfficiency, 0) / rows.length : 0
+      };
+    });
+
+    const unassignedRows = filteredData.filter(item => getGroupForLoom(item.loomNo) === null);
+
+    if (unassignedRows.length > 0) {
+      sections.push({
+        key: 'unassigned',
+        title: 'Unassigned',
+        loomCount: unassignedRows.length,
+        rows: unassignedRows,
+        totalProduction: unassignedRows.reduce((acc, curr) => acc + (curr.totalProduction || 0), 0),
+        avgEfficiency: unassignedRows.reduce((acc, curr) => acc + curr.averageEfficiency, 0) / unassignedRows.length
+      });
+    }
+
+    return sections;
+  }, [filteredData, loomGroups]);
 
   const handleExport = () => {
     if (!filteredData.length) return;
@@ -302,12 +402,49 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
 
           <div className="print:hidden">
             {viewType === 'list' ? (
-              <DataTable
-                data={filteredData}
-                columns={columns}
-                pageSize={100}
-                keyField="loomNo"
-              />
+              <div className="space-y-6">
+                {groupedListData.map(group => (
+                  <div key={group.key} className="space-y-4">
+                    <div className="flex items-center gap-2">
+                      <div className="h-4 w-1 bg-primary rounded-full" />
+                      <h3 className="text-lg font-bold text-foreground">
+                        {group.title} — {group.loomCount} Looms
+                      </h3>
+                      <span className="text-sm text-muted-foreground">
+                        ({group.rows.length} shown)
+                      </span>
+                    </div>
+
+                    {group.rows.length > 0 ? (
+                      <>
+                        <DataTable
+                          data={group.rows}
+                          columns={columns}
+                          pageSize={100}
+                          keyField="loomNo"
+                        />
+                        <div className="p-4 bg-muted/30 rounded-xl flex justify-between items-center font-bold border border-border/50">
+                          <span className="text-muted-foreground uppercase tracking-wider text-xs">
+                            {group.title} Summary
+                          </span>
+                          <div className="flex items-center gap-6">
+                            <span className="text-sm text-foreground">
+                              Production: <span className="font-mono">{Math.round(group.totalProduction).toLocaleString()} Mtrs</span>
+                            </span>
+                            <span className="text-sm text-foreground">
+                              Avg Efficiency: <span className="font-mono">{formatEfficiency(group.avgEfficiency)}</span>
+                            </span>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="p-6 text-sm text-muted-foreground border border-dashed rounded-xl">
+                        No looms available in this group for the selected filters.
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             ) : (
               <div className="overflow-x-auto border rounded-xl shadow-sm print:hidden">
                 <table className="w-full text-[11px] border-collapse print:hidden">

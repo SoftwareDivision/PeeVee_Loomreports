@@ -151,8 +151,14 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
     .split(',')
     .map(frame => frame.trim())
     .filter(Boolean);
+  const initialLoomNoSelection = (searchParams.get('loomNos') || searchParams.get('loomNo') || '')
+    .split(',')
+    .map(loomNo => loomNo.trim())
+    .filter(Boolean);
   const [selectedFrames, setSelectedFrames] = useState<string[]>(initialFrameSelection);
-  const [loomNoFilter, setLoomNoFilter] = useState(searchParams.get('loomNo') || 'All');
+  const [frameSearch, setFrameSearch] = useState('');
+  const [selectedLoomNos, setSelectedLoomNos] = useState<string[]>(initialLoomNoSelection);
+  const [loomNoSearch, setLoomNoSearch] = useState('');
   const [sortFilter, setSortFilter] = useState(searchParams.get('sort') || '');
   const [availableFrames, setAvailableFrames] = useState<string[]>([]);
   const [availableLoomNos, setAvailableLoomNos] = useState<string[]>([]);
@@ -171,10 +177,18 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
     else newParams.delete('frames');
 
     newParams.delete('frame');
-    if (loomNoFilter && loomNoFilter !== 'All') newParams.set('loomNo', loomNoFilter); else newParams.delete('loomNo');
+    const shouldApplyLoomNoFilter =
+      selectedLoomNos.length > 0 &&
+      availableLoomNos.length > 0 &&
+      selectedLoomNos.length < availableLoomNos.length;
+
+    if (shouldApplyLoomNoFilter) newParams.set('loomNos', selectedLoomNos.join(','));
+    else newParams.delete('loomNos');
+
+    newParams.delete('loomNo');
     if (sortFilter) newParams.set('sort', sortFilter); else newParams.delete('sort');
     setSearchParams(newParams, { replace: true });
-  }, [selectedFrames, availableFrames, loomNoFilter, sortFilter]);
+  }, [selectedFrames, availableFrames, selectedLoomNos, availableLoomNos, sortFilter]);
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isDetentionOpen, setIsDetentionOpen] = useState(false);
@@ -196,13 +210,10 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
         const loomRes = await api.get('/api/LoomMaster');
         const loomJson = loomRes.ok ? await loomRes.json() : [];
         const loomNos = Array.isArray(loomJson)
-          ? Array.from(
-              new Set(
-                loomJson
-                  .map((item: { loomNo?: string }) => item.loomNo?.trim())
-                  .filter((loomNo: string | undefined): loomNo is string => !!loomNo)
-              )
-            ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+          ? loomJson
+              .map((l: any) => String(l.loomNo))
+              .filter(Boolean)
+              .sort((a: string, b: string) => parseInt(a, 10) - parseInt(b, 10))
           : [];
         const sortRes = await api.get('/api/SortMaster');
         const sortJson = sortRes.ok ? await sortRes.json() : [];
@@ -222,13 +233,14 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
 
         if (!filterOptionsInitialized) {
           setSelectedFrames(initialFrameSelection.length > 0 ? initialFrameSelection.filter(frame => frames.includes(frame)) : frames);
+          setSelectedLoomNos(initialLoomNoSelection.length > 0 ? initialLoomNoSelection.filter(loomNo => loomNos.includes(loomNo)) : loomNos);
           setFilterOptionsInitialized(true);
         } else {
           setSelectedFrames(current => current.filter(frame => frames.includes(frame)));
-        }
-
-        if (loomNoFilter !== 'All' && !loomNos.includes(loomNoFilter)) {
-          setLoomNoFilter('All');
+          setSelectedLoomNos(current => {
+            const validSelection = current.filter(loomNo => loomNos.includes(loomNo));
+            return validSelection.length > 0 ? validSelection : loomNos;
+          });
         }
         if (sortFilter && !sorts.includes(sortFilter)) {
           setSortFilter('');
@@ -258,6 +270,20 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
     if (selectedFrames.length === availableFrames.length) return 'All Frames';
     return `${selectedFrames.length} Frames Selected`;
   };
+
+  const toggleLoomNo = (loomNo: string) => {
+    setSelectedLoomNos(current =>
+      current.includes(loomNo)
+        ? current.filter(l => l !== loomNo)
+        : [...current, loomNo]
+    );
+  };
+
+  const getLoomNoFilterLabel = () => {
+    if (availableLoomNos.length === 0) return 'All Loom Nos';
+    if (selectedLoomNos.length === availableLoomNos.length) return 'All Loom Nos';
+    return `${selectedLoomNos.length} Looms Selected`;
+  };
   
   const fetchData = async () => {
     setLoading(true);
@@ -280,8 +306,10 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
       if (availableFrames.length > 0 && selectedFrames.length > 0 && selectedFrames.length < availableFrames.length) {
         params.set('frames', selectedFrames.join(','));
       }
-      if (loomNoFilter && loomNoFilter !== 'All') {
-        params.set('loomNo', loomNoFilter);
+      if (availableLoomNos.length > 0 &&
+          selectedLoomNos.length > 0 &&
+          selectedLoomNos.length < availableLoomNos.length) {
+        params.set('loomNos', selectedLoomNos.join(','));
       }
       if (sortFilter) params.set('sort', sortFilter);
 
@@ -304,7 +332,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
 
   useEffect(() => {
     fetchData();
-  }, [date, filterMode, dateRange, shift, selectedFrames, loomNoFilter, sortFilter, availableFrames]);
+  }, [date, filterMode, dateRange, shift, selectedFrames, selectedLoomNos, sortFilter, availableFrames, availableLoomNos]);
 
   const saveRemarks = async () => {
     try {
@@ -448,6 +476,12 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-[240px] p-2" align="start">
+                    <input
+                      placeholder="Search frame..."
+                      className="w-full mb-2 px-2 py-1 text-sm border rounded"
+                      value={frameSearch}
+                      onChange={e => setFrameSearch(e.target.value)}
+                    />
                     <div className="mb-2 flex items-center justify-between gap-2 px-1">
                       <span className="text-xs font-medium text-muted-foreground">Frame No.</span>
                       <div className="flex gap-1">
@@ -465,13 +499,15 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                           className="h-6 px-2 text-xs"
                           onClick={() => setSelectedFrames([])}
                         >
-                          Clear All
+                          Clear
                         </Button>
                       </div>
                     </div>
                     <ScrollArea className="h-[220px]">
                       <div className="space-y-1">
-                        {availableFrames.map(frame => (
+                        {availableFrames
+                          .filter(f => f.toLowerCase().includes(frameSearch.toLowerCase()))
+                          .map(frame => (
                           <label
                             key={frame}
                             className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
@@ -489,23 +525,68 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                 </Popover>
               )}
               {(loadingFilterOptions || availableLoomNos.length > 0) && (
-                <Select
-                  value={loomNoFilter}
-                  onValueChange={setLoomNoFilter}
-                  disabled={loadingFilterOptions}
-                >
-                  <SelectTrigger className="h-9 w-[180px]">
-                    <SelectValue placeholder={loadingFilterOptions ? 'Loading Loom Nos...' : 'All Loom Nos'} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="All">All Loom Nos</SelectItem>
-                    {availableLoomNos.map(loomNo => (
-                      <SelectItem key={loomNo} value={loomNo}>
-                        {loomNo}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9 min-w-[160px] justify-between"
+                      disabled={loadingFilterOptions}
+                    >
+                      <span>{getLoomNoFilterLabel()}</span>
+                      {loadingFilterOptions ? <Loader2 className="ml-2 h-4 w-4 animate-spin" /> : <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[220px] p-2" align="start">
+                    <input
+                      placeholder="Search loom no..."
+                      className="w-full mb-2 px-2 py-1 text-sm border rounded-md bg-background"
+                      value={loomNoSearch}
+                      onChange={e => setLoomNoSearch(e.target.value)}
+                    />
+                    <div className="mb-2 flex items-center justify-between px-1">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        Loom No.
+                      </span>
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => setSelectedLoomNos(availableLoomNos)}
+                        >
+                          All
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => setSelectedLoomNos([])}
+                        >
+                          Clear
+                        </Button>
+                      </div>
+                    </div>
+                    <ScrollArea className="h-[200px]">
+                      <div className="space-y-1">
+                        {availableLoomNos
+                          .filter(l => l.includes(loomNoSearch))
+                          .map(loomNo => (
+                            <label
+                              key={loomNo}
+                              className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                            >
+                              <Checkbox
+                                checked={selectedLoomNos.includes(loomNo)}
+                                onCheckedChange={() => toggleLoomNo(loomNo)}
+                              />
+                              <span>{loomNo}</span>
+                            </label>
+                          ))}
+                      </div>
+                    </ScrollArea>
+                  </PopoverContent>
+                </Popover>
               )}
               {(loadingFilterOptions || availableSorts.length > 0) && (
                 <Select

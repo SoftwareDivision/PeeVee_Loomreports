@@ -15,6 +15,7 @@ import { DateRange } from 'react-day-picker';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 import { ReportProps } from '@/types/reports';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface SortProductionData {
   id: number;
@@ -41,6 +42,12 @@ export default function SortProductionReport({ date: propDate, shift: propShift,
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [date, setDate] = useState<Date>(propDate || subDays(getUtcNow(), 1));
   const [shift, setShift] = useState<string>(propShift || 'All');
+  const [groupFilter, setGroupFilter] = useState('All');
+  const [loomTypeFilter, setLoomTypeFilter] = useState('All');
+  const [frameFilter, setFrameFilter] = useState('All');
+  const [availableGroups, setAvailableGroups] = useState<any[]>([]);
+  const [availableFrames, setAvailableFrames] = useState<string[]>([]);
+  const [availableLoomTypes, setAvailableLoomTypes] = useState<string[]>([]);
 
   // Sync with props
   useEffect(() => {
@@ -65,6 +72,53 @@ export default function SortProductionReport({ date: propDate, shift: propShift,
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
+  useEffect(() => {
+    const fetchFilterOptions = async () => {
+      try {
+        const [groupsRes, optionsRes] = await Promise.all([
+          api.get('/api/LoomGroups'),
+          api.get('/api/Reports/e-shed-jacquard/filter-options')
+        ]);
+
+        if (groupsRes.ok) {
+          const groups = await groupsRes.json();
+          setAvailableGroups(Array.isArray(groups) ? groups : []);
+        } else {
+          setAvailableGroups([]);
+        }
+
+        if (optionsRes.ok) {
+          const optionsJson = await optionsRes.json();
+          const frames = Array.isArray(optionsJson?.frames) ? optionsJson.frames : [];
+          const loomTypes = Array.isArray(optionsJson?.loomTypes) ? optionsJson.loomTypes : [];
+
+          setAvailableFrames(
+            frames
+              .map((frame: unknown) => String(frame).trim())
+              .filter(Boolean)
+              .sort((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+          );
+          setAvailableLoomTypes(
+            loomTypes
+              .map((loomType: unknown) => String(loomType).trim())
+              .filter(Boolean)
+              .sort((a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+          );
+        } else {
+          setAvailableFrames([]);
+          setAvailableLoomTypes([]);
+        }
+      } catch (error) {
+        console.error(error);
+        setAvailableGroups([]);
+        setAvailableFrames([]);
+        setAvailableLoomTypes([]);
+      }
+    };
+
+    fetchFilterOptions();
+  }, []);
+
   const fetchData = async () => {
     setLoading(true);
     try {
@@ -79,6 +133,16 @@ export default function SortProductionReport({ date: propDate, shift: propShift,
         queryParams = `startDate=${start}&endDate=${end}`;
       } else {
         queryParams = `date=${getUtcPayloadDateString(getUtcNow())}`;
+      }
+
+      if (groupFilter !== 'All') {
+        queryParams += `&groupId=${encodeURIComponent(groupFilter)}`;
+      }
+      if (loomTypeFilter !== 'All') {
+        queryParams += `&loomType=${encodeURIComponent(loomTypeFilter)}`;
+      }
+      if (frameFilter !== 'All') {
+        queryParams += `&frameNo=${encodeURIComponent(frameFilter)}`;
       }
 
       const res = await api.get(`/api/Reports/sort-production?${queryParams}`);
@@ -109,7 +173,7 @@ export default function SortProductionReport({ date: propDate, shift: propShift,
 
   useEffect(() => {
     fetchData();
-  }, [date, filterMode, dateRange]); // Removed searchTerm from dependency array
+  }, [date, filterMode, dateRange, groupFilter, loomTypeFilter, frameFilter]); // Removed searchTerm from dependency array
 
   // Client-side filtering
   const filteredData = useMemo(() => {
@@ -274,6 +338,51 @@ export default function SortProductionReport({ date: propDate, shift: propShift,
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
           className="flex-1"
+          extraFilters={!isPrintHub ? (
+            <div className="flex flex-wrap gap-2">
+              <Select value={groupFilter} onValueChange={setGroupFilter}>
+                <SelectTrigger className="h-9 w-[180px]">
+                  <SelectValue placeholder="All Groups" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="All">All Groups</SelectItem>
+                  {availableGroups.map((group) => (
+                    <SelectItem key={group.groupId} value={String(group.groupId)}>
+                      {group.groupName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={loomTypeFilter} onValueChange={setLoomTypeFilter}>
+                <SelectTrigger className="h-9 w-[180px]">
+                  <SelectValue placeholder="All Loom Types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="All">All Loom Types</SelectItem>
+                  {availableLoomTypes.map((loomType) => (
+                    <SelectItem key={loomType} value={loomType}>
+                      {loomType}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={frameFilter} onValueChange={setFrameFilter}>
+                <SelectTrigger className="h-9 w-[180px]">
+                  <SelectValue placeholder="All Frames" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="All">All Frames</SelectItem>
+                  {availableFrames.map((frame) => (
+                    <SelectItem key={frame} value={frame}>
+                      {frame}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
         />
       </div>
     </ReportContainer>
