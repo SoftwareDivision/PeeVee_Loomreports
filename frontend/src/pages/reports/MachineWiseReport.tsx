@@ -417,11 +417,13 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
                 angle={-45}
                 textAnchor="end"
                 interval={0}
+                label={{ value: 'Machine Name', position: 'insideBottom', offset: -5, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 11 } }}
               />
               <YAxis
                 stroke="hsl(var(--muted-foreground))"
                 fontSize={12}
                 tickFormatter={(value) => value.toLocaleString()}
+                label={{ value: 'Production (Mtrs)', angle: -90, position: 'insideLeft', offset: 10, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 11 } }}
               />
               <Tooltip
                 contentStyle={{

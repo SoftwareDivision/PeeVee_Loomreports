@@ -286,10 +286,19 @@ export default function ReedSpaceReportsPage() {
         <h3 className="text-lg font-semibold mb-4 text-center">Running vs Total Looms by Category</h3>
         <div className="h-[300px]">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={categoryComparisonData}>
+            <BarChart data={categoryComparisonData} margin={{ top: 10, right: 30, left: 20, bottom: 40 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-              <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <XAxis
+                dataKey="name"
+                stroke="hsl(var(--muted-foreground))"
+                fontSize={12}
+                label={{ value: 'Loom Category', position: 'insideBottom', offset: -25, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 } }}
+              />
+              <YAxis
+                stroke="hsl(var(--muted-foreground))"
+                fontSize={12}
+                label={{ value: 'Loom Count', angle: -90, position: 'insideLeft', offset: 10, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 } }}
+              />
               <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
               <Legend />
               <Bar dataKey="total" name="Total Looms" fill="hsl(var(--muted))" radius={[4, 4, 0, 0]} />
@@ -303,10 +312,23 @@ export default function ReedSpaceReportsPage() {
         <h3 className="text-lg font-semibold mb-4 text-center">Top 10 Reed Spaces (by Count)</h3>
         <div className="h-[300px]">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={topReedSpacesData}>
+            <BarChart data={topReedSpacesData} margin={{ top: 10, right: 30, left: 20, bottom: 40 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-              <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} interval={0} angle={-25} textAnchor="end" height={60} />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+              <XAxis
+                dataKey="name"
+                stroke="hsl(var(--muted-foreground))"
+                fontSize={11}
+                interval={0}
+                angle={-25}
+                textAnchor="end"
+                height={60}
+                label={{ value: 'Reed Space', position: 'insideBottom', offset: -25, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 } }}
+              />
+              <YAxis
+                stroke="hsl(var(--muted-foreground))"
+                fontSize={12}
+                label={{ value: 'Loom Count', angle: -90, position: 'insideLeft', offset: 10, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 } }}
+              />
               <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
               <Bar dataKey="count" name="Loom Count" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]}>
                 <LabelList dataKey="count" position="top" style={{ fill: 'hsl(var(--foreground))', fontSize: 11 }} />
@@ -320,10 +342,17 @@ export default function ReedSpaceReportsPage() {
         <h3 className="text-lg font-semibold mb-4 text-center">Range Summary Analysis</h3>
         <div className="h-[300px]">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart layout="vertical" data={rangeChartData} margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
+            <BarChart layout="vertical" data={rangeChartData} margin={{ top: 5, right: 50, left: 40, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={true} vertical={false} />
-              <XAxis type="number" stroke="hsl(var(--muted-foreground))" hide />
-              <YAxis dataKey="name" type="category" stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} axisLine={false} width={100} />
+              <XAxis
+                type="number"
+                stroke="hsl(var(--muted-foreground))"
+                fontSize={11}
+                label={{ value: 'Loom Count', position: 'insideBottom', offset: -5, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 } }}
+              />
+              <YAxis dataKey="name" type="category" stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} axisLine={false} width={100}
+                label={{ value: 'Range (inch)', angle: -90, position: 'insideLeft', offset: -25, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 } }}
+              />
               <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
               <Legend />
               <Bar dataKey="count" name="Total Looms" fill="hsl(var(--muted))" radius={[0, 4, 4, 0]} barSize={15}>
