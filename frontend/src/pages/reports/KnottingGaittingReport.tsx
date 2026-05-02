@@ -587,17 +587,21 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
         <div className="h-[400px] flex items-center justify-center p-4 bg-card rounded-xl border border-border/50">
           {filteredData.length > 0 && sortedCategories.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={groupChartData} margin={{ top: 20, right: 30, left: 20, bottom: 40 }}>
+              <BarChart data={groupChartData} margin={{ top: 20, right: 30, left: 20, bottom: 70 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis
                   dataKey="name"
+                  angle={-40}
+                  textAnchor="end"
+                  interval={0}
+                  height={70}
+                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
                   label={{
                     value: 'Loom Groups',
                     position: 'insideBottom',
                     offset: -5,
                     style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 }
                   }}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
                 />
                 <YAxis
                   label={{
