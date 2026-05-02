@@ -51,6 +51,13 @@ import PrintReportsPage from "./pages/reports/PrintReportsPage";
 // Placeholder for routes with no dedicated page yet
 import PlaceholderReport from "./pages/reports/PlaceholderReport";
 
+// PPC Data Pages
+import PpcReedMasterPage    from "./pages/reports/PpcReedMasterPage";
+import PpcYarnMasterPage    from "./pages/reports/PpcYarnMasterPage";
+import PpcDailyReportPage   from "./pages/reports/PpcDailyReportPage";
+import PpcLoomStatusPage    from "./pages/reports/PpcLoomStatusPage";
+import PpcAvgReedSpacePage from "./pages/reports/PpcAvgReedSpacePage";
+
 // Master Pages
 import LoomMasterPage from "./pages/masters/LoomMasterPage";
 import SortMasterPage from "./pages/masters/SortMasterPage";
@@ -133,6 +140,13 @@ const App = () => (
 
                 {/* Shed-wise Summary Report */}
                 <Route path="/reports/shed-wise-summary" element={<ShedWiseSummaryReport />} />
+
+                {/* PPC Data Routes */}
+                <Route path="/reports/ppc-daily-report"  element={<PpcDailyReportPage />} />
+                <Route path="/reports/ppc-reed-master"   element={<PpcReedMasterPage />} />
+                <Route path="/reports/ppc-yarn-master"   element={<PpcYarnMasterPage />} />
+                <Route path="/reports/ppc-loom-status"   element={<PpcLoomStatusPage />} />
+                <Route path="/reports/ppc-avg-reed-space" element={<PpcAvgReedSpacePage />} />
 
                 {/* Import & Masters */}
                 <Route path="/import" element={<ImportPage />} />

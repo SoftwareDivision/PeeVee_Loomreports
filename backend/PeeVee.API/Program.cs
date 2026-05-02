@@ -79,6 +79,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"),
         sqlOptions => sqlOptions.UseCompatibilityLevel(120)));
 
+// Add PPC PostgreSQL Database Context (read-only proxy)
+builder.Services.AddDbContext<PeeVee.API.Data.PpcDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("PpcConnection")));
+
 // Add CORS - Allow any origin (for IIS and development convenience)
 builder.Services.AddCors(options =>
 {
