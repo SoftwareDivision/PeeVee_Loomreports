@@ -1563,98 +1563,171 @@ namespace PeeVee.API.Controllers
             [FromQuery] DateOnly? date,
             [FromQuery] string? shift,
             [FromQuery] DateOnly? startDate,
-            [FromQuery] DateOnly? endDate)
+            [FromQuery] DateOnly? endDate,
+            [FromQuery] int? groupId)
         {
             try
             {
-                var spec = date.HasValue 
-                    ? new ProductionFilterSpecification(date, shift) 
-                    : new ProductionFilterSpecification(startDate, endDate, shift);
-        
-                var query = SpecificationEvaluator<DailyProduction>.GetQuery(_context.DailyProduction.AsQueryable(), spec);
-                        
-                // Get today's data
-                var todayQuery = date.HasValue 
-                    ? SpecificationEvaluator<DailyProduction>.GetQuery(_context.DailyProduction.AsQueryable(), new ProductionFilterSpecification(date, shift))
-                    : SpecificationEvaluator<DailyProduction>.GetQuery(_context.DailyProduction.AsQueryable(), new ProductionFilterSpecification(date, shift));
-                        
-                // Get MTD data (from start of month to target date)
-                DateOnly targetDate = date ?? endDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
-                DateOnly startOfMonth = new DateOnly(targetDate.Year, targetDate.Month, 1);
-                        
-                var mtdSpec = new ProductionFilterSpecification(startOfMonth, targetDate, shift);
-                var mtdQuery = SpecificationEvaluator<DailyProduction>.GetQuery(_context.DailyProduction.AsQueryable(), mtdSpec);
-        
-                // Get today's production data
-                var todayData = await todayQuery.ToListAsync();
-                        
-                // Get MTD production data
-                var mtdData = await mtdQuery.ToListAsync();
-                        
-                // Group by SortNo for today
-                var todayGroups = todayData
-                    .Where(p => !string.IsNullOrEmpty(p.SortNo))
-                    .GroupBy(p => p.SortNo!)
-                    .Select(g => new
-                    {
-                        SortNo = g.Key,
-                        TodayMeters = g.Sum(p => p.ProductionMeters ?? 0),
-                        AvgRPM = g.Any(p => (p.RPM ?? 0) > 0) ? g.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0m
-                    })
-                    .ToList();
-        
-                // Group by SortNo for MTD
-                var mtdGroups = mtdData
-                    .Where(p => !string.IsNullOrEmpty(p.SortNo))
-                    .GroupBy(p => p.SortNo!)
-                    .Select(g => new
-                    {
-                        SortNo = g.Key,
-                        UpToDateMeters = g.Sum(p => p.ProductionMeters ?? 0)
-                    })
-                    .ToList();
-        
-                // Get sort master data for descriptions
-                var sortNos = todayGroups.Select(g => g.SortNo)
-                    .Concat(mtdGroups.Select(g => g.SortNo))
-                    .Distinct()
-                    .ToList();
-                        
-                var sortMasters = await _context.SortMaster
-                    .Where(s => sortNos.Contains(s.SortNo))
-                    .ToListAsync();
-                        
-                var sortLookup = sortMasters.ToDictionary(s => s.SortNo, s => s);
-        
-                // Combine the data
-                var result = new List<SortWiseProductionItemDto>();
-                        
-                foreach (var sortNo in sortNos.OrderBy(s => s))
+                var targetDateEnd = date ?? endDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+                var targetDateStart = date ?? startDate ?? targetDateEnd;
+
+                var looms = await _context.LoomMaster.AsNoTracking().ToListAsync();
+                var groups = await _context.LoomGroups.AsNoTracking().ToListAsync();
+                
+                // Formulas for Efficiency
+                var formulaNames = new[] { "CalculatedProduction", "Efficiency" };
+                var formulaMap = await _formulaService.GetEffectiveFormulasAsync(formulaNames, targetDateStart);
+                var calcProdFormula = formulaMap["CalculatedProduction"];
+                var effFormula = formulaMap["Efficiency"];
+
+                // Filter looms if groupId is provided
+                var filteredLoomNos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (groupId.HasValue)
                 {
-                    var todayGroup = todayGroups.FirstOrDefault(g => g.SortNo == sortNo);
-                    var mtdGroup = mtdGroups.FirstOrDefault(g => g.SortNo == sortNo);
-                    var sortMaster = sortLookup.ContainsKey(sortNo) ? sortLookup[sortNo] : null;
-                            
-                    var item = new SortWiseProductionItemDto
+                    var targetGroup = groups.FirstOrDefault(g => g.GroupId == groupId.Value);
+                    if (targetGroup != null)
                     {
-                        SortName = sortNo,
-                        AvgSpeed = Math.Round(todayGroup?.AvgRPM ?? 0, 0),
-                        TodayMeters = Math.Round(todayGroup?.TodayMeters ?? 0, 1),
-                        UpToDateMeters = Math.Round(mtdGroup?.UpToDateMeters ?? 0, 1)
-                    };
-                            
-                    result.Add(item);
+                        var nos = ParseLoomRanges(targetGroup.LoomRanges);
+                        foreach (var n in nos) filteredLoomNos.Add(n.ToString());
+                    }
                 }
-        
-                // Calculate totals
-                var totalTodayMeters = result.Sum(r => r.TodayMeters);
-                var totalUpToDateMeters = result.Sum(r => r.UpToDateMeters);
-        
+                else
+                {
+                    foreach (var l in looms) filteredLoomNos.Add(l.LoomNo);
+                }
+
+                // Get production data for the period
+                var prodQuery = _context.DailyProduction.AsNoTracking()
+                    .Where(p => p.ProductionDate >= targetDateStart && p.ProductionDate <= targetDateEnd);
+
+                if (!string.IsNullOrEmpty(shift) && shift != "All")
+                    prodQuery = prodQuery.Where(p => p.ShiftName == shift);
+
+                var prodData = await prodQuery.ToListAsync();
+                
+                // Filter production by the looms in the selected group (if any)
+                prodData = prodData.Where(p => filteredLoomNos.Contains(p.LoomNo)).ToList();
+
+                // Get snapshots for the period to ensure historical integrity (PPI etc)
+                var snapshots = await _context.SortAssignmentSnapshots.AsNoTracking()
+                    .Where(s => s.ProductionDate >= targetDateStart && s.ProductionDate <= targetDateEnd)
+                    .ToListAsync();
+
+                if (!snapshots.Any())
+                {
+                    return Ok(new SortWiseProductionReportDto { 
+                        Message = "Please upload data for the selected date in Datewise Sort Master." 
+                    });
+                }
+
+                // Map snapshots by LoomNo + Date for efficiency calculation
+                var snapshotLookup = snapshots
+                    .GroupBy(s => $"{s.LoomNo}_{s.ProductionDate:yyyyMMdd}")
+                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                // Pre-map looms to Group and Shed for comparison
+                var loomToGroup = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var g in groups)
+                {
+                    var nos = ParseLoomRanges(g.LoomRanges);
+                    foreach (var n in nos) loomToGroup[n.ToString()] = g.GroupName;
+                }
+                var loomToShed = looms.ToDictionary(l => l.LoomNo, l => l.WvgShed ?? "Unknown", StringComparer.OrdinalIgnoreCase);
+
+                // Process production records to calculate efficiency
+                var processedRecords = new List<dynamic>();
+                foreach (var p in prodData)
+                {
+                    var key = $"{p.LoomNo}_{p.ProductionDate:yyyyMMdd}";
+                    var snap = snapshotLookup.ContainsKey(key) ? snapshotLookup[key] : null;
+                    
+                    decimal efficiency = 0;
+                    if (snap != null && (p.ProductionMeters ?? 0) > 0)
+                    {
+                        var ppi = (snap.PicksInch1 ?? 0) + (snap.PicksInch2 ?? 0) + (snap.PicksInch3 ?? 0);
+                        var rpm = p.RPM ?? 0;
+                        
+                        if (ppi > 1.25m && rpm > 0 && calcProdFormula != null)
+                        {
+                            var calcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double> {
+                                { "AvgRPM", (double)rpm },
+                                { "LoomCount", 1.0 },
+                                { "AvgPPI", (double)ppi }
+                            });
+
+                            if (effFormula != null && calcProd > 0)
+                            {
+                                efficiency = (decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double> {
+                                    { "Production", (double)(p.ProductionMeters ?? 0) },
+                                    { "CalculatedProduction", calcProd }
+                                });
+                            }
+                        }
+                    }
+
+                    processedRecords.Add(new {
+                        p.SortNo,
+                        p.LoomNo,
+                        Production = p.ProductionMeters ?? 0,
+                        RPM = p.RPM ?? 0,
+                        Efficiency = efficiency,
+                        GroupName = loomToGroup.ContainsKey(p.LoomNo) ? loomToGroup[p.LoomNo] : "Other",
+                        Shed = loomToShed.ContainsKey(p.LoomNo) ? loomToShed[p.LoomNo] : "Other"
+                    });
+                }
+
+                // ── Group by Sort ──
+                var sortSummary = processedRecords
+                    .Where(r => !string.IsNullOrEmpty(r.SortNo))
+                    .GroupBy(r => (string)r.SortNo)
+                    .Select(g => new SortWiseProductionItemDto
+                    {
+                        SortName = g.Key,
+                        AvgSpeed = g.Any(r => r.RPM > 0) ? Math.Round((decimal)g.Where(r => r.RPM > 0).Average(r => (double)r.RPM), 0) : 0,
+                        TodayMeters = Math.Round((decimal)g.Sum(r => (double)r.Production), 1),
+                        UpToDateMeters = 0, // In this new logic, we show range total as TodayMeters
+                        LoomCount = g.Select(r => r.LoomNo).Distinct().Count(),
+                        AvgMeter = g.Select(r => r.LoomNo).Distinct().Count() > 0 
+                            ? Math.Round((decimal)g.Sum(r => (double)r.Production) / g.Select(r => r.LoomNo).Distinct().Count(), 1) : 0,
+                        AvgEfficiency = g.Any(r => r.Efficiency > 0) ? Math.Round((decimal)g.Where(r => r.Efficiency > 0).Average(r => (decimal)r.Efficiency), 2) : 0
+                    })
+                    .OrderBy(s => s.SortName)
+                    .ToList();
+
+                // ── Group-wise Comparison ──
+                var groupWise = processedRecords
+                    .GroupBy(r => (string)r.GroupName)
+                    .Select(g => new SortWiseComparisonDto
+                    {
+                        Name = g.Key,
+                        SortCount = g.Select(r => r.SortNo).Distinct().Count(),
+                        LoomCount = g.Select(r => r.LoomNo).Distinct().Count(),
+                        TotalMeters = Math.Round((decimal)g.Sum(r => (double)r.Production), 1),
+                        AvgEfficiency = g.Any(r => r.Efficiency > 0) ? Math.Round((decimal)g.Where(r => r.Efficiency > 0).Average(r => (decimal)r.Efficiency), 2) : 0
+                    })
+                    .OrderBy(c => c.Name)
+                    .ToList();
+
+                // ── Shed-wise Comparison ──
+                var shedWise = processedRecords
+                    .GroupBy(r => (string)r.Shed)
+                    .Select(g => new SortWiseComparisonDto
+                    {
+                        Name = g.Key,
+                        SortCount = g.Select(r => r.SortNo).Distinct().Count(),
+                        LoomCount = g.Select(r => r.LoomNo).Distinct().Count(),
+                        TotalMeters = Math.Round((decimal)g.Sum(r => (double)r.Production), 1),
+                        AvgEfficiency = g.Any(r => r.Efficiency > 0) ? Math.Round((decimal)g.Where(r => r.Efficiency > 0).Average(r => (decimal)r.Efficiency), 2) : 0
+                    })
+                    .OrderBy(c => c.Name)
+                    .ToList();
+
                 return Ok(new SortWiseProductionReportDto
                 {
-                    Data = result,
-                    TotalTodayMeters = Math.Round(totalTodayMeters, 1),
-                    TotalUpToDateMeters = Math.Round(totalUpToDateMeters, 1)
+                    Data = sortSummary,
+                    TotalTodayMeters = sortSummary.Sum(s => s.TodayMeters),
+                    GroupWiseComparison = groupWise,
+                    ShedWiseComparison = shedWise
                 });
             }
             catch (Exception ex)

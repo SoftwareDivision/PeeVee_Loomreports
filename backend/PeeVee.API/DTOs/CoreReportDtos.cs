@@ -200,6 +200,9 @@ namespace PeeVee.API.DTOs
         public List<SortWiseProductionItemDto> Data { get; set; } = new();
         public decimal TotalTodayMeters { get; set; }
         public decimal TotalUpToDateMeters { get; set; }
+        public List<SortWiseComparisonDto> GroupWiseComparison { get; set; } = new();
+        public List<SortWiseComparisonDto> ShedWiseComparison { get; set; } = new();
+        public string? Message { get; set; }
     }
 
     public class SortWiseProductionItemDto
@@ -208,6 +211,18 @@ namespace PeeVee.API.DTOs
         public decimal AvgSpeed { get; set; } // RPM
         public decimal TodayMeters { get; set; }
         public decimal UpToDateMeters { get; set; }
+        public decimal AvgMeter { get; set; }
+        public decimal AvgEfficiency { get; set; }
+        public int LoomCount { get; set; }
+    }
+
+    public class SortWiseComparisonDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public int SortCount { get; set; }
+        public int LoomCount { get; set; }
+        public decimal TotalMeters { get; set; }
+        public decimal AvgEfficiency { get; set; }
     }
 
     //── Shift-wise RPM Report──

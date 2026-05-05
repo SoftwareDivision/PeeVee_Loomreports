@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { ReportProps } from '@/types/reports';
-import { RefreshCw, Download, Printer, BarChart3 } from 'lucide-react';
+import { RefreshCw, Download, Printer, BarChart3, LayoutGrid } from 'lucide-react';
 import { getUtcNow, getUtcPayloadDateString } from '@/utils/dateUtils';
 import { Button } from '@/components/ui/button';
 import { ReportContainer } from '@/components/reports/ReportContainer';
@@ -15,21 +15,36 @@ import { DateRange } from 'react-day-picker';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 
-interface SortWiseProductionData {
+interface SortWiseComparisonData {
+  name: string;
+  sortCount: number;
+  loomCount: number;
+  totalMeters: number;
+  avgEfficiency: number;
+}
+
+interface SortWiseProductionItem {
   sortName: string;
   avgSpeed: number;
   todayMeters: number;
   upToDateMeters: number;
+  avgMeter: number;
+  avgEfficiency: number;
+  loomCount: number;
 }
 
 export default function SortWiseProductionReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
-  const [data, setData] = useState<SortWiseProductionData[]>([]);
+  const [data, setData] = useState<SortWiseProductionItem[]>([]);
+  const [groupComparison, setGroupComparison] = useState<SortWiseComparisonData[]>([]);
+  const [shedComparison, setShedComparison] = useState<SortWiseComparisonData[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalTodayMeters, setTotalTodayMeters] = useState<number>(0);
-  const [totalUpToDateMeters, setTotalUpToDateMeters] = useState<number>(0);
+  const [apiMessage, setApiMessage] = useState<string | null>(null);
   
   const [date, setDate] = useState<Date>(propDate || subDays(getUtcNow(), 1));
   const [shift, setShift] = useState<string>(propShift || 'All');
+  const [groupId, setGroupId] = useState<number | undefined>(undefined);
+  const [availableGroups, setAvailableGroups] = useState<{groupId: number, groupName: string}[]>([]);
 
   // Sync with props
   useEffect(() => {
@@ -39,6 +54,21 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
   useEffect(() => {
     if (propShift) setShift(propShift);
   }, [propShift]);
+
+  // Fetch groups
+  useEffect(() => {
+    const fetchGroups = async () => {
+      try {
+        const res = await api.get('/api/LoomGroups');
+        if (res.ok) {
+          setAvailableGroups(await res.json());
+        }
+      } catch (err) {
+        console.error("Failed to fetch groups", err);
+      }
+    };
+    fetchGroups();
+  }, []);
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
@@ -52,6 +82,7 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
 
   const fetchData = async () => {
     setLoading(true);
+    setApiMessage(null);
     try {
       let queryParams = '';
       if (filterMode === 'current') {
@@ -66,12 +97,17 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
         queryParams = `date=${getUtcPayloadDateString(getUtcNow())}`;
       }
 
+      if (shift && shift !== 'All') queryParams += `&shift=${shift}`;
+      if (groupId) queryParams += `&groupId=${groupId}`;
+
       const res = await api.get(`/api/Reports/sort-wise-production?${queryParams}`);
       if (res.ok) {
         const json = await res.json();
         setData(json.data || []);
+        setGroupComparison(json.groupWiseComparison || []);
+        setShedComparison(json.shedWiseComparison || []);
         setTotalTodayMeters(json.totalTodayMeters || 0);
-        setTotalUpToDateMeters(json.totalUpToDateMeters || 0);
+        setApiMessage(json.message || null);
       } else {
         const errorText = await res.text();
         throw new Error(errorText || 'Failed to fetch report data');
@@ -80,8 +116,9 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
       console.error(error);
       toast.error("Failed to fetch report");
       setData([]);
+      setGroupComparison([]);
+      setShedComparison([]);
       setTotalTodayMeters(0);
-      setTotalUpToDateMeters(0);
     } finally {
       setLoading(false);
     }
@@ -89,7 +126,7 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
 
   useEffect(() => {
     fetchData();
-  }, [date, filterMode, dateRange]);
+  }, [date, filterMode, dateRange, shift, groupId]);
 
   // Client-side filtering
   const filteredData = useMemo(() => {
@@ -107,8 +144,10 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
       columns: [
         { key: 'sortName', header: 'Sort Name' },
         { key: 'avgSpeed', header: 'Avg Speed (RPM)' },
-        { key: 'todayMeters', header: 'Today\'s Meter' },
-        { key: 'upToDateMeters', header: 'Up To Date Meter' },
+        { key: 'loomCount', header: 'Loom Count' },
+        { key: 'todayMeters', header: 'Total Meters' },
+        { key: 'avgMeter', header: 'Avg Meter' },
+        { key: 'avgEfficiency', header: 'Avg Efficiency (%)' },
       ],
       filename: `sort-wise-production-${format(date, 'yyyy-MM-dd')}`,
     });
@@ -120,25 +159,22 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
   });
 
   const columns = [
+    { key: 'srNo' as const, header: 'Sr No.', align: 'center' as const, render: (_:any, __:any, index:number) => index + 1 },
     { key: 'sortName' as const, header: 'Sort Name', sortable: true },
     { key: 'avgSpeed' as const, header: 'Avg Speed (RPM)', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
-    { key: 'todayMeters' as const, header: 'Today\'s Meter', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
-    { key: 'upToDateMeters' as const, header: 'Up To Date Meter', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
+    { key: 'loomCount' as const, header: 'Loom Count', align: 'center' as const },
+    { key: 'todayMeters' as const, header: 'Total Meters', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
+    { key: 'avgMeter' as const, header: 'Avg Meter', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
+    { key: 'avgEfficiency' as const, header: 'Avg Eff %', align: 'right' as const, render: (v: unknown) => Number(v || 0).toFixed(2) + '%' },
   ];
 
-  // Split data into columns for print (side-by-side tables) - 6 columns as requested
-  const printChunks = useMemo(() => {
-    const totalCount = filteredData.length;
-    const chunkSize = Math.ceil(totalCount / 6);
-    const chunks = [];
-    
-    for (let i = 0; i < 6; i++) {
-      const startIndex = i * chunkSize;
-      const chunk = filteredData.slice(startIndex, startIndex + chunkSize);
-      chunks.push(chunk.map((val, idx) => ({ ...val, originalIndex: startIndex + idx + 1 })));
-    }
-    return chunks;
-  }, [filteredData]);
+  const comparisonCols = [
+    { key: 'name' as const, header: 'Name', sortable: true },
+    { key: 'sortCount' as const, header: 'Sorts', align: 'center' as const },
+    { key: 'loomCount' as const, header: 'Looms', align: 'center' as const },
+    { key: 'totalMeters' as const, header: 'Meters', align: 'right' as const, render: (v: any) => Number(v || 0).toLocaleString() },
+    { key: 'avgEfficiency' as const, header: 'Avg Eff %', align: 'right' as const, render: (v: any) => Number(v || 0).toFixed(2) + '%' },
+  ];
 
   return (
     <ReportContainer
@@ -147,44 +183,87 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
-        <div className="h-[350px] w-full overflow-x-auto">
-          <div style={{ minWidth: Math.max(800, filteredData.length * 80) }} className="h-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={filteredData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis
-                  dataKey="sortName"
-                  stroke="hsl(var(--muted-foreground))"
-                  fontSize={12}
-                  angle={-45}
-                  textAnchor="end"
-                  interval={0}
-                  height={60}
-                  label={{ value: 'Sort Name', position: 'insideBottom', offset: -10 }}
-                />
-                <YAxis
-                  stroke="hsl(var(--muted-foreground))"
-                  fontSize={12}
-                  label={{ value: 'Meters', angle: -90, position: 'insideLeft' }}
-                />
-                <Tooltip
-                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
-                  formatter={(value: number) => [value.toLocaleString(), 'Meters']}
-                />
-                <Legend />
-                <Bar dataKey="todayMeters" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Today's Meter">
-                  <LabelList dataKey="todayMeters" position="top" formatter={(value: number) => value.toLocaleString()} />
-                </Bar>
-                <Bar dataKey="upToDateMeters" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} name="Up To Date Meter">
-                  <LabelList dataKey="upToDateMeters" position="top" formatter={(value: number) => value.toLocaleString()} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+        <div className="space-y-12">
+          {/* Main Sort-wise Chart */}
+          <div className="space-y-4">
+            <h4 className="text-lg font-bold flex items-center gap-2">
+              <BarChart3 className="h-5 w-5 text-primary" />
+              Production by Sort
+            </h4>
+            <div className="h-[400px] w-full overflow-x-auto">
+              <div style={{ minWidth: Math.max(800, filteredData.length * 80) }} className="h-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={filteredData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis
+                      dataKey="sortName"
+                      stroke="hsl(var(--muted-foreground))"
+                      fontSize={12}
+                      angle={-45}
+                      textAnchor="end"
+                      interval={0}
+                      height={60}
+                    />
+                    <YAxis
+                      stroke="hsl(var(--muted-foreground))"
+                      fontSize={12}
+                    />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 }}
+                      formatter={(value: number) => [value.toLocaleString(), 'Meters']}
+                    />
+                    <Legend />
+                    <Bar dataKey="todayMeters" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Production (Meters)">
+                      <LabelList dataKey="todayMeters" position="top" formatter={(value: number) => value.toLocaleString()} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+
+          {/* Comparison Charts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div className="space-y-4 bg-muted/30 p-4 rounded-xl border border-border">
+              <h4 className="text-md font-bold text-center">Group-wise Comparison</h4>
+              <div className="h-[300px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={groupComparison}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                    <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                    <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={11} unit="%" />
+                    <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: 8 }} />
+                    <Legend iconType="circle" />
+                    <Bar yAxisId="left" dataKey="totalMeters" fill="hsl(var(--primary))" name="Meters" radius={[4, 4, 0, 0]} />
+                    <Bar yAxisId="right" dataKey="avgEfficiency" fill="hsl(var(--secondary))" name="Eff %" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="space-y-4 bg-muted/30 p-4 rounded-xl border border-border">
+              <h4 className="text-md font-bold text-center">Shed-wise Comparison</h4>
+              <div className="h-[300px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={shedComparison}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                    <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                    <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={11} unit="%" />
+                    <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: 8 }} />
+                    <Legend iconType="circle" />
+                    <Bar yAxisId="left" dataKey="totalMeters" fill="hsl(var(--primary))" name="Meters" radius={[4, 4, 0, 0]} />
+                    <Bar yAxisId="right" dataKey="avgEfficiency" fill="hsl(var(--secondary))" name="Eff %" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
           </div>
         </div>
       }
       tableView={
-        <div className="space-y-4">
+        <div className="space-y-8">
           <div className="hidden print:block print:overflow-visible">
             <style dangerouslySetInnerHTML={{
               __html: `
@@ -194,84 +273,56 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
                 .print\\:block { display: block !important; }
                 .break-inside-avoid { break-inside: avoid !important; }
                 @page { size: landscape !important; margin: 0.3cm !important; }
-                .print-text { font-size: 5.5pt !important; }
+                .print-text { font-size: 8pt !important; }
                 .print-table { border-collapse: collapse; width: 100%; border: 0.4pt solid black; }
-                .print-table th, .print-table td { border: 0.4pt solid black; padding: 1px 2px !important; line-height: 1.0; }
+                .print-table th, .print-table td { border: 0.4pt solid black; padding: 4px 6px !important; line-height: 1.2; }
               }
             `}} />
           </div>
 
-          <div className="print:hidden">
+          <div className="space-y-4">
+            <h3 className="text-lg font-bold flex items-center gap-2 print:text-sm">
+              <BarChart3 className="h-5 w-5 text-primary" />
+              Sort-wise Production
+            </h3>
             <DataTable
               data={filteredData}
-              columns={[
-                { key: 'srNo', header: 'Sr No.', align: 'center', render: (_, __, index) => index + 1 },
-                { key: 'sortName', header: 'Sort Name', sortable: true },
-                { key: 'avgSpeed', header: 'Avg Speed (RPM)', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-                { key: 'todayMeters', header: 'Today\'s Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-                { key: 'upToDateMeters', header: 'Up To Date Meter', align: 'right', render: (v) => Number(v || 0).toLocaleString() },
-              ]}
+              columns={columns}
               keyField="sortName"
+              message={apiMessage}
             />
           </div>
 
-          <div className="hidden print:block">
-            <div className="grid grid-cols-6 gap-x-2 gap-y-2">
-              {printChunks.map((chunk, chunkIdx) => (
-                <div key={chunkIdx} className="break-inside-avoid">
-                  {chunk.length > 0 && (
-                    <table className="print-table print-text">
-                      <thead>
-                        <tr className="bg-gray-100 font-bold uppercase">
-                          <th className="text-center w-[10%]">Sr</th>
-                          <th className="text-left w-[36%]">Sort</th>
-                          <th className="text-right w-[16%]">Spd</th>
-                          <th className="text-right w-[18%]">Tdy</th>
-                          <th className="text-right w-[20%]">UTD</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {chunk.map((row) => (
-                          <tr key={`${row.sortName}-${row.originalIndex}`}>
-                            <td className="text-center font-bold text-gray-500">{row.originalIndex}</td>
-                            <td className="font-medium truncate">{row.sortName}</td>
-                            <td className="text-right">{Number(row.avgSpeed || 0).toLocaleString()}</td>
-                            <td className="text-right">{Number(row.todayMeters || 0).toLocaleString()}</td>
-                            <td className="text-right">{Number(row.upToDateMeters || 0).toLocaleString()}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-              ))}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 print:grid-cols-2 print:gap-4">
+            <div className="space-y-4">
+              <h3 className="text-lg font-bold flex items-center gap-2 print:text-sm">
+                <LayoutGrid className="h-5 w-5 text-primary" />
+                Group-wise Comparison
+              </h3>
+              <DataTable
+                data={groupComparison}
+                columns={comparisonCols}
+                keyField="name"
+              />
             </div>
 
-            {/* Print Totals Summary - Single wide row at the bottom */}
-            <div className="mt-4 flex justify-end">
-              <div className="grid grid-cols-2 gap-4 w-1/2 print-text border-t-2 border-black pt-2">
-                <div className="flex justify-between font-bold">
-                  <span>Today Total:</span>
-                  <span>{totalTodayMeters.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
-                </div>
-                <div className="flex justify-between font-bold">
-                  <span>UTD Total:</span>
-                  <span>{totalUpToDateMeters.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
-                </div>
-              </div>
+            <div className="space-y-4">
+              <h3 className="text-lg font-bold flex items-center gap-2 print:text-sm">
+                <LayoutGrid className="h-5 w-5 text-primary" />
+                Shed-wise Comparison
+              </h3>
+              <DataTable
+                data={shedComparison}
+                columns={comparisonCols}
+                keyField="name"
+              />
             </div>
           </div>
 
           <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border print:hidden">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-semibold">
-              <div className="flex justify-between items-center">
-                <span>Total Today's Meters:</span>
-                <span className="text-primary">{totalTodayMeters.toLocaleString()} mtrs</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span>Total Up To Date Meters:</span>
-                <span className="text-primary">{totalUpToDateMeters.toLocaleString()} mtrs</span>
-              </div>
+            <div className="flex justify-between items-center font-bold text-lg">
+              <span>Grand Total Production:</span>
+              <span className="text-primary">{totalTodayMeters.toLocaleString()} mtrs</span>
             </div>
           </div>
         </div>
@@ -287,7 +338,13 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
           onDateRangeChange={setDateRange}
           onRefresh={fetchData}
           loading={loading}
-          showShift={false}
+          showShift={true}
+          shift={shift}
+          onShiftChange={setShift}
+          showGroup={true}
+          groupId={groupId}
+          onGroupIdChange={setGroupId}
+          availableGroups={availableGroups}
           showSearch={!isPrintHub}
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
