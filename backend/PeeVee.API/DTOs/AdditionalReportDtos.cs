@@ -79,6 +79,35 @@ namespace PeeVee.API.DTOs
         public List<ShedEfficiencyDto> Efficiency { get; set; } = new();
         public List<ShedKtgGtgDto> KtgGtg { get; set; } = new();
         public List<OverallMetricDto> Overall { get; set; } = new();
+
+        // New for Graphs
+        public List<DailyProductionTrendDto> Last7DaysTrend { get; set; } = new();
+        public ComparisonDataDto TwoDayComparison { get; set; } = new();
+        public List<ShiftProductionDto> ShiftWiseData { get; set; } = new();
+    }
+
+    public class DailyProductionTrendDto
+    {
+        public string Date { get; set; } = "";
+        public decimal Production { get; set; }
+        public decimal Efficiency { get; set; }
+    }
+
+    public class ComparisonDataDto
+    {
+        public string Day1Label { get; set; } = "";
+        public decimal Day1Production { get; set; }
+        public decimal Day1Efficiency { get; set; }
+        public string Day2Label { get; set; } = "";
+        public decimal Day2Production { get; set; }
+        public decimal Day2Efficiency { get; set; }
+    }
+
+    public class ShiftProductionDto
+    {
+        public string Shift { get; set; } = "";
+        public decimal Production { get; set; }
+        public decimal Efficiency { get; set; }
     }
 
     public class ShedRpmDto

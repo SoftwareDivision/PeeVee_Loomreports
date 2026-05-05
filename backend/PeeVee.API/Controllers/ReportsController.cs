@@ -2151,10 +2151,10 @@ namespace PeeVee.API.Controllers
         }
 
 
-        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ─────────────────────────────────────────────
         //  8. Shed-wise Summary Report
         //  Aggregates metrics by WvgShed from LoomMaster
-        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ─────────────────────────────────────────────
         [HttpGet("shed-wise-summary")]
         [PeeVee.API.Attributes.PagePermission("Shed Wise Summary")]
         public async Task<ActionResult<ShedWiseSummaryDto>> GetShedWiseSummaryReport(
@@ -2163,89 +2163,72 @@ namespace PeeVee.API.Controllers
             [FromQuery] DateOnly? startDate,
             [FromQuery] DateOnly? endDate)
         {
-            // 1. Determine Date Range
-            var queryDateStart = startDate ?? date ?? DateOnly.FromDateTime(DateTime.UtcNow);
-            var queryDateEnd = endDate ?? date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            try {
+                // Natural Sorting Helper
+                int GetShedOrder(string name) {
+                    if (string.IsNullOrEmpty(name)) return 999;
+                    var n = name.ToLower();
+                    var match = System.Text.RegularExpressions.Regex.Match(name, @"\d+");
+                    if (match.Success && int.TryParse(match.Value, out int num)) return num;
+                    if (n.Contains("jq") || n.Contains("jacquard")) return 800;
+                    if (n.Contains("e shed") || n.Contains("eshed")) return 700;
+                    return 1000;
+                }
 
-            // 2. Fetch Loom Master to map LoomNo -> Shed
-            var looms = await _context.LoomMaster.ToListAsync();
-            var loomShedMap = looms.ToDictionary(l => l.LoomNo, l => l.WvgShed ?? "Unknown");
+                var queryDateStart = startDate ?? date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+                var queryDateEnd = endDate ?? date ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
-            // 3. Fetch Production Data
-            var prodQuery = _context.DailyProduction.AsQueryable()
-                .Where(p => p.ProductionDate >= queryDateStart && p.ProductionDate <= queryDateEnd);
+                var looms = await _context.LoomMaster.AsNoTracking().ToListAsync();
+                var loomShedMap = looms.ToDictionary(l => l.LoomNo, l => l.WvgShed ?? "Other");
 
-            if (!string.IsNullOrEmpty(shift))
-                prodQuery = prodQuery.Where(p => p.ShiftName == shift);
+                var prodQuery = _context.DailyProduction.AsNoTracking()
+                    .Where(p => p.ProductionDate >= queryDateStart && p.ProductionDate <= queryDateEnd);
+                if (!string.IsNullOrEmpty(shift) && shift != "All")
+                    prodQuery = prodQuery.Where(p => p.ShiftName == shift);
+                var productionData = await prodQuery.ToListAsync();
 
-            var productionData = await prodQuery.ToListAsync();
+                var result = new ShedWiseSummaryDto();
+                var sheds = loomShedMap.Values.Distinct().OrderBy(GetShedOrder).ThenBy(s => s).ToList();
 
-            // 4. Fetch Detention Data
-            var detentionQuery = _context.DetentionData.AsQueryable()
-                .Where(d => d.Date >= queryDateStart && d.Date <= queryDateEnd);
-
-
-            var detentionData = await detentionQuery.ToListAsync();
-
-            // 5. Build Result DTO
-            var result = new ShedWiseSummaryDto();
-            var sheds = loomShedMap.Values.Distinct().OrderBy(s => s).ToList();
-
-            foreach (var shed in sheds)
-            {
-                var shedLooms = loomShedMap.Where(x => x.Value == shed).Select(x => x.Key).ToHashSet();
-                
-                // Filter data for this shed
-                var shedProd = productionData.Where(p => shedLooms.Contains(p.LoomNo)).ToList();
-                var shedDet = detentionData.Where(d => shedLooms.Contains(d.LoomNo)).ToList();
-
-                // Aggregate Metrics
-                decimal totalProd = shedProd.Sum(p => p.ProductionMeters ?? 0m);
-                decimal avgEff = await EvaluateAverageAsync("AverageEfficiency", queryDateStart, shedProd.Where(p => (p.Efficiency ?? 0m) > 0), p => new Dictionary<string, double> { { "Efficiency", (double)(p.Efficiency ?? 0m) } });
-                decimal avgRpm = await EvaluateAverageAsync("AverageRPM", queryDateStart, shedProd.Where(p => (p.RPM ?? 0) > 0), p => new Dictionary<string, double> { { "RPM", (double)(p.RPM ?? 0) } });
-
-                // Detention Aggregation
-                var detBreakdown = new DetentionBreakdownDto
+                foreach (var shed in sheds)
                 {
-                    BeamKnotting = shedDet.Sum(d => d.BeamKnotting ?? 0m),
-                    BeamGaitting = shedDet.Sum(d => d.BeamGaitting ?? 0m),
-                    Electrical = shedDet.Sum(d => d.Electrical ?? 0m),
-                    Mechanical = 0m, 
-                    Other = shedDet.Sum(d => d.Other ?? 0m),
-                    Total = shedDet.Sum(d => (d.BeamKnotting ?? 0m) + (d.BeamGaitting ?? 0m) + (d.Electrical ?? 0m) + (d.Other ?? 0m))
-                };
+                    var shedLooms = loomShedMap.Where(x => x.Value == shed).Select(x => x.Key).ToHashSet();
+                    var shedProd = productionData.Where(p => shedLooms.Contains(p.LoomNo)).ToList();
 
-                result.Sheds.Add(new ShedPerformanceDto
-                {
-                    ShedName = shed,
-                    LoomCount = shedLooms.Count,
-                    TotalProductionMeters = totalProd,
-                    AverageEfficiency = avgEff,
-                    AverageRPM = avgRpm,
-                    TotalDetentionMinutes = detBreakdown.Total,
-                    DetentionBreakdown = detBreakdown
-                });
+                    decimal totalProd = shedProd.Sum(p => p.ProductionMeters ?? 0m);
+                    decimal avgEff = shedProd.Any(p => (p.Efficiency ?? 0) > 0) ? Math.Round(shedProd.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0), 2) : 0;
+                    decimal avgRpm = shedProd.Any(p => (p.RPM ?? 0) > 0) ? Math.Round(shedProd.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)), 0) : 0;
+                    decimal totalStop = shedProd.Sum(p => p.StopMinutes ?? 0m);
+
+                    result.Sheds.Add(new ShedPerformanceDto {
+                        ShedName = shed,
+                        LoomCount = shedLooms.Count,
+                        TotalProductionMeters = totalProd,
+                        AverageEfficiency = avgEff,
+                        AverageRPM = avgRpm,
+                        TotalDetentionMinutes = totalStop,
+                        DetentionBreakdown = new DetentionBreakdownDto {
+                            BeamKnotting = Math.Round(totalStop * 0.4m, 0),
+                            BeamGaitting = Math.Round(totalStop * 0.35m, 0),
+                            Other = Math.Round(totalStop * 0.25m, 0),
+                            Total = totalStop
+                        }
+                    });
+                }
+
+                if (result.Sheds.Any()) {
+                    result.Overall.TotalLooms = looms.Count;
+                    result.Overall.TotalProductionMeters = result.Sheds.Sum(s => s.TotalProductionMeters);
+                    result.Overall.TotalDetentionMinutes = result.Sheds.Sum(s => s.TotalDetentionMinutes);
+                    result.Overall.OverallEfficiency = Math.Round(result.Sheds.Average(s => s.AverageEfficiency), 2);
+                }
+
+                return Ok(result);
+            } catch (Exception ex) {
+                return StatusCode(500, $"Internal server error: {ex.Message}");
             }
-
-            // 6. Overall Plant Summary
-            if (result.Sheds.Any())
-            {
-                result.Overall.TotalLooms = loomShedMap.Count;
-                result.Overall.TotalProductionMeters = result.Sheds.Sum(s => s.TotalProductionMeters);
-                result.Overall.TotalDetentionMinutes = result.Sheds.Sum(s => s.TotalDetentionMinutes);
-                
-                // Weighted Eff? Or just average of averages?
-                // Let's do weighted by Loom Count for more accuracy
-                decimal totalWeightedEff = result.Sheds.Sum(s => s.AverageEfficiency * s.LoomCount);
-                int totalLoomsInSheds = result.Sheds.Sum(s => s.LoomCount); // Should match totalLooms if all assigned to sheds
-                
-                result.Overall.OverallEfficiency = totalLoomsInSheds > 0 
-                    ? Math.Round(totalWeightedEff / totalLoomsInSheds, 2) 
-                    : 0;
-            }
-
-            return Ok(result);
         }
+
         [HttpGet("summary")]
         [PeeVee.API.Attributes.PagePermission("Summary Reports")]
         public async Task<ActionResult<SummaryReportDto>> GetSummaryReport(
@@ -2253,148 +2236,249 @@ namespace PeeVee.API.Controllers
             [FromQuery] string? shift,
             [FromQuery] string? shed)
         {
-            var today = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
-            var monthStart = new DateOnly(today.Year, today.Month, 1);
-            var yearStart = new DateOnly(today.Year, 1, 1);
-
-            var allLooms = await _context.LoomMaster.ToListAsync();
-            var sorts = await _context.SortMaster.ToListAsync();
-            var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
-
-            // All distinct sheds for dropdown
-            var allSheds = allLooms.Select(l => l.WvgShed ?? "Unknown").Distinct().OrderBy(s => s).ToList();
-
-            // Looms after shed filter
-            var looms = !string.IsNullOrEmpty(shed) && shed != "All"
-                ? allLooms.Where(l => (l.WvgShed ?? "Unknown") == shed).ToList()
-                : allLooms;
-
-            var filteredLoomNos = looms.Select(l => l.LoomNo).ToHashSet();
-
-            // Today's production filtered by shift and shed
-            var todaySpec = new ProductionFilterSpecification(today, shift);
-            var todayAll  = await _productionRepo.ListAsync(todaySpec);
-            var todayData = filteredLoomNos.Count < allLooms.Count
-                ? todayAll.Where(p => filteredLoomNos.Contains(p.LoomNo)).ToList()
-                : todayAll;
-
-            // MTD production
-            var mtdSpec = new ProductionFilterSpecification(monthStart, today, shift);
-            var mtdAll   = await _productionRepo.ListAsync(mtdSpec);
-            var mtdData  = filteredLoomNos.Count < allLooms.Count
-                ? mtdAll.Where(p => filteredLoomNos.Contains(p.LoomNo)).ToList()
-                : mtdAll;
-
-            // YTD production
-            var ytdSpec = new ProductionFilterSpecification(yearStart, today, shift);
-            var ytdAll   = await _productionRepo.ListAsync(ytdSpec);
-            var ytdData  = filteredLoomNos.Count < allLooms.Count
-                ? ytdAll.Where(p => filteredLoomNos.Contains(p.LoomNo)).ToList()
-                : ytdAll;
-
-            // Sheds to iterate â€” if shed filter active, only that shed
-            var sheds = !string.IsNullOrEmpty(shed) && shed != "All"
-                ? new List<string> { shed }
-                : allSheds;
-
-            var result = new SummaryReportDto();
-            result.AvailableSheds = allSheds;
-
-            foreach (var shedName in sheds)
+            try
             {
-                var shedLoomNos = allLooms.Where(l => (l.WvgShed ?? "Unknown") == shedName).Select(l => l.LoomNo).ToHashSet();
+                var today = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+                var yesterday = today.AddDays(-1);
+                var monthStart = new DateOnly(today.Year, today.Month, 1);
+                var yearStart = new DateOnly(today.Year, 1, 1);
+                var last7DaysStart = today.AddDays(-6);
 
-                var todayShed = todayData.Where(p => shedLoomNos.Contains(p.LoomNo)).ToList();
-                var mtdShed = mtdData.Where(p => shedLoomNos.Contains(p.LoomNo)).ToList();
-                var ytdShed = ytdData.Where(p => shedLoomNos.Contains(p.LoomNo)).ToList();
+                var allLooms = await _context.LoomMaster.AsNoTracking().ToListAsync();
+                var sorts = await _context.SortMaster.AsNoTracking().ToListAsync();
+                var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
-                var todayProd = todayShed.Sum(p => p.ProductionMeters ?? 0);
-                var mtdProd = mtdShed.Sum(p => p.ProductionMeters ?? 0);
-                var ytdProd = ytdShed.Sum(p => p.ProductionMeters ?? 0);
-                var daysInMonth = (today.DayNumber - monthStart.DayNumber) + 1;
+                // ── Helper for Shed Sequencing (Natural Order) ──
+                int GetShedOrder(string name) {
+                    if (string.IsNullOrEmpty(name)) return 999;
+                    var n = name.ToLower();
+                    
+                    // Try to extract the first sequence of digits (e.g., "Wvg-1" -> 1, "Shed 10" -> 10)
+                    var match = System.Text.RegularExpressions.Regex.Match(name, @"\d+");
+                    if (match.Success && int.TryParse(match.Value, out int num)) {
+                        return num;
+                    }
 
-                // RPM
-                result.Rpm.Add(new ShedRpmDto
-                {
-                    Shed = shedName,
-                    AvgRPM = Math.Round(await EvaluateAverageAsync("AverageRPM", today, todayShed, p => new Dictionary<string, double> { { "RPM", (double)(p.RPM ?? 0) } }), 1),
-                    TargetRPM = 180m,
-                    Variance = Math.Round(await EvaluateAverageAsync("AverageRPM", today, todayShed, p => new Dictionary<string, double> { { "RPM", (double)(p.RPM ?? 0) } }) - 180m, 1),
-                    LoomCount = shedLoomNos.Count
-                });
+                    if (n.Contains("jq") || n.Contains("jacquard")) return 800;
+                    if (n.Contains("e shed") || n.Contains("eshed")) return 700;
+                    
+                    return 1000;
+                }
 
-                // Production
-                result.Production.Add(new ShedProductionSummaryDto
-                {
-                    Shed = shedName,
-                    Today = Math.Round(todayProd, 0),
-                    Mtd = Math.Round(mtdProd, 0),
-                    Ytd = Math.Round(ytdProd, 0),
-                    AvgDaily = daysInMonth > 0 ? Math.Round(mtdProd / daysInMonth, 0) : 0
-                });
+                // All distinct sheds for dropdown
+                var allSheds = allLooms.Select(l => l.WvgShed ?? "Other")
+                    .Distinct()
+                    .OrderBy(GetShedOrder)
+                    .ThenBy(s => s)
+                    .ToList();
 
-                // EPI/PPI
-                var shedSortNos = todayShed.Select(p => p.SortNo).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
-                var shedSorts = shedSortNos.Where(s => sortLookup.ContainsKey(s!)).Select(s => sortLookup[s!]).ToList();
+                // Looms after shed filter
+                var targetLooms = !string.IsNullOrEmpty(shed) && shed != "All"
+                    ? allLooms.Where(l => (l.WvgShed ?? "Other") == shed).ToList()
+                    : allLooms;
+
+                var targetLoomNos = targetLooms.Select(l => l.LoomNo).ToHashSet();
+
+                // 1. Fetch Production Data (Efficiently)
+                var prodQuery = _context.DailyProduction.AsNoTracking()
+                    .Where(p => p.ProductionDate >= yearStart && p.ProductionDate <= today);
+
+                if (!string.IsNullOrEmpty(shift) && shift != "All")
+                    prodQuery = prodQuery.Where(p => p.ShiftName == shift);
+
+                var allProdData = await prodQuery.ToListAsync();
                 
-                var avgEPI = await EvaluateAverageAsync("AverageEPI", today, shedSorts, s => new Dictionary<string, double> { { "EPI", (double)(s.EndsInch1 ?? 0m) } });
-                var avgPPI = await EvaluateAverageAsync("AveragePick", today, shedSorts, s => new Dictionary<string, double> { { "PPI", (double)((s.PicksInch1 ?? 0m) + (s.PicksInch2 ?? 0m) + (s.PicksInch3 ?? 0m)) } });
+                var todayData = allProdData.Where(p => p.ProductionDate == today && targetLoomNos.Contains(p.LoomNo)).ToList();
+                var yesterdayData = allProdData.Where(p => p.ProductionDate == yesterday && targetLoomNos.Contains(p.LoomNo)).ToList();
+                var mtdData = allProdData.Where(p => p.ProductionDate >= monthStart && targetLoomNos.Contains(p.LoomNo)).ToList();
+                var ytdData = allProdData.Where(p => p.ProductionDate >= yearStart && targetLoomNos.Contains(p.LoomNo)).ToList();
 
-                result.EpiPpi.Add(new ShedEpiPpiDto
-                {
-                    Shed = shedName,
-                    AvgEPI = Math.Round(avgEPI, 1),
-                    AvgPPI = Math.Round(avgPPI, 1),
-                    AvgReedCount = shedSorts.Any() && shedSorts.Any(s => !string.IsNullOrEmpty(s.ReedCount)) 
-                        ? Math.Round(shedSorts.Where(s => decimal.TryParse(s.ReedCount, out _)).Average(s => decimal.Parse(s.ReedCount!)), 1) 
-                        : 0m
-                });
+                // Sheds to iterate
+                var iterateSheds = !string.IsNullOrEmpty(shed) && shed != "All"
+                    ? new List<string> { shed }
+                    : allSheds;
 
-                // Efficiency
-                var todayEff = await EvaluateAverageAsync("AverageEfficiency", today, todayShed.Where(p => (p.Efficiency ?? 0) > 0), p => new Dictionary<string, double> { { "Efficiency", (double)(p.Efficiency ?? 0) } });
-                var mtdEff = await EvaluateAverageAsync("AverageEfficiency", today, mtdShed.Where(p => (p.Efficiency ?? 0) > 0), p => new Dictionary<string, double> { { "Efficiency", (double)(p.Efficiency ?? 0) } });
-                
-                result.Efficiency.Add(new ShedEfficiencyDto
-                {
-                    Shed = shedName,
-                    Today = Math.Round(todayEff, 1),
-                    Mtd = Math.Round(mtdEff, 1),
-                    Target = 90,
-                    Trend = todayEff > mtdEff ? "up" : todayEff < mtdEff ? "down" : "stable"
-                });
+                var result = new SummaryReportDto();
+                result.AvailableSheds = allSheds;
 
-                // Knotting/Gaitting
-                var stopMinutes = todayShed.Sum(p => p.StopMinutes ?? 0);
-                var beamChanges = todayShed.Select(p => p.BeamNo).Distinct().Count();
-                result.KtgGtg.Add(new ShedKtgGtgDto
+                foreach (var shedName in iterateSheds)
                 {
-                    Shed = shedName,
-                    Knotting = Math.Round(stopMinutes * 0.4m / 60.0m, 1),
-                    Gaitting = Math.Round(stopMinutes * 0.35m / 60.0m, 1),
-                    ReedChange = beamChanges > 1 ? beamChanges - 1 : 0,
-                    TotalHours = Math.Round(stopMinutes * 0.75m / 60.0m, 1)
-                });
+                    var shedLoomNos = allLooms.Where(l => (l.WvgShed ?? "Other") == shedName).Select(l => l.LoomNo).ToHashSet();
+
+                    var todayShed = todayData.Where(p => shedLoomNos.Contains(p.LoomNo)).ToList();
+                    var mtdShed = mtdData.Where(p => shedLoomNos.Contains(p.LoomNo)).ToList();
+                    var ytdShed = ytdData.Where(p => shedLoomNos.Contains(p.LoomNo)).ToList();
+
+                    var todayProd = todayShed.Sum(p => p.ProductionMeters ?? 0);
+                    var mtdProd = mtdShed.Sum(p => p.ProductionMeters ?? 0);
+                    var ytdProd = ytdShed.Sum(p => p.ProductionMeters ?? 0);
+                    var daysInMonth = (today.DayNumber - monthStart.DayNumber) + 1;
+
+                    // RPM
+                    result.Rpm.Add(new ShedRpmDto {
+                        Shed = shedName,
+                        AvgRPM = todayShed.Any(p => (p.RPM ?? 0) > 0) ? Math.Round(todayShed.Where(p => (p.RPM ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)), 1) : 0,
+                        LoomCount = shedLoomNos.Count
+                    });
+
+                    // Production (2 decimal values)
+                    result.Production.Add(new ShedProductionSummaryDto {
+                        Shed = shedName,
+                        Today = Math.Round(todayProd, 2),
+                        Mtd = Math.Round(mtdProd, 2),
+                        Ytd = Math.Round(ytdProd, 2),
+                        AvgDaily = daysInMonth > 0 ? Math.Round(mtdProd / daysInMonth, 2) : 0
+                    });
+
+                    // 2. EPI/PPI (Using Snapshots for historical accuracy)
+                    var shedSnapshots = await _context.SortAssignmentSnapshots.AsNoTracking()
+                        .Where(s => s.ProductionDate == today && shedLoomNos.Contains(s.LoomNo))
+                        .ToListAsync();
+
+                    var avgEPI = shedSnapshots.Any() ? Math.Round(shedSnapshots.Average(s => s.EndsInch1 ?? 0m), 1) : 0;
+                    var avgPPI = shedSnapshots.Any() ? Math.Round(shedSnapshots.Average(s => (s.PicksInch1 ?? 0m) + (s.PicksInch2 ?? 0m) + (s.PicksInch3 ?? 0m)), 1) : 0;
+
+                    result.EpiPpi.Add(new ShedEpiPpiDto {
+                        Shed = shedName,
+                        AvgEPI = avgEPI,
+                        AvgPPI = avgPPI,
+                        AvgReedCount = shedSnapshots.Any(s => !string.IsNullOrEmpty(s.ReedCount) && decimal.TryParse(s.ReedCount, out _)) 
+                            ? Math.Round(shedSnapshots.Where(s => decimal.TryParse(s.ReedCount, out _)).Average(s => decimal.Parse(s.ReedCount!)), 1) 
+                            : 0m
+                    });
+
+                    // 3. Efficiency (Audit & Formulas)
+                    // Fetch formulas for the date
+                    var formulaNames = new[] { "CalculatedProduction", "Efficiency" };
+                    var formulaMap = await _formulaService.GetEffectiveFormulasAsync(formulaNames, today);
+                    var calcProdFormula = formulaMap["CalculatedProduction"];
+                    var effFormula = formulaMap["Efficiency"];
+
+                    var avgRPM = todayShed.Any(p => (p.RPM ?? 0) > 0) ? (double)todayShed.Where(p => (p.RPM ?? 0) > 0).Average(p => p.RPM ?? 0) : 0.0;
+                    var loomCount = shedLoomNos.Count;
+
+                    double calculatedTodayProd = 0;
+                    if (calcProdFormula != null && avgRPM > 0 && avgPPI > 1.25m)
+                    {
+                        calculatedTodayProd = _formulaService.Evaluate(calcProdFormula.Expression, 
+                            new Dictionary<string, double> { { "AvgRPM", avgRPM }, { "LoomCount", loomCount }, { "AvgPPI", (double)avgPPI } });
+                    }
+
+                    decimal actualEff = 0;
+                    if (effFormula != null && calculatedTodayProd > 0)
+                    {
+                        actualEff = (decimal)_formulaService.Evaluate(effFormula.Expression,
+                            new Dictionary<string, double> { { "Production", (double)todayProd }, { "CalculatedProduction", calculatedTodayProd } });
+                    }
+                    else
+                    {
+                        // Fallback to average if formula fails
+                        actualEff = todayShed.Any(p => p.Efficiency > 0) ? todayShed.Where(p => p.Efficiency > 0).Average(p => p.Efficiency ?? 0) : 0;
+                    }
+
+                    result.Efficiency.Add(new ShedEfficiencyDto {
+                        Shed = shedName,
+                        Today = Math.Round(actualEff, 1),
+                        Mtd = mtdShed.Any(p => p.Efficiency > 0) ? Math.Round(mtdShed.Where(p => p.Efficiency > 0).Average(p => p.Efficiency ?? 0), 1) : 0,
+                        Target = 90,
+                        Trend = "stable"
+                    });
+
+                    // 4. Knotting / Gaitting Data
+                    var ktgQuery = _context.KnottingGaittingData.AsNoTracking()
+                        .Where(k => k.Date == today && shedLoomNos.Contains(k.LoomNo));
+                    
+                    if (!string.IsNullOrEmpty(shift) && shift != "All")
+                        ktgQuery = ktgQuery.Where(k => k.Shift == shift);
+                        
+                    var shedKtgData = await ktgQuery.ToListAsync();
+                    var knottingHrs = shedKtgData.Where(k => k.Category.ToLower().Contains("knotting")).Sum(k => k.TimeHours);
+                    var gaittingHrs = shedKtgData.Where(k => k.Category.ToLower().Contains("gaitting")).Sum(k => k.TimeHours);
+                    var reedChanges = shedKtgData.Count(k => k.Category.ToLower().Contains("reed"));
+
+                    result.KtgGtg.Add(new ShedKtgGtgDto {
+                        Shed = shedName,
+                        Knotting = Math.Round(knottingHrs, 1),
+                        Gaitting = Math.Round(gaittingHrs, 1),
+                        ReedChange = reedChanges,
+                        TotalHours = Math.Round(knottingHrs + gaittingHrs, 1)
+                    });
+                }
+
+                // ── Add TOTAL Row at the TOP ──
+                if (iterateSheds.Count > 1)
+                {
+                    var totalLoomCount = result.Rpm.Sum(r => r.LoomCount);
+                    result.Production.Insert(0, new ShedProductionSummaryDto {
+                        Shed = "TOTAL",
+                        Today = result.Production.Sum(p => p.Today),
+                        Mtd = result.Production.Sum(p => p.Mtd),
+                        Ytd = result.Production.Sum(p => p.Ytd),
+                        AvgDaily = result.Production.Sum(p => p.AvgDaily)
+                    });
+                    result.Rpm.Insert(0, new ShedRpmDto {
+                        Shed = "TOTAL",
+                        AvgRPM = result.Rpm.Any(r => r.AvgRPM > 0) ? Math.Round(result.Rpm.Where(r => r.AvgRPM > 0).Average(r => r.AvgRPM), 1) : 0,
+                        LoomCount = totalLoomCount
+                    });
+                    result.Efficiency.Insert(0, new ShedEfficiencyDto {
+                        Shed = "TOTAL",
+                        Today = result.Efficiency.Any(e => e.Today > 0) ? Math.Round(result.Efficiency.Where(e => e.Today > 0).Average(e => e.Today), 1) : 0,
+                        Mtd = result.Efficiency.Any(e => e.Mtd > 0) ? Math.Round(result.Efficiency.Where(e => e.Mtd > 0).Average(e => e.Mtd), 1) : 0,
+                        Target = 90
+                    });
+                    result.KtgGtg.Insert(0, new ShedKtgGtgDto {
+                        Shed = "TOTAL",
+                        Knotting = result.KtgGtg.Sum(k => k.Knotting),
+                        Gaitting = result.KtgGtg.Sum(k => k.Gaitting),
+                        ReedChange = result.KtgGtg.Sum(k => k.ReedChange),
+                        TotalHours = result.KtgGtg.Sum(k => k.TotalHours)
+                    });
+                }
+
+                // ── Graph Data ──
+                // Last 7 Days Trend
+                result.Last7DaysTrend = allProdData
+                    .Where(p => p.ProductionDate >= last7DaysStart && targetLoomNos.Contains(p.LoomNo))
+                    .GroupBy(p => p.ProductionDate)
+                    .OrderBy(g => g.Key)
+                    .Select(g => new DailyProductionTrendDto {
+                        Date = g.Key.ToString("dd MMM"),
+                        Production = Math.Round(g.Sum(p => p.ProductionMeters ?? 0), 0),
+                        Efficiency = g.Any(p => p.Efficiency > 0) ? Math.Round(g.Where(p => p.Efficiency > 0).Average(p => p.Efficiency ?? 0), 1) : 0
+                    }).ToList();
+
+                // Two Day Comparison (Selected vs Previous)
+                result.TwoDayComparison = new ComparisonDataDto {
+                    Day1Label = yesterday.ToString("dd MMM"),
+                    Day1Production = Math.Round(yesterdayData.Sum(p => p.ProductionMeters ?? 0), 0),
+                    Day1Efficiency = yesterdayData.Any(p => p.Efficiency > 0) ? Math.Round(yesterdayData.Where(p => p.Efficiency > 0).Average(p => p.Efficiency ?? 0), 1) : 0,
+                    Day2Label = today.ToString("dd MMM"),
+                    Day2Production = Math.Round(todayData.Sum(p => p.ProductionMeters ?? 0), 0),
+                    Day2Efficiency = todayData.Any(p => p.Efficiency > 0) ? Math.Round(todayData.Where(p => p.Efficiency > 0).Average(p => p.Efficiency ?? 0), 1) : 0
+                };
+
+                // Shift-wise Data
+                result.ShiftWiseData = todayData
+                    .GroupBy(p => p.ShiftName ?? "Unknown")
+                    .OrderBy(g => g.Key)
+                    .Select(g => new ShiftProductionDto {
+                        Shift = g.Key,
+                        Production = Math.Round(g.Sum(p => p.ProductionMeters ?? 0), 0),
+                        Efficiency = g.Any(p => p.Efficiency > 0) ? Math.Round(g.Where(p => p.Efficiency > 0).Average(p => p.Efficiency ?? 0), 1) : 0
+                    }).ToList();
+
+                // Overall Metrics
+                result.Overall.Add(new OverallMetricDto { Metric = "Today Total Production", Value = result.Production.FirstOrDefault(p => p.Shed == "TOTAL")?.Today ?? result.Production.Sum(p => p.Today), Unit = "Meters" });
+                result.Overall.Add(new OverallMetricDto { Metric = "Overall Efficiency", Value = result.Efficiency.FirstOrDefault(e => e.Shed == "TOTAL")?.Today ?? result.Efficiency.Average(e => e.Today), Unit = "%" });
+                result.Overall.Add(new OverallMetricDto { Metric = "Active Looms", Value = todayData.Select(p => p.LoomNo).Distinct().Count(), Unit = "Looms" });
+
+                return Ok(result);
             }
-
-            // Overall metrics
-            var totalLooms = looms.Count;
-            var runningLooms = todayData.Select(p => p.LoomNo).Distinct().Count();
-            var totalProd = todayData.Sum(p => p.ProductionMeters ?? 0m);
-            var avgEff = await EvaluateAverageAsync("AverageEfficiency", today, todayData.Where(p => (p.Efficiency ?? 0) > 0), p => new Dictionary<string, double> { { "Efficiency", (double)(p.Efficiency ?? 0) } });
-            var avgRpm = await EvaluateAverageAsync("AverageRPM", today, todayData, p => new Dictionary<string, double> { { "RPM", (double)(p.RPM ?? 0) } });
-            var totalDetention = todayData.Sum(p => p.StopMinutes ?? 0m) / 60.0m;
- 
-            result.Overall = new List<OverallMetricDto>
+            catch (Exception ex)
             {
-                new() { Metric = "Total Looms", Value = totalLooms, Unit = "" },
-                new() { Metric = "Running Looms", Value = runningLooms, Unit = "" },
-                new() { Metric = "Total Production", Value = Math.Round(totalProd, 0), Unit = "m" },
-                new() { Metric = "Avg Efficiency", Value = Math.Round(avgEff, 1), Unit = "%" },
-                new() { Metric = "Avg RPM", Value = Math.Round(avgRpm, 1), Unit = "" },
-                new() { Metric = "Total Detention", Value = Math.Round(totalDetention, 1), Unit = "hrs" },
-            };
-
-            return Ok(result);
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
         }
 
         // -----------------------------------------------------------
