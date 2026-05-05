@@ -13,7 +13,10 @@ namespace PeeVee.API.Data
         public DbSet<PpcReedMaster> ReedMaster { get; set; }
         public DbSet<PpcYarnMaster> YarnMaster { get; set; }
         public DbSet<PpcSortMaster> SortMaster { get; set; }
-        public DbSet<PpcAdvice> Advices { get; set; }
+        public DbSet<PpcAdviceFull> AdvicesFull { get; set; }
+        public DbSet<PpcYarnRequirement> YarnRequirements { get; set; }
+        public DbSet<PpcWarpProgram> WarpPrograms { get; set; }
+        public DbSet<PpcLoomProduction> LoomProductions { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -25,15 +28,16 @@ namespace PeeVee.API.Data
             modelBuilder.Entity<PpcReedMaster>().ToTable("ReedMaster");
             modelBuilder.Entity<PpcYarnMaster>().ToTable("YarnMaster");
             modelBuilder.Entity<PpcSortMaster>().ToTable("SortMaster");
-            modelBuilder.Entity<PpcAdvice>().ToTable("Advices");
-
             // Explicitly map primary keys (all are 'id')
             modelBuilder.Entity<PpcLoomStatus>().HasKey(e => e.id);
             modelBuilder.Entity<PpcDailyReport>().HasKey(e => e.id);
             modelBuilder.Entity<PpcReedMaster>().HasKey(e => e.id);
             modelBuilder.Entity<PpcYarnMaster>().HasKey(e => e.id);
             modelBuilder.Entity<PpcSortMaster>().HasKey(e => e.id);
-            modelBuilder.Entity<PpcAdvice>().HasKey(e => e.id);
+            modelBuilder.Entity<PpcAdviceFull>().ToTable("Advices");
+            modelBuilder.Entity<PpcYarnRequirement>().ToTable("YarnReqirment");
+            modelBuilder.Entity<PpcWarpProgram>().ToTable("WarpProgram");
+            modelBuilder.Entity<PpcLoomProduction>().ToTable("LoomProduction");
         }
     }
 }

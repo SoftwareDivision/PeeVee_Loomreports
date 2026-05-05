@@ -10,6 +10,9 @@ namespace PeeVee.API.Controllers
     {
         private readonly PpcDbContext _ppc;
 
+        private DateTime ToUtc(DateTime dt) => 
+            DateTime.SpecifyKind(dt, DateTimeKind.Utc);
+
         public PpcController(PpcDbContext ppc)
         {
             _ppc = ppc;
@@ -27,8 +30,8 @@ namespace PeeVee.API.Controllers
         {
             try
             {
-                var fromDate = DateTime.SpecifyKind((from ?? DateTime.UtcNow.AddDays(-1)).Date, DateTimeKind.Utc);
-                var toDate   = DateTime.SpecifyKind((to   ?? DateTime.UtcNow.AddDays(-1)).Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
+                var fromDate = ToUtc((from ?? DateTime.UtcNow.AddDays(-1)).Date);
+                var toDate   = ToUtc((to   ?? DateTime.UtcNow.AddDays(-1)).Date.AddDays(1).AddTicks(-1));
 
                 // Group loom status by sort for the date range
                 var grouped = _ppc.LoomStatus
@@ -45,7 +48,7 @@ namespace PeeVee.API.Controllers
 
                 // Preload lookups once to avoid N+1 queries
                 var sortNos    = grouped.Select(g => g.SortNo).Distinct().ToList();
-                var advices    = _ppc.Advices
+                var advices    = _ppc.AdvicesFull
                     .Where(a => sortNos.Contains(a.sortno))
                     .ToList();
                 var sortMasters = _ppc.SortMaster
@@ -100,8 +103,8 @@ namespace PeeVee.API.Controllers
             try
             {
                 // Npgsql requires DateTimeKind.Utc for 'timestamp with time zone' columns
-                var fromDate = DateTime.SpecifyKind((from ?? DateTime.UtcNow).Date, DateTimeKind.Utc);
-                var toDate   = DateTime.SpecifyKind((to   ?? DateTime.UtcNow).Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
+                var fromDate = ToUtc((from ?? DateTime.UtcNow).Date);
+                var toDate   = ToUtc((to   ?? DateTime.UtcNow).Date.AddDays(1).AddTicks(-1));
 
                 var data = _ppc.DailyReport
                     .Where(d => d.ddate >= fromDate && d.ddate <= toDate)
@@ -168,8 +171,8 @@ namespace PeeVee.API.Controllers
         {
             try
             {
-                var fromDate = DateTime.SpecifyKind((from ?? DateTime.UtcNow).Date, DateTimeKind.Utc);
-                var toDate   = DateTime.SpecifyKind((to   ?? DateTime.UtcNow).Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
+                var fromDate = ToUtc((from ?? DateTime.UtcNow).Date);
+                var toDate   = ToUtc((to   ?? DateTime.UtcNow).Date.AddDays(1).AddTicks(-1));
 
                 var query = _ppc.LoomStatus
                     .Where(l => l.productiondate >= fromDate && l.productiondate <= toDate);
@@ -186,6 +189,68 @@ namespace PeeVee.API.Controllers
             {
                 return StatusCode(500, new { Message = ex.Message, Detail = ex.InnerException?.Message });
             }
+        }
+
+        // ── Advices ──────────────────────────────────────────────────────────
+        [HttpGet("advices")]
+        public IActionResult GetAdvices([FromQuery] string? type)
+        {
+            var query = _ppc.AdvicesFull.AsQueryable();
+            if (!string.IsNullOrEmpty(type))
+                query = query.Where(a => a.advicetype == type);
+            return Ok(query.OrderByDescending(a => a.mfgdt).ToList());
+        }
+
+        // ── Yarn Requirements ────────────────────────────────────────────────
+        [HttpGet("yarn-requirements")]
+        public IActionResult GetYarnRequirements()
+        {
+            var data = _ppc.YarnRequirements
+                .Where(a => a.compflag == "0")
+                .OrderByDescending(a => a.mfgdt)
+                .ToList();
+            return Ok(data);
+        }
+
+        // ── Weft Requirement ─────────────────────────────────────────────────
+        [HttpGet("weft-requirement")]
+        public IActionResult GetWeftRequirement(
+            [FromQuery] DateTime? from,
+            [FromQuery] DateTime? to)
+        {
+            var fromDate = ToUtc(from ?? DateTime.Today.AddDays(-1));
+            var toDate = ToUtc(to ?? DateTime.Today);
+            var data = _ppc.LoomProductions
+                .Where(l => l.productiondate >= fromDate && 
+                            l.productiondate <= toDate)
+                .OrderByDescending(l => l.productiondate)
+                .ToList();
+            return Ok(data);
+        }
+
+        // ── Manufacturing Advice ─────────────────────────────────────────────
+        [HttpGet("manufacturing-advice")]
+        public IActionResult GetManufacturingAdvice(
+            [FromQuery] DateTime? from,
+            [FromQuery] DateTime? to,
+            [FromQuery] string? type)
+        {
+            var fromDate = ToUtc(from ?? DateTime.Today.AddDays(-30));
+            var toDate = ToUtc(to ?? DateTime.Today);
+            var query = _ppc.AdvicesFull.AsQueryable();
+            if (!string.IsNullOrEmpty(type))
+                query = query.Where(a => a.advicetype == type);
+            return Ok(query.OrderByDescending(a => a.mfgdt).ToList());
+        }
+
+        // ── Warp Programs ────────────────────────────────────────────────────
+        [HttpGet("warp-programs")]
+        public IActionResult GetWarpPrograms()
+        {
+            var data = _ppc.WarpPrograms
+                .OrderByDescending(a => a.mfgdt)
+                .ToList();
+            return Ok(data);
         }
     }
 }

@@ -57,6 +57,10 @@ import PpcYarnMasterPage    from "./pages/reports/PpcYarnMasterPage";
 import PpcDailyReportPage   from "./pages/reports/PpcDailyReportPage";
 import PpcLoomStatusPage    from "./pages/reports/PpcLoomStatusPage";
 import PpcAvgReedSpacePage from "./pages/reports/PpcAvgReedSpacePage";
+import PpcAdvicesPage from "./pages/reports/PpcAdvicesPage";
+import PpcYarnRequirementPage from "./pages/reports/PpcYarnRequirementPage";
+import PpcWeftRequirementPage from "./pages/reports/PpcWeftRequirementPage";
+import PpcManufacturingAdvicePage from "./pages/reports/PpcManufacturingAdvicePage";
 
 // Master Pages
 import LoomMasterPage from "./pages/masters/LoomMasterPage";
@@ -142,6 +146,10 @@ const App = () => (
                 <Route path="/reports/shed-wise-summary" element={<ShedWiseSummaryReport />} />
 
                 {/* PPC Data Routes */}
+                <Route path="/reports/ppc-advices" element={<PpcAdvicesPage />} />
+                <Route path="/reports/ppc-yarn-requirement" element={<PpcYarnRequirementPage />} />
+                <Route path="/reports/ppc-weft-requirement" element={<PpcWeftRequirementPage />} />
+                <Route path="/reports/ppc-manufacturing-advice" element={<PpcManufacturingAdvicePage />} />
                 <Route path="/reports/ppc-daily-report"  element={<PpcDailyReportPage />} />
                 <Route path="/reports/ppc-reed-master"   element={<PpcReedMasterPage />} />
                 <Route path="/reports/ppc-yarn-master"   element={<PpcYarnMasterPage />} />
