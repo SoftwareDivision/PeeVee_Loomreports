@@ -239,7 +239,12 @@ export default function CountReportsPage() {
                 {weftData && (
                     <>
                         <p className="text-sm text-muted-foreground mb-4 print:hidden">Total Looms: {weftData.totalLooms}</p>
-                        <DataTable data={activeTab === 'weft-count-wise' ? filteredData : weftData.data} columns={currentCols} keyField="id" />
+                        <DataTable 
+                            data={activeTab === 'weft-count-wise' ? filteredData : weftData.data} 
+                            columns={currentCols} 
+                            keyField="id" 
+                            message={weftData.message}
+                        />
                     </>
                 )}
             </TabsContent>
@@ -248,7 +253,12 @@ export default function CountReportsPage() {
                 {warpData && (
                     <>
                         <p className="text-sm text-muted-foreground mb-4 print:hidden">Total Looms: {warpData.totalLooms}</p>
-                        <DataTable data={activeTab === 'weft-loom-number' ? filteredData : warpData.data} columns={currentCols} keyField="id" />
+                        <DataTable 
+                            data={activeTab === 'weft-loom-number' ? filteredData : warpData.data} 
+                            columns={currentCols} 
+                            keyField="id" 
+                            message={warpData.message}
+                        />
                     </>
                 )}
             </TabsContent>

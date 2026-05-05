@@ -21,6 +21,7 @@ namespace PeeVee.API.DTOs
 
         // Legacy/Table Data (kept for drill-down if needed, but primary focus is Summaries)
         public List<ReedSpaceLoomDto> AllLooms { get; set; } = new(); 
+        public string? Message { get; set; }
     }
 
     public class ReedSpaceSummaryDto
@@ -138,6 +139,7 @@ namespace PeeVee.API.DTOs
     {
         public List<CountLoomDetailDto> Data { get; set; } = new();
         public int TotalLooms { get; set; }
+        public string? Message { get; set; }
     }
 
     public class CountLoomDetailDto
@@ -147,15 +149,28 @@ namespace PeeVee.API.DTOs
         public string SortNo { get; set; } = "";
         public string GroupKey { get; set; } = "";
         public string Description { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("value1")]
         public string Value1 { get; set; } = "";
         public string Value1Label { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("value2")]
         public string Value2 { get; set; } = "";
         public string Value2Label { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("value3")]
         public string Value3 { get; set; } = "";
         public string Value3Label { get; set; } = "";
+        
         public string Extra { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("WeftMaterial")]
         public string WeftMaterial { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("WeftYarnType")]
         public string WeftYarnType { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("WeftBlend")]
         public string WeftBlend { get; set; } = "";
     }
 

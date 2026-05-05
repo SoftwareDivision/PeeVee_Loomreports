@@ -1875,10 +1875,8 @@ namespace PeeVee.API.Controllers
         [PeeVee.API.Attributes.PagePermission("Reed Space Reports")]
         public async Task<ActionResult<ReedSpaceReportDto>> GetReedSpaceReport(DateTime? date = null, DateTime? startDate = null, DateTime? endDate = null, string? shift = null)
         {
-            var looms = await _context.LoomMaster.ToListAsync();
-            var sorts = await _context.SortMaster.ToListAsync();
-            var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
-            var groups = await _context.LoomGroups.ToListAsync();
+            var looms = await _context.LoomMaster.AsNoTracking().ToListAsync();
+            var groups = await _context.LoomGroups.AsNoTracking().ToListAsync();
 
             // Determine target date range
             var targetEnd = endDate ?? date ?? DateTime.UtcNow;
@@ -1886,7 +1884,7 @@ namespace PeeVee.API.Controllers
             var targetStartOnly = startDate != null ? DateOnly.FromDateTime(startDate.Value) : (date != null ? DateOnly.FromDateTime(date.Value) : (DateOnly?)null);
 
             // 1. Fetch production metrics (Server-side aggregation)
-            var prodMetricsQuery = _context.DailyProduction.AsQueryable();
+            var prodMetricsQuery = _context.DailyProduction.AsNoTracking();
             if (targetStartOnly.HasValue)
                 prodMetricsQuery = prodMetricsQuery.Where(p => p.ProductionDate >= targetStartOnly.Value && p.ProductionDate <= targetEndOnly);
             else
@@ -1904,28 +1902,34 @@ namespace PeeVee.API.Controllers
                 })
                 .ToListAsync();
             
-            var prodByLoom = prodMetricsList.ToDictionary(x => x.LoomNo, x => new { x.Production, x.AvgEfficiency });
+            var prodByLoom = prodMetricsList.ToDictionary(x => x.LoomNo, x => new { x.Production, x.AvgEfficiency }, StringComparer.OrdinalIgnoreCase);
 
             // 2. Fetch active looms for the target date
-            var activeLoomsQuery = _context.DailyProduction.Where(p => p.ProductionDate == targetEndOnly);
+            var activeLoomsQuery = _context.DailyProduction.AsNoTracking()
+                .Where(p => p.ProductionDate == targetEndOnly);
             if (!string.IsNullOrEmpty(shift) && shift != "All")
                 activeLoomsQuery = activeLoomsQuery.Where(p => p.ShiftName == shift);
 
-            var activeLoomSet = (await activeLoomsQuery.Select(p => p.LoomNo).Distinct().ToListAsync()).ToHashSet();
+            var activeLoomSet = (await activeLoomsQuery.Select(p => p.LoomNo).Distinct().ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            // 3. Get most recent sort assignments (Limit lookback to 90 days for performance)
-            var sortLookbackDate = targetEndOnly.AddDays(-90);
-            var sortQuery = _context.DailyProduction
-                .Where(p => p.ProductionDate >= sortLookbackDate && p.ProductionDate <= targetEndOnly);
-            
-            if (!string.IsNullOrEmpty(shift) && shift != "All")
-                sortQuery = sortQuery.Where(p => p.ShiftName == shift);
-
-            var loomSorts = await sortQuery
-                .GroupBy(p => p.LoomNo)
-                .Select(g => new { LoomNo = g.Key, SortNo = g.OrderByDescending(p => p.ProductionDate).First().SortNo })
+            // 3. Get Snapshots for historical integrity (Reed Space)
+            var snapshotDateStart = targetStartOnly ?? targetEndOnly;
+            var snapshots = await _context.SortAssignmentSnapshots.AsNoTracking()
+                .Where(s => s.ProductionDate >= snapshotDateStart && s.ProductionDate <= targetEndOnly)
                 .ToListAsync();
-            var loomSortLookup = loomSorts.ToDictionary(x => x.LoomNo, x => x.SortNo ?? "");
+
+            if (!snapshots.Any())
+            {
+                return Ok(new ReedSpaceReportDto { 
+                    Message = "Please upload data for the selected date in Datewise Sort Master." 
+                });
+            }
+
+            // Map snapshots by LoomNo (Latest in period)
+            var snapshotLookup = snapshots
+                .OrderByDescending(s => s.ProductionDate)
+                .GroupBy(s => s.LoomNo)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
             var result = new ReedSpaceReportDto();
             int id = 1;
@@ -1934,19 +1938,21 @@ namespace PeeVee.API.Controllers
 
             foreach (var loom in looms.OrderBy(l => l.LoomNo))
             {
-                var sortNo = loomSortLookup.ContainsKey(loom.LoomNo) ? loomSortLookup[loom.LoomNo] : "";
-                var sort = !string.IsNullOrEmpty(sortNo) && sortLookup.ContainsKey(sortNo) ? sortLookup[sortNo] : null;
+                var snap = snapshotLookup.ContainsKey(loom.LoomNo) ? snapshotLookup[loom.LoomNo] : null;
+                var sortNo = snap?.SortNo ?? "";
 
                 decimal reedSpaceRaw = 0m;
-                if (sort != null && !string.IsNullOrEmpty(sort.ReedSpace))
+                if (snap != null && !string.IsNullOrEmpty(snap.ReedSpace))
                 {
-                    decimal.TryParse(sort.ReedSpace.Replace("cm", "").Replace("\"", "").Trim(), out reedSpaceRaw);
+                    var cleaned = new string(snap.ReedSpace.Where(c => char.IsDigit(c) || c == '.').ToArray());
+                    decimal.TryParse(cleaned, out reedSpaceRaw);
                 }
 
                 decimal widthRaw = 0m;
                 if (!string.IsNullOrEmpty(loom.LoomWidth))
                 {
-                    decimal.TryParse(loom.LoomWidth.Replace("\"", "").Replace("cm", "").Trim(), out widthRaw);
+                    var cleanedWidth = new string(loom.LoomWidth.Where(c => char.IsDigit(c) || c == '.').ToArray());
+                    decimal.TryParse(cleanedWidth, out widthRaw);
                 }
 
                 var status = activeLoomSet.Contains(loom.LoomNo) ? "Running" : "Stopped";
@@ -2318,16 +2324,16 @@ namespace PeeVee.API.Controllers
             return Ok(result);
         }
 
-        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // -----------------------------------------------------------
         //  9. Count & Loom Detail Reports
         //  Returns data based on report type parameter
-        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // -----------------------------------------------------------
         [HttpGet("count-loom/{type}")]
         public async Task<ActionResult<CountLoomReportDto>> GetCountLoomReport(string type, DateTime? startDate = null, DateTime? endDate = null, string? shift = null, int? groupId = null)
         {
             var loomsQuery = _context.LoomMaster.AsQueryable();
 
-            // Group Filter (LoomGroups)
+            // Group Filter (LoomGroups)s
             if (groupId.HasValue)
             {
                 var group = await _context.LoomGroups.FindAsync(groupId.Value);
@@ -2341,14 +2347,16 @@ namespace PeeVee.API.Controllers
 
             var looms = await loomsQuery.ToListAsync();
             var sorts = await _context.SortMaster.ToListAsync();
-            var sortLookup = sorts.ToDictionary(s => s.SortNo, s => s);
 
             // Get current sort assignments based on Date and Shift
             var targetEndOnly = endDate.HasValue ? DateOnly.FromDateTime(endDate.Value) : DateOnly.FromDateTime(DateTime.UtcNow);
+            var isSingleDate = !startDate.HasValue || DateOnly.FromDateTime(startDate.Value) == targetEndOnly;
 
-            // We use a 90-day lookback to find the most recent sort assigned to each loom
-            var sortLookbackDate = targetEndOnly.AddDays(-90);
-            var sortProdQuery = _context.DailyProduction
+            // PERFORMANCE OPTIMIZATION: Reduce lookback if looking at a single date
+            // For historical integrity, we only care about what was on the loom on THAT day
+            var sortLookbackDate = isSingleDate ? targetEndOnly : targetEndOnly.AddDays(-30);
+            
+            var sortProdQuery = _context.DailyProduction.AsNoTracking()
                 .Where(p => p.ProductionDate >= sortLookbackDate && p.ProductionDate <= targetEndOnly);
 
             if (!string.IsNullOrEmpty(shift) && shift != "All")
@@ -2360,18 +2368,40 @@ namespace PeeVee.API.Controllers
                 .GroupBy(p => p.LoomNo)
                 .Select(g => new { LoomNo = g.Key, SortNo = g.OrderByDescending(p => p.ProductionDate).First().SortNo })
                 .ToListAsync();
-            var loomSortLookup = loomSorts.ToDictionary(x => x.LoomNo, x => x.SortNo ?? "");
+            var loomSortLookup = loomSorts.ToDictionary(x => x.LoomNo, x => x.SortNo ?? "", StringComparer.OrdinalIgnoreCase);
+
+            // OPTIMIZATION: Pre-group looms by their current SortNo to avoid scanning looms list inside loops
+            var loomsBySort = looms
+                .Where(l => loomSortLookup.ContainsKey(l.LoomNo))
+                .GroupBy(l => loomSortLookup[l.LoomNo])
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
             // Get snapshots for the target period to ensure historical details are accurate
-            var snapshotDateStart = startDate.HasValue ? DateOnly.FromDateTime(startDate.Value) : targetEndOnly.AddDays(-30);
-            var snapshots = await _context.SortAssignmentSnapshots
+            var snapshotDateStart = startDate.HasValue ? DateOnly.FromDateTime(startDate.Value) : targetEndOnly;
+            var snapshots = await _context.SortAssignmentSnapshots.AsNoTracking()
                 .Where(s => s.ProductionDate >= snapshotDateStart && s.ProductionDate <= targetEndOnly)
                 .ToListAsync();
+
+            if (!snapshots.Any())
+            {
+                return Ok(new CountLoomReportDto { 
+                    TotalLooms = looms.Count, 
+                    Message = "Please upload data for the selected date in Datewise Sort Master." 
+                });
+            }
             
-            // Create a lookup for snapshots: LoomNo -> Latest Snapshot in period
+            // Map snapshots by LoomNo (Latest in period)
             var snapshotLookup = snapshots
+                .OrderByDescending(s => s.ProductionDate)
                 .GroupBy(s => s.LoomNo)
-                .ToDictionary(g => g.Key, g => g.OrderByDescending(s => s.ProductionDate).First());
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            // Sort-based lookup for historical sort details
+            var sortSnapshotLookup = snapshots
+                .Where(s => !string.IsNullOrEmpty(s.SortNo))
+                .OrderByDescending(s => s.ProductionDate)
+                .GroupBy(s => s.SortNo!)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
             var result = new CountLoomReportDto { TotalLooms = looms.Count };
             int id = 1;
@@ -2379,71 +2409,96 @@ namespace PeeVee.API.Controllers
             switch (type.ToLower())
             {
                 case "weft-count-wise":
-                    var weftGroups = sorts.Where(s => !string.IsNullOrEmpty(s.WeftCount1))
-                        .GroupBy(s => s.WeftCount1!)
-                        .OrderBy(g => g.Key);
-                    foreach (var g in weftGroups)
-                    {
-                        var sortNos = g.Select(s => s.SortNo).ToHashSet();
-                        var groupedLooms = looms.Where(l => loomSortLookup.ContainsKey(l.LoomNo) && sortNos.Contains(loomSortLookup[l.LoomNo]))
-                            .OrderBy(l => l.LoomNo)
-                            .Select(l => l.LoomNo)
-                            .ToList();
-
-                        if (groupedLooms.Any())
+                    var loomToDetails = looms.Select(l => {
+                        var snap = snapshotLookup.ContainsKey(l.LoomNo) ? snapshotLookup[l.LoomNo] : null;
+                        var prodSortNo = loomSortLookup.ContainsKey(l.LoomNo) ? loomSortLookup[l.LoomNo] : "";
+                        
+                        // If no loom-specific snapshot, try finding historical snapshot for this SortNo in current period
+                        if (snap == null && !string.IsNullOrEmpty(prodSortNo) && sortSnapshotLookup.ContainsKey(prodSortNo))
                         {
-                            // Find any snapshot for the looms in this count group to get details
-                            var sampleLoom = groupedLooms.First();
-                            var snap = snapshotLookup.ContainsKey(sampleLoom) ? snapshotLookup[sampleLoom] : null;
-                            var sort = g.First();
-
-                            result.Data.Add(new CountLoomDetailDto
-                            {
-                                Id = id++,
-                                GroupKey = g.Key,
-                                Description = $"Weft Count: {g.Key}",
-                                Value1 = groupedLooms.Count.ToString(),
-                                Value1Label = "Loom Count",
-                                Value2 = g.Count().ToString(),
-                                Value2Label = "Sort Count",
-                                Value3 = string.Join(", ", groupedLooms),
-                                Value3Label = "Loom Nos",
-                                // Use snapshot if available, else current master
-                                WeftMaterial = snap?.WeftMaterial1 ?? sort.WeftMaterial1 ?? "",
-                                WeftYarnType = snap?.WeftYarnType1 ?? sort.WeftYarnType1 ?? "",
-                                WeftBlend = snap?.WeftBlendPer1 ?? sort.WeftBlendPer1 ?? ""
-                            });
+                            snap = sortSnapshotLookup[prodSortNo];
                         }
+
+                        if (snap == null) return null;
+                        
+                        return new {
+                            Loom = l,
+                            WeftCount = snap.WeftCount1 ?? "N/A",
+                            Material = snap.WeftMaterial1 ?? "",
+                            YarnType = snap.WeftYarnType1 ?? "",
+                            Blend = snap.WeftBlendPer1 ?? ""
+                        };
+                    })
+                    .Where(x => x != null)
+                    .GroupBy(x => x!.WeftCount)
+                    .OrderBy(g => g.Key);
+
+                    foreach (var g in loomToDetails)
+                    {
+                        var first = g.First();
+                        var groupedLoomNos = g.OrderBy(x => x.Loom.LoomNo).Select(x => x.Loom.LoomNo).ToList();
+                        
+                        result.Data.Add(new CountLoomDetailDto
+                        {
+                            Id = id++,
+                            GroupKey = g.Key,
+                            Description = $"Weft Count: {g.Key}",
+                            Value1 = groupedLoomNos.Count.ToString(),
+                            Value1Label = "Loom Count",
+                            Value3 = string.Join(", ", groupedLoomNos),
+                            Value3Label = "Loom Nos",
+                            // Use frontend-expected casing if needed or consistent camelCase
+                            WeftMaterial = first.Material,
+                            WeftYarnType = first.YarnType,
+                            WeftBlend = first.Blend
+                        });
                     }
                     break;
 
                 case "weft-loom-number":
-                    var groupedBySort = looms
-                        .GroupBy(l => new { 
-                            SortNo = snapshotLookup.ContainsKey(l.LoomNo) ? snapshotLookup[l.LoomNo].SortNo : (loomSortLookup.ContainsKey(l.LoomNo) ? loomSortLookup[l.LoomNo] : ""), 
-                            Shed = l.WvgShed ?? "Unknown" 
-                        })
-                        .OrderBy(g => g.Key.SortNo);
+                    var loomBySortDetails = looms.Select(l => {
+                        var snap = snapshotLookup.ContainsKey(l.LoomNo) ? snapshotLookup[l.LoomNo] : null;
+                        var prodSortNo = loomSortLookup.ContainsKey(l.LoomNo) ? loomSortLookup[l.LoomNo] : "";
+                        
+                        // Priority: Loom Snapshot -> Sort Snapshot
+                        if (snap == null && !string.IsNullOrEmpty(prodSortNo) && sortSnapshotLookup.ContainsKey(prodSortNo))
+                        {
+                            snap = sortSnapshotLookup[prodSortNo];
+                        }
 
-                    foreach (var g in groupedBySort)
+                        if (snap == null) return null;
+                        
+                        return new {
+                            Loom = l,
+                            SortNo = snap.SortNo ?? "N/A",
+                            Shed = l.WvgShed ?? "Unknown",
+                            WeftCount = snap.WeftCount1 ?? "N/A",
+                            Material = snap.WeftMaterial1 ?? "",
+                            YarnType = snap.WeftYarnType1 ?? "",
+                            Blend = snap.WeftBlendPer1 ?? ""
+                        };
+                    })
+                    .Where(x => x != null)
+                    .GroupBy(x => new { x!.SortNo, x!.Shed })
+                    .OrderBy(g => g.Key.SortNo);
+
+                    foreach (var g in loomBySortDetails)
                     {
-                        var loomNos = g.Select(l => l.LoomNo).ToList();
-                        var firstLoom = loomNos.OrderBy(x => x).First();
-                        var snap = snapshotLookup.ContainsKey(firstLoom) ? snapshotLookup[firstLoom] : null;
-                        var sort = !string.IsNullOrEmpty(g.Key.SortNo) && sortLookup.ContainsKey(g.Key.SortNo) ? sortLookup[g.Key.SortNo] : null;
-
+                        var first = g.First()!;
+                        var groupedLoomNos = g.OrderBy(x => x!.Loom.LoomNo).Select(x => x!.Loom.LoomNo).ToList();
+                        
                         result.Data.Add(new CountLoomDetailDto
                         {
                             Id = id++,
                             SortNo = g.Key.SortNo,
-                            GroupKey = snap?.WeftCount1 ?? sort?.WeftCount1 ?? "Unknown",
-                            Description = $"Weft: {snap?.WeftCount1 ?? sort?.WeftCount1 ?? "N/A"}",
-                            Value1 = string.Join(", ", g.OrderBy(l => l.LoomNo).Select(l => l.LoomNo)),
+                            GroupKey = first.WeftCount,
+                            Description = $"Weft: {first.WeftCount}",
+                            Value1 = string.Join(", ", groupedLoomNos),
                             Value1Label = "Loom Nos",
                             Extra = g.Key.Shed,
-                            WeftMaterial = snap?.WeftMaterial1 ?? sort?.WeftMaterial1 ?? "",
-                            WeftYarnType = snap?.WeftYarnType1 ?? sort?.WeftYarnType1 ?? "",
-                            WeftBlend = snap?.WeftBlendPer1 ?? sort?.WeftBlendPer1 ?? ""
+                            WeftMaterial = first.Material,
+                            WeftYarnType = first.YarnType,
+                            WeftBlend = first.Blend
                         });
                     }
                     break;
@@ -2451,34 +2506,54 @@ namespace PeeVee.API.Controllers
                 case "loom-program":
                     foreach (var loom in looms.OrderBy(l => l.LoomNo))
                     {
-                        var sortNo = loomSortLookup.ContainsKey(loom.LoomNo) ? loomSortLookup[loom.LoomNo] : "";
-                        var sort = !string.IsNullOrEmpty(sortNo) && sortLookup.ContainsKey(sortNo) ? sortLookup[sortNo] : null;
+                        var snap = snapshotLookup.ContainsKey(loom.LoomNo) ? snapshotLookup[loom.LoomNo] : null;
+                        var prodSortNo = loomSortLookup.ContainsKey(loom.LoomNo) ? loomSortLookup[loom.LoomNo] : "";
+                        
+                        if (snap == null && !string.IsNullOrEmpty(prodSortNo) && sortSnapshotLookup.ContainsKey(prodSortNo))
+                        {
+                            snap = sortSnapshotLookup[prodSortNo];
+                        }
+
+                        if (snap == null) continue;
+                        
+                        var ppi = (snap.PicksInch1 ?? 0) + (snap.PicksInch2 ?? 0) + (snap.PicksInch3 ?? 0);
+
                         result.Data.Add(new CountLoomDetailDto
                         {
-                            Id = id++, LoomNo = loom.LoomNo, SortNo = sortNo,
+                            Id = id++, LoomNo = loom.LoomNo, SortNo = snap.SortNo ?? "",
                             GroupKey = loom.WvgShed ?? "Unknown",
-                            Description = sort?.Weave ?? "N/A",
-                            Value1 = (sort?.EndsInch1 ?? 0).ToString(), Value1Label = "EPI",
-                            Value2 = ((sort?.PicksInch1 ?? 0) + (sort?.PicksInch2 ?? 0) + (sort?.PicksInch3 ?? 0)).ToString(), Value2Label = "PPI",
+                            Description = snap.Weave ?? "N/A",
+                            Value1 = (snap.EndsInch1 ?? 0).ToString(), Value1Label = "EPI",
+                            Value2 = ppi.ToString(), Value2Label = "PPI",
                             Extra = loom.LoomType ?? ""
                         });
                     }
                     break;
 
                 case "sort-summary":
-                    foreach (var sort in sorts.OrderBy(s => s.SortNo))
+                    // Use only snapshots for the period
+                    var snapshotsInPeriod = snapshots
+                        .Where(s => !string.IsNullOrEmpty(s.SortNo))
+                        .GroupBy(s => s.SortNo!)
+                        .Select(g => g.First())
+                        .OrderBy(s => s.SortNo);
+
+                    foreach (var snap in snapshotsInPeriod)
                     {
-                        var loomCount = looms.Count(l => loomSortLookup.ContainsKey(l.LoomNo) && loomSortLookup[l.LoomNo] == sort.SortNo);
-                        var ppi = (sort.PicksInch1 ?? 0) + (sort.PicksInch2 ?? 0) + (sort.PicksInch3 ?? 0);
+                        var sortNo = snap.SortNo!;
+                        var loomsForThisSort = loomsBySort.ContainsKey(sortNo) ? loomsBySort[sortNo] : new List<LoomMaster>();
+                        
+                        var ppi = (snap.PicksInch1 ?? 0) + (snap.PicksInch2 ?? 0) + (snap.PicksInch3 ?? 0);
+                        
                         result.Data.Add(new CountLoomDetailDto
                         {
-                            Id = id++, SortNo = sort.SortNo,
-                            GroupKey = sort.SortNo,
-                            Description = $"EPI: {sort.EndsInch1 ?? 0}, PPI: {ppi}, Reed: {sort.ReedCount ?? "0"}",
-                            Value1 = loomCount.ToString(), Value1Label = "Loom Count",
-                            Value2 = (sort.UnsizedGlm ?? 0).ToString(), Value2Label = "GLM",
-                            Value3 = (sort.UnsizedGsm ?? 0).ToString(), Value3Label = "GSM",
-                            Extra = sort.ReedSpace ?? ""
+                            Id = id++, SortNo = sortNo,
+                            GroupKey = sortNo,
+                            Description = $"EPI: {snap.EndsInch1 ?? 0}, PPI: {ppi}, Reed: {snap.ReedCount ?? "0"}",
+                            Value1 = loomsForThisSort.Count.ToString(), Value1Label = "Loom Count",
+                            Value2 = (snap.UnsizedGlm ?? 0).ToString(), Value2Label = "GLM",
+                            Value3 = (snap.UnsizedGsm ?? 0).ToString(), Value3Label = "GSM",
+                            Extra = snap.ReedSpace ?? ""
                         });
                     }
                     break;
@@ -2497,18 +2572,28 @@ namespace PeeVee.API.Controllers
                     break;
 
                 case "weave-wise":
-                    var weaveGroups = sorts.Where(s => !string.IsNullOrEmpty(s.Weave))
+                    var weaveSnapshots = snapshots
+                        .Where(s => !string.IsNullOrEmpty(s.Weave))
                         .GroupBy(s => s.Weave!)
                         .OrderBy(g => g.Key);
-                    foreach (var g in weaveGroups)
+
+                    foreach (var g in weaveSnapshots)
                     {
-                        var sortNos = g.Select(s => s.SortNo).ToHashSet();
-                        var loomCount = looms.Count(l => loomSortLookup.ContainsKey(l.LoomNo) && sortNos.Contains(loomSortLookup[l.LoomNo]));
+                        var sortNosInWeave = g.Select(s => s.SortNo).ToHashSet();
+                        int loomCount = 0;
+                        foreach (var sNo in sortNosInWeave)
+                        {
+                            if (!string.IsNullOrEmpty(sNo) && loomsBySort.ContainsKey(sNo))
+                            {
+                                loomCount += loomsBySort[sNo].Count;
+                            }
+                        }
+
                         result.Data.Add(new CountLoomDetailDto
                         {
                             Id = id++, GroupKey = g.Key, Description = $"Weave: {g.Key}",
                             Value1 = loomCount.ToString(), Value1Label = "Loom Count",
-                            Value2 = g.Count().ToString(), Value2Label = "Sort Count"
+                            Value2 = sortNosInWeave.Count.ToString(), Value2Label = "Sort Count"
                         });
                     }
                     break;

@@ -19,9 +19,10 @@ interface DataTableProps<T> {
   pageSize?: number;
   className?: string;
   renderFooter?: () => React.ReactNode;
+  message?: string;
 }
 
-export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSize = 10, className, renderFooter }: DataTableProps<T>) {
+export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSize = 10, className, renderFooter, message }: DataTableProps<T>) {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(defaultPageSize);
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -139,8 +140,12 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
               ))
             ) : (
               <tr>
-                <td colSpan={columns.length} className="px-4 py-8 text-center text-muted-foreground">
-                  No records found
+                <td colSpan={columns.length} className="px-4 py-8 text-center">
+                  <div className="flex flex-col items-center justify-center space-y-2">
+                    <p className={cn("text-muted-foreground", message && "text-destructive font-medium")}>
+                      {message || "No records found"}
+                    </p>
+                  </div>
                 </td>
               </tr>
             )}

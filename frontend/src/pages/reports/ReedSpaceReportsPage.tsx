@@ -450,6 +450,7 @@ export default function ReedSpaceReportsPage() {
                     columns={summaryCols}
                     keyField="reedSpace"
                     renderFooter={() => renderFooterRow(group.distribution, summaryCols)}
+                    message={data.message}
                   />
                 </div>
               ))}
@@ -460,6 +461,7 @@ export default function ReedSpaceReportsPage() {
               columns={getColumnsForTab(key)}
               keyField={key === 'ranges' ? 'range' : 'reedSpace'}
               renderFooter={() => renderFooterRow(key === activeTab ? filteredData : (data as any)[dataKey], getColumnsForTab(key))}
+              message={data.message}
             />
           )}
         </TabsContent>

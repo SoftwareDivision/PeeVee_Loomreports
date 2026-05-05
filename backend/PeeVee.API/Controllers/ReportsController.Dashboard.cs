@@ -62,12 +62,23 @@ namespace PeeVee.API.Controllers
                 var mtdData = await mtdDataQuery.ToListAsync();
                 var trendDataRaw = await trendDataQuery.ToListAsync();
 
-                // 2. Fetch Masters and Formulas
                 var groups = await _context.LoomGroups.ToListAsync();
                 var sorts = await _context.SortMaster.AsNoTracking().ToListAsync();
                 var sortTotalsCache = sorts.Where(s => !string.IsNullOrEmpty(s.SortNo))
                                         .GroupBy(s => s.SortNo)
                                         .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                // Fetch historical snapshots for the period to ensure calculation accuracy
+                var snapshotQuery = _context.SortAssignmentSnapshots.AsNoTracking()
+                    .Where(s => s.ProductionDate >= trendStart && s.ProductionDate <= queryEnd);
+                var allSnapshots = await snapshotQuery.ToListAsync();
+                
+                var snapPickLookup = new Dictionary<(DateOnly, string, string), double>();
+                foreach (var snap in allSnapshots)
+                {
+                    snapPickLookup[(snap.ProductionDate, snap.ShiftName, snap.LoomNo)] = 
+                        (double)((snap.PicksInch1 ?? 0) + (snap.PicksInch2 ?? 0) + (snap.PicksInch3 ?? 0));
+                }
 
                 var detentionReasonsDict = await _context.DetentionReasons.Where(r => r.IsActive).ToDictionaryAsync(r => r.Id, r => r);
                 
@@ -104,15 +115,30 @@ namespace PeeVee.API.Controllers
                             var actual = sData.Sum(p => p.ProductionMeters ?? 0);
                             var rawRPM = sData.Average(p => (double)(p.RPM ?? 0));
                             
-                            // Use PPI/EPI from record if available, else from SortMaster
-                            var sPickSum = sData.Sum(p => p.PPI ?? 0);
-                            var sPickCnt = sData.Count(p => (p.PPI ?? 0) > 0);
-                            var rawPick = sPickCnt > 0 ? (double)sPickSum / sPickCnt : 0.0;
+                            // Use PPI/EPI from snapshot if available, then record, else from SortMaster
+                            double rawPick = 0.0;
+                            var pickSum = 0.0;
+                            var pickCnt = 0;
 
-                            if (rawPick <= 1.25 && !string.IsNullOrEmpty(sData.First().SortNo) && sortTotalsCache.TryGetValue(sData.First().SortNo!, out var sm))
+                            foreach (var p in sData)
                             {
-                                rawPick = (double)((sm.PicksInch1 ?? 0) + (sm.PicksInch2 ?? 0) + (sm.PicksInch3 ?? 0));
+                                if (snapPickLookup.TryGetValue((p.ProductionDate, p.ShiftName, p.LoomNo), out var sp))
+                                {
+                                    pickSum += sp;
+                                    pickCnt++;
+                                }
+                                else if (p.PPI.HasValue && p.PPI.Value > 0)
+                                {
+                                    pickSum += (double)p.PPI.Value;
+                                    pickCnt++;
+                                }
+                                else if (!string.IsNullOrEmpty(p.SortNo) && sortTotalsCache.TryGetValue(p.SortNo, out var sm))
+                                {
+                                    pickSum += (double)((sm.PicksInch1 ?? 0) + (sm.PicksInch2 ?? 0) + (sm.PicksInch3 ?? 0));
+                                    pickCnt++;
+                                }
                             }
+                            rawPick = pickCnt > 0 ? pickSum / pickCnt : 0.0;
 
                             double dayCalcProd = 0;
                             if (calcProdFormula != null && rawRPM > 0 && rawPick > 1.25 && sData.Count > 0)

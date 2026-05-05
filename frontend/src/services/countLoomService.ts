@@ -3,19 +3,20 @@ import { api } from '@/lib/api';
 export interface CountLoomData {
     data: CountLoomDetail[];
     totalLooms: number;
+    message?: string;
 }
 
 export interface CountLoomDetail {
     id: number;
-    loomNo: number;
+    loomNo: string;
     sortNo: string;
     groupKey: string;
     description: string;
-    value1: number;
+    value1: string;
     value1Label: string;
-    value2: number;
+    value2: string;
     value2Label: string;
-    value3: number;
+    value3: string;
     value3Label: string;
     WeftMaterial: string;
     WeftYarnType: string;
