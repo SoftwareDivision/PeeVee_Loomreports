@@ -1,5 +1,6 @@
 export const APP_ROUTES = [
     { name: "Dashboard", route: "/" },
+    { name: "Admin Dashboard", route: "/admin-dashboard" },
     { name: "Reports", route: "/reports" },
     { name: "User Management", route: "/users" },
     { name: "Role Management", route: "/roles" },

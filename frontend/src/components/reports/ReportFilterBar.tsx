@@ -31,10 +31,16 @@ interface ReportFilterBarProps {
 
     showDate?: boolean;
 
-    // Shift Filter
+    // Shift Filter (Single)
     shift?: string;
     onShiftChange?: (shift: string) => void;
     showShift?: boolean;
+
+    // Shift Filter (Multi-select)
+    shifts?: string[];
+    onShiftsChange?: (shifts: string[]) => void;
+    showMultiShift?: boolean;
+    availableShifts?: string[];
 
     // Search Filter
     searchTerm?: string;
@@ -71,6 +77,10 @@ export function ReportFilterBar({
     shift,
     onShiftChange,
     showShift = false,
+    shifts,
+    onShiftsChange,
+    showMultiShift = false,
+    availableShifts = ['A', 'B', 'C'],
     searchTerm,
     onSearchChange,
     searchPlaceholder = "Search...",
@@ -104,6 +114,16 @@ export function ReportFilterBar({
             sheds.includes(shed)
                 ? sheds.filter(s => s !== shed)
                 : [...sheds, shed]
+        );
+    };
+
+    // Shift multi-select toggle
+    const toggleShift = (s: string) => {
+        if (!onShiftsChange || !shifts) return;
+        onShiftsChange(
+            shifts.includes(s)
+                ? shifts.filter(sh => sh !== s)
+                : [...shifts, s]
         );
     };
 
@@ -203,7 +223,7 @@ export function ReportFilterBar({
             )}
 
             {/* Shift Selector (Hide in Month/Custom mode usually? Or keep it?) -> Keeping it for now */}
-            {showShift && onShiftChange && (
+            {showShift && onShiftChange && !showMultiShift && (
                 <Select value={shift || 'All'} onValueChange={onShiftChange}>
                     <SelectTrigger className="w-[100px] h-9">
                         <SelectValue placeholder="Shift" />
@@ -215,6 +235,43 @@ export function ReportFilterBar({
                         <SelectItem value="C">Shift C</SelectItem>
                     </SelectContent>
                 </Select>
+            )}
+
+            {/* Shift Multi-Select */}
+            {showMultiShift && onShiftsChange && availableShifts.length > 0 && (
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm" className="h-9 min-w-[120px] justify-between">
+                            {shifts && shifts.length > 0
+                                ? `${shifts.length} Shift${shifts.length > 1 ? 's' : ''}`
+                                : 'All Shifts'}
+                            <ChevronsUpDown className="ml-1 h-3 w-3 opacity-50" />
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[200px] p-2" align="start">
+                        <div className="flex items-center justify-between mb-2 px-1">
+                            <span className="text-xs font-medium text-muted-foreground">Select Shifts</span>
+                            {shifts && shifts.length > 0 && (
+                                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => onShiftsChange([])}>
+                                    Clear
+                                </Button>
+                            )}
+                        </div>
+                        <ScrollArea className="h-[200px]">
+                            <div className="space-y-1">
+                                {availableShifts.map(s => (
+                                    <label key={s} className="flex items-center gap-2 px-2 py-1.5 rounded-sm hover:bg-accent cursor-pointer text-sm">
+                                        <Checkbox
+                                            checked={shifts?.includes(s) ?? false}
+                                            onCheckedChange={() => toggleShift(s)}
+                                        />
+                                        Shift {s}
+                                    </label>
+                                ))}
+                            </div>
+                        </ScrollArea>
+                    </PopoverContent>
+                </Popover>
             )}
 
             {/* Loom Multi-Select */}

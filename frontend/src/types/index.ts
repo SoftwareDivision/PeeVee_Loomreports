@@ -210,3 +210,52 @@ export interface ExcelImportResult {
   errors: { row: number; message: string }[];
   preview: ProductionLog[];
 }
+
+// Dashboard Summary Types
+export interface DashboardFilters {
+  dateFrom: string;
+  dateTo: string;
+  shifts: string[];
+}
+
+export interface DashboardKPI {
+  avgGLM: number;
+  avgGSM: number;
+  avgCount: number;
+  avgEPI: number;
+  avgPPI: number;
+  rpm: number;
+  warpWaste: number;
+  weftWaste: number;
+  noOfSorts: number;
+  noOfWefts: number;
+  avgReedSpace: number;
+  trends?: Record<string, { value: number; direction: 'up' | 'down' | 'stable' }>;
+}
+
+export interface ShiftSummary {
+  shift: string;
+  glm: number;
+  efficiency: number;
+  rpm: number;
+  warpWaste: number;
+  weftWaste: number;
+}
+
+export interface DateSummary {
+  date: string;
+  glm: number;
+  efficiency: number;
+  rpm: number;
+  warpWaste: number;
+  weftWaste: number;
+}
+
+export interface MonthSummary {
+  month: string;
+  glm: number;
+  efficiency: number;
+  rpm: number;
+  warpWaste: number;
+  weftWaste: number;
+}

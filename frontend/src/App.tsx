@@ -9,6 +9,7 @@ import { PinnedReportsProvider } from "@/contexts/PinnedReportsContext";
 
 // Pages
 import Dashboard from "./pages/Dashboard";
+import AdminDashboard from "./pages/AdminDashboard";
 import ImportPage from "./pages/ImportPage";
 import NotFound from "./pages/NotFound";
 import Reports from "./pages/Reports";
@@ -89,6 +90,7 @@ const App = () => (
             <Route element={<ProtectedRoute />}>
               <Route element={<MainLayout />}>
                 <Route path="/" element={<Dashboard />} />
+                <Route path="/admin-dashboard" element={<AdminDashboard />} />
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/reports/print" element={<PrintReportsPage />} />
                 <Route path="/users" element={<UserManagement />} />

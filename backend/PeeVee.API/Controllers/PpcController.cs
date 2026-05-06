@@ -252,5 +252,99 @@ namespace PeeVee.API.Controllers
                 .ToList();
             return Ok(data);
         }
+
+        // ── GLM Data Statistics ──────────────────────────────────────────────
+        [HttpGet("glm-data")]
+        public IActionResult GetGlmData()
+        {
+            try
+            {
+                var grouped = _ppc.LoomProductions
+                    .GroupBy(l => l.sort)
+                    .Select(g => new
+                    {
+                        WarpGlm = 0.0, // Data not available in DB
+                        WeftGlm = 0.0, // Data not available in DB
+                        ProdMtr = g.Average(x => x.productionmtr)
+                    })
+                    .ToList();
+
+                var avgWarp = grouped.Any() ? grouped.Average(x => x.WarpGlm) : 0;
+                var avgWeft = grouped.Any() ? grouped.Average(x => x.WeftGlm) : 0;
+                var avgGlm  = grouped.Any() ? grouped.Average(x => x.ProdMtr ?? 0) : 0;
+
+                return Ok(new
+                {
+                    labels = new[] { "Avg Warp GLM", "Avg Weft GLM", "Avg GLM" },
+                    series = new[] { Math.Round(avgWarp, 2), Math.Round(avgWeft, 2), Math.Round(avgGlm, 2) }
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Message = ex.Message, Detail = ex.InnerException?.Message });
+            }
+        }
+
+        // ── GSM Data Statistics ──────────────────────────────────────────────
+        [HttpGet("gsm-data")]
+        public IActionResult GetGsmData()
+        {
+            try
+            {
+                var grouped = _ppc.SortMaster
+                    .GroupBy(s => s.sort_no)
+                    .Select(g => new
+                    {
+                        WarpGsm = 0.0, // Data not available in DB
+                        WeftGsm = 0.0, // Data not available in DB
+                        TotalGsm = 0.0 // Data not available in DB
+                    })
+                    .ToList();
+
+                var avgWarp = grouped.Any() ? grouped.Average(x => x.WarpGsm) : 0;
+                var avgWeft = grouped.Any() ? grouped.Average(x => x.WeftGsm) : 0;
+                var avgGsm  = grouped.Any() ? grouped.Average(x => x.TotalGsm) : 0;
+
+                return Ok(new
+                {
+                    labels = new[] { "Avg Warp GSM", "Avg Weft GSM", "Avg GSM" },
+                    series = new[] { Math.Round(avgWarp, 2), Math.Round(avgWeft, 2), Math.Round(avgGsm, 2) }
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Message = ex.Message, Detail = ex.InnerException?.Message });
+            }
+        }
+
+        // ── Warp Count Statistics (Top 6) ────────────────────────────────────
+        [HttpGet("count-data")]
+        public IActionResult GetCountData()
+        {
+            try
+            {
+                var data = _ppc.SortMaster
+                    .Where(s => !string.IsNullOrEmpty(s.warp_count_1))
+                    .GroupBy(s => s.warp_count_1)
+                    .Select(g => new
+                    {
+                        CountValue = g.Key!,
+                        Occurrences = g.Count()
+                    })
+                    .OrderByDescending(x => x.Occurrences)
+                    .Take(6)
+                    .ToList();
+
+                return Ok(new
+                {
+                    labels = data.Select(x => x.CountValue).ToArray(),
+                    series = data.Select(x => x.Occurrences).ToArray()
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Message = ex.Message, Detail = ex.InnerException?.Message });
+            }
+        }
     }
 }

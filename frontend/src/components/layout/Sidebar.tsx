@@ -337,6 +337,22 @@ export function Sidebar({ className }: SidebarProps) {
         </NavLink>
       </div>
 
+      {/* Admin Dashboard Link */}
+      <div className="px-2 mb-2">
+        <NavLink
+          to="/admin-dashboard"
+          end
+          onClick={() => setMobileOpen(false)}
+          className={cn(
+            'nav-link',
+            location.pathname === '/admin-dashboard' && 'active'
+          )}
+        >
+          <LayoutDashboard className="h-5 w-5 flex-shrink-0" />
+          {!collapsed && <span>Admin Dashboard</span>}
+        </NavLink>
+      </div>
+
       {/* Reports Link */}
       <div className="px-2 mb-2">
         {(() => {

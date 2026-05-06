@@ -245,5 +245,119 @@ namespace PeeVee.API.Controllers
             }
         }
 
+        // ─────────────────────────────────────────────
+        //  DASHBOARD V2 ENDPOINT (New frontend KPIs)
+        // ─────────────────────────────────────────────
+        [HttpGet("dashboard/v2")]
+        [PeeVee.API.Attributes.PagePermission("Dashboard")]
+        public async Task<ActionResult<DashboardResponseDto>> GetDashboardStatsV2(
+            [FromQuery] DateTime dateFrom,
+            [FromQuery] DateTime dateTo,
+            [FromQuery] string? shifts)
+        {
+            try
+            {
+                var dFrom = DateOnly.FromDateTime(dateFrom);
+                var dTo = DateOnly.FromDateTime(dateTo);
+                
+                var shiftList = string.IsNullOrEmpty(shifts) 
+                    ? new List<string>() 
+                    : shifts.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).ToList();
+
+                var query = _context.DailyProduction.AsNoTracking()
+                    .Where(p => p.ProductionDate >= dFrom && p.ProductionDate <= dTo);
+
+                if (shiftList.Any())
+                {
+                    query = query.Where(p => shiftList.Contains(p.ShiftName));
+                }
+
+                // Execute query and do aggregations in memory since SQLite/Postgres EF translations for all these Math/Average might be complex
+                var prodData = await query.ToListAsync();
+
+                if (!prodData.Any())
+                {
+                    return Ok(new DashboardResponseDto());
+                }
+
+                var sortNos = prodData.Where(p => !string.IsNullOrEmpty(p.SortNo)).Select(p => p.SortNo!).Distinct().ToList();
+                var sorts = new List<SortMaster>();
+                if (sortNos.Any())
+                {
+                    sorts = await _context.SortMaster.AsNoTracking()
+                        .Where(s => sortNos.Contains(s.SortNo))
+                        .ToListAsync();
+                }
+
+                decimal? ParseDecimalSafe(string? val)
+                {
+                    if (decimal.TryParse(val, out var d)) return d;
+                    return null;
+                }
+
+                var kpi = new DashboardKpiDto
+                {
+                    AvgGLM = prodData.Any(p => p.ProductionMeters.HasValue) ? prodData.Average(p => p.ProductionMeters) : null,
+                    AvgEPI = prodData.Any(p => p.EPI.HasValue) ? prodData.Average(p => p.EPI) : null,
+                    AvgPPI = prodData.Any(p => p.PPI.HasValue) ? prodData.Average(p => p.PPI) : null,
+                    AvgRPM = prodData.Any(p => p.RPM.HasValue) ? (decimal?)prodData.Average(p => (double?)p.RPM) : null,
+                    NoOfSorts = sortNos.Count,
+                    // TODO: map to correct column for WarpWaste
+                    WarpWaste = null,
+                    // TODO: map to correct column for WeftWaste
+                    WeftWaste = null,
+                    // TODO: map to correct column for NoOfWefts (using distinct WeftCount1 as fallback if needed, but per prompt count distinct wefts. If no dedicated weft table, count distinct WeftCount1 in SortMaster)
+                    NoOfWefts = sorts.Select(s => s.WeftCount1).Where(w => !string.IsNullOrEmpty(w)).Distinct().Count(),
+                    AvgGSM = sorts.Any(s => s.UnsizedGsm.HasValue) ? sorts.Average(s => s.UnsizedGsm) : null,
+                    AvgCount = sorts.Select(s => ParseDecimalSafe(s.WarpCount1)).Any(v => v.HasValue) 
+                                ? sorts.Select(s => ParseDecimalSafe(s.WarpCount1)).Where(v => v.HasValue).Average() : null,
+                    AvgReedSpace = sorts.Select(s => ParseDecimalSafe(s.ReedSpace)).Any(v => v.HasValue) 
+                                ? sorts.Select(s => ParseDecimalSafe(s.ReedSpace)).Where(v => v.HasValue).Average() : null
+                };
+
+                var shiftSummary = prodData.GroupBy(p => p.ShiftName).Select(g => new DashboardShiftSummaryDto
+                {
+                    ShiftName = g.Key,
+                    AvgGLM = g.Any(p => p.ProductionMeters.HasValue) ? g.Average(p => p.ProductionMeters) : null,
+                    Efficiency = g.Any(p => p.Efficiency.HasValue) ? g.Average(p => p.Efficiency) : null,
+                    RPM = g.Any(p => p.RPM.HasValue) ? (decimal?)g.Average(p => (double?)p.RPM) : null,
+                    WarpWaste = null, // TODO: map to correct column
+                    WeftWaste = null  // TODO: map to correct column
+                }).OrderBy(s => s.ShiftName).ToList();
+
+                var dateSummary = prodData.GroupBy(p => p.ProductionDate).Select(g => new DateSummaryDto
+                {
+                    Date = g.Key.ToString("yyyy-MM-dd"),
+                    AvgGLM = g.Any(p => p.ProductionMeters.HasValue) ? g.Average(p => p.ProductionMeters) : null,
+                    Efficiency = g.Any(p => p.Efficiency.HasValue) ? g.Average(p => p.Efficiency) : null,
+                    RPM = g.Any(p => p.RPM.HasValue) ? (decimal?)g.Average(p => (double?)p.RPM) : null,
+                    WarpWaste = null, // TODO: map to correct column
+                    WeftWaste = null  // TODO: map to correct column
+                }).OrderBy(d => d.Date).ToList();
+
+                var monthSummary = prodData.GroupBy(p => new { p.ProductionDate.Year, p.ProductionDate.Month }).Select(g => new MonthSummaryDto
+                {
+                    Month = $"{g.Key.Year}-{g.Key.Month:D2}",
+                    AvgGLM = g.Any(p => p.ProductionMeters.HasValue) ? g.Average(p => p.ProductionMeters) : null,
+                    Efficiency = g.Any(p => p.Efficiency.HasValue) ? g.Average(p => p.Efficiency) : null,
+                    RPM = g.Any(p => p.RPM.HasValue) ? (decimal?)g.Average(p => (double?)p.RPM) : null,
+                    WarpWaste = null, // TODO: map to correct column
+                    WeftWaste = null  // TODO: map to correct column
+                }).OrderBy(m => m.Month).ToList();
+
+                return Ok(new DashboardResponseDto
+                {
+                    KPIs = kpi,
+                    ShiftSummary = shiftSummary,
+                    DateSummary = dateSummary,
+                    MonthSummary = monthSummary
+                });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Dashboard V2 Error: {ex.Message}\n{ex.StackTrace}");
+                return StatusCode(500, ex.Message);
+            }
+        }
     }
 }

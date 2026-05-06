@@ -1,314 +1,245 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Leaf,
-  Activity,
-  TrendingUp,
-  AlertTriangle,
   Factory,
-  Clock,
-  Settings
+  Activity,
+  Ruler,
+  Layers,
+  Settings,
+  AlertTriangle,
+  FileText,
+  Trash2,
+  List,
+  RefreshCw
 } from 'lucide-react';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
-import { toast } from 'sonner';
-import { ReportFilterBar, type FilterMode } from '@/components/reports/ReportFilterBar';
 import { DateRange } from 'react-day-picker';
 
-import { GlassCard } from '@/components/ui/glass-card';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend
-} from 'recharts';
+import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { StatCard } from '@/components/dashboard/StatCard';
+import { ShiftCard } from '@/components/dashboard/ShiftCard';
+import { ChartWidget } from '@/components/dashboard/ChartWidget';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { DataTable } from '@/components/reports/DataTable';
+import { Skeleton } from '@/components/ui/skeleton';
 
-import { api } from '@/lib/api';
-import { ShiftCard, type ShiftPerformance } from '@/components/dashboard/ShiftCard';
-
-// --- Types (match DTOs) ---
-
-interface TrendData {
-  date: string;
-  production: number;
-  efficiency: number;
-}
-
-interface MajorDetention {
-  type: string;
-  today: number;
-  upToDate: number;
-  affectedLooms: number;
-}
-
-interface DashboardStats {
-  todayProduction?: number;
-  todayEfficiency?: number;
-  activeLooms?: number;
-  totalDetention?: number;
-  shiftPerformance?: ShiftPerformance[];
-  productionTrend?: TrendData[];
-  majorDetentions?: MajorDetention[];
-}
-
-function StatCard({
-  title,
-  value,
-  subtitle,
-  icon: Icon,
-  color,
-  delay
-}: {
-  title: string;
-  value: string;
-  subtitle?: string;
-  icon: any;
-  color: string;
-  delay: number;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay }}
-    >
-      <GlassCard className="p-6 relative overflow-hidden group hover:shadow-lg transition-all duration-300">
-        <div className={`absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity ${color}`}>
-          <Icon className="w-24 h-24 transform rotate-12" />
-        </div>
-        <div className="relative z-10">
-          <div className="flex justify-between items-start mb-4">
-            <div className={`p-3 rounded-xl bg-background/50 backdrop-blur-sm ${color}`}>
-              <Icon className="w-6 h-6" />
-            </div>
-          </div>
-          <div className="text-xs font-medium text-primary/70 uppercase tracking-wider mb-1">{title}</div>
-          <div className="text-2xl font-bold">{value}</div>
-          <div className="text-xs text-muted-foreground mt-1">
-            {subtitle}
-          </div>
-        </div>
-      </GlassCard>
-    </motion.div>
-  );
-}
+import { useDashboardSummary } from '@/hooks/useDashboardSummary';
+import { getShiftMasters } from '@/services/masterService';
 
 export default function Dashboard() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [date, setDate] = useState<Date>(new Date());
-  const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date()),
   });
-  const [shift, setShift] = useState<string>('All');
-
-  const fetchStats = async () => {
-    try {
-      setLoading(true);
-      let url = `/api/Reports/dashboard?`;
-      if (filterMode === 'current') {
-        url += `date=${format(date, 'yyyy-MM-dd')}`;
-      } else if (filterMode === 'month') {
-        url += `startDate=${format(startOfMonth(date), 'yyyy-MM-dd')}&endDate=${format(endOfMonth(date), 'yyyy-MM-dd')}`;
-      } else if (filterMode === 'custom' && dateRange?.from) {
-        url += `startDate=${format(dateRange.from, 'yyyy-MM-dd')}&endDate=${format(dateRange.to || dateRange.from, 'yyyy-MM-dd')}`;
-      }
-      
-      if (shift && shift !== 'All') {
-        url += `&shift=${shift}`;
-      }
-
-      const response = await api.get(url);
-      if (response.ok) {
-        const data = await response.json();
-        setStats(data);
-      }
-    } catch (error) {
-      console.error('Error fetching dashboard stats:', error);
-      toast.error('Failed to load dashboard statistics');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [shifts, setShifts] = useState<string[]>(['A', 'B', 'C']);
+  const [availableShifts, setAvailableShifts] = useState<string[]>(['A', 'B', 'C']);
+  
+  const [appliedFilters, setAppliedFilters] = useState({
+    dateFrom: format(startOfMonth(new Date()), 'yyyy-MM-dd'),
+    dateTo: format(endOfMonth(new Date()), 'yyyy-MM-dd'),
+    shifts: ['A', 'B', 'C']
+  });
 
   useEffect(() => {
-    fetchStats();
-  }, [date, filterMode, dateRange, shift]);
+    const fetchShifts = async () => {
+      try {
+        const data = await getShiftMasters();
+        if (data && data.length > 0) {
+          const shiftNames = data.map((s: any) => s.shiftName);
+          setAvailableShifts(shiftNames);
+          setShifts(shiftNames);
+          setAppliedFilters(prev => ({ ...prev, shifts: shiftNames }));
+        }
+      } catch (e) {
+        console.error('Failed to fetch shifts', e);
+      }
+    };
+    fetchShifts();
+  }, []);
 
-  const getPeriodLabel = () => {
-    if (filterMode === 'current') return format(date, 'MMM d, yyyy');
-    if (filterMode === 'month') return format(date, 'MMMM yyyy');
-    if (filterMode === 'custom' && dateRange?.from) {
-      if (dateRange.to) return `${format(dateRange.from, 'MMM d')} - ${format(dateRange.to, 'MMM d, yyyy')}`;
-      return format(dateRange.from, 'MMM d, yyyy');
-    }
-    return '';
+  const {
+    kpiData,
+    isKpiLoading,
+    kpiError,
+    shiftSummary,
+    isShiftLoading,
+    shiftError,
+    dateSummary,
+    isDateLoading,
+    dateError,
+    monthSummary,
+    isMonthLoading,
+    monthError,
+    isLoading
+  } = useDashboardSummary(appliedFilters);
+
+  const handleApplyFilters = () => {
+    setAppliedFilters({
+      dateFrom: dateRange?.from ? format(dateRange.from, 'yyyy-MM-dd') : '',
+      dateTo: dateRange?.to ? format(dateRange.to, 'yyyy-MM-dd') : (dateRange?.from ? format(dateRange.from, 'yyyy-MM-dd') : ''),
+      shifts
+    });
   };
 
-  if (loading && !stats) {
-    return (
-      <div className="min-h-[400px] flex items-center justify-center">
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-        >
-          <Settings className="w-8 h-8 text-primary" />
-        </motion.div>
-      </div>
-    );
-  }
+  const commonColumns = [
+    { key: 'glm', header: 'Avg GLM', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(2) ?? '-' },
+    { key: 'efficiency', header: 'Efficiency (%)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(2) ?? '-' },
+    { key: 'rpm', header: 'RPM', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(2) ?? '-' },
+    { key: 'warpWaste', header: 'Warp Waste (%)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(2) ?? '-' },
+    { key: 'weftWaste', header: 'Weft Waste (%)', align: 'right' as const, render: (val: unknown) => (val as number)?.toFixed(2) ?? '-' },
+  ];
 
-  if (!stats) return <div className="text-center p-10">No data available</div>;
+  const shiftColumns = [{ key: 'shift', header: 'Shift Name', align: 'left' as const }, ...commonColumns];
+  const dateColumns = [{ key: 'date', header: 'Date', align: 'left' as const }, ...commonColumns];
+  const monthColumns = [{ key: 'month', header: 'Month', align: 'left' as const }, ...commonColumns];
 
   return (
-    <div className="space-y-4 sm:space-y-6 lg:space-y-8">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+    <div className="space-y-4 sm:space-y-6 lg:space-y-8 pb-10">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary/60">
-            Operations Overview
+            Operations Dashboard
           </h1>
           <p className="text-muted-foreground mt-1">
-            Real-time production and efficiency tracking • {getPeriodLabel()}
+            Comprehensive production and KPI overview
           </p>
         </div>
 
-        <ReportFilterBar
-          filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
-          date={date}
-          onDateChange={setDate}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-          shift={shift}
-          onShiftChange={setShift}
-          showShift={true}
-          onRefresh={fetchStats}
-          loading={loading}
-        />
-      </div>
-
-      {/* KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
-        <StatCard
-          title="Period Output"
-          value={`${(stats.todayProduction ?? 0).toLocaleString()} m`}
-          subtitle={`Total production for ${getPeriodLabel()}`}
-          icon={Factory}
-          color="text-emerald-500"
-          delay={0.1}
-        />
-        <StatCard
-          title="Avg. Efficiency"
-          value={`${(stats.todayEfficiency ?? 0).toFixed(2)}%`}
-          subtitle={`Across all ${stats.activeLooms} active looms`}
-          icon={Activity}
-          color="text-blue-500"
-          delay={0.2}
-        />
-        <StatCard
-          title="Active Looms"
-          value={`${stats.activeLooms ?? 0}`}
-          subtitle="Looms with production entries"
-          icon={TrendingUp}
-          color="text-indigo-500"
-          delay={0.3}
-        />
-        <StatCard
-          title="Total Detention"
-          value={`${(stats.totalDetention ?? 0).toFixed(1)} hrs`}
-          subtitle="Cumulative stoppage time"
-          icon={Clock}
-          color="text-amber-500"
-          delay={0.4}
-        />
-      </div>
-
-      {/* Shift Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
-        {(stats.shiftPerformance || []).map((shiftData, idx) => (
-          <ShiftCard
-            key={shiftData.shift}
-            data={shiftData}
-            delay={idx * 0.1}
+        <div className="flex flex-wrap items-center gap-3">
+          <ReportFilterBar
+            filterMode="custom"
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+            showMultiShift={true}
+            shifts={shifts}
+            onShiftsChange={setShifts}
+            availableShifts={availableShifts}
+            className="flex-1"
           />
-        ))}
-      </div>
-
-      {/* Production Trend Chart */}
-      <GlassCard className="p-3 sm:p-4 lg:p-6">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-semibold text-foreground">Production & Efficiency Trend</h3>
-          <div className="text-xs text-muted-foreground flex gap-4">
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary" /> Production</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" /> Efficiency</span>
-          </div>
-        </div>
-        <div className="h-[350px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={stats.productionTrend || []} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-              <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
-              <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} axisLine={false} domain={[0, 100]} />
-              <Tooltip
-                cursor={{ fill: 'hsl(var(--muted)/0.1)' }}
-                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12, boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-              />
-              <Bar yAxisId="left" dataKey="production" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} barSize={24} name="Production (m)" />
-              <Bar yAxisId="right" dataKey="efficiency" fill="hsl(36, 100%, 50%)" radius={[6, 6, 0, 0]} barSize={24} name="Efficiency (%)" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </GlassCard>
-
-      {/* Major Detentions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <GlassCard className="p-6">
-          <h3 className="text-lg font-semibold text-foreground mb-4">Major Detentions (Top Categorized)</h3>
-          <div className="space-y-3">
-            {(stats.majorDetentions || []).length > 0 ? (
-              stats.majorDetentions!.map((item, i) => (
-                <div key={i} className="flex justify-between items-center p-4 rounded-xl bg-muted/30 border border-border/50 hover:border-primary/20 transition-colors">
-                  <div className="flex items-center gap-4">
-                    <div className="p-2 rounded-lg bg-destructive/10 text-destructive">
-                      <AlertTriangle className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <span className="font-semibold block">{item.type}</span>
-                      <span className="text-xs text-muted-foreground">{item.affectedLooms} looms affected</span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="block font-bold text-lg text-destructive">{Math.round(item.today)} <span className="text-xs font-normal">min</span></span>
-                    <span className="text-xs text-muted-foreground">Range Total</span>
-                  </div>
-                </div>
-              ))
+          <Button onClick={handleApplyFilters} disabled={isLoading}>
+            {isLoading ? (
+              <>
+                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                Loading...
+              </>
             ) : (
-              <div className="text-center py-8 text-muted-foreground">No major detentions reported for this period.</div>
+              'Apply Filters'
             )}
-          </div>
-        </GlassCard>
-        
-        {/* Placeholder for future detailed detention analysis or machine status */}
-        <GlassCard className="p-6 bg-gradient-to-br from-primary/5 to-transparent border-primary/10">
-          <div className="h-full flex flex-col items-center justify-center text-center p-4">
-             <div className="p-4 rounded-full bg-primary/10 text-primary mb-4">
-                <TrendingUp className="w-10 h-10" />
-             </div>
-             <h3 className="text-xl font-bold mb-2">Performance Insights</h3>
-             <p className="text-muted-foreground max-w-xs mx-auto">
-                Select different filters to see how production and efficiency fluctuate across shifts and months.
-             </p>
-          </div>
-        </GlassCard>
+          </Button>
+        </div>
       </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-4">
+        <StatCard title="Avg GLM" value={kpiData?.avgGLM != null ? kpiData.avgGLM.toFixed(2) : undefined} icon={FileText} trend={kpiData?.trends?.avgGLM} delay={0.05} isLoading={isKpiLoading} isError={!!kpiError} />
+        <StatCard title="Avg GSM" value={kpiData?.avgGSM != null ? kpiData.avgGSM.toFixed(2) : undefined} icon={Layers} trend={kpiData?.trends?.avgGSM} delay={0.1} isLoading={isKpiLoading} isError={!!kpiError} />
+        <StatCard title="Avg Count" value={kpiData?.avgCount != null ? kpiData.avgCount.toFixed(2) : undefined} icon={Activity} trend={kpiData?.trends?.avgCount} delay={0.15} isLoading={isKpiLoading} isError={!!kpiError} />
+        <StatCard title="Avg EPI" value={kpiData?.avgEPI != null ? kpiData.avgEPI.toFixed(2) : undefined} icon={Activity} trend={kpiData?.trends?.avgEPI} delay={0.2} isLoading={isKpiLoading} isError={!!kpiError} warningTooltip="Pending PPC validation" />
+        <StatCard title="Avg PPI" value={kpiData?.avgPPI != null ? kpiData.avgPPI.toFixed(2) : undefined} icon={Activity} trend={kpiData?.trends?.avgPPI} delay={0.25} isLoading={isKpiLoading} isError={!!kpiError} warningTooltip="Pending PPC validation" />
+        <StatCard title="RPM" value={kpiData?.rpm != null ? kpiData.rpm.toFixed(2) : undefined} icon={Settings} trend={kpiData?.trends?.rpm} delay={0.3} isLoading={isKpiLoading} isError={!!kpiError} />
+        <StatCard title="Warp Waste" value={kpiData?.warpWaste != null ? `${kpiData.warpWaste.toFixed(2)}%` : undefined} icon={Trash2} delay={0.35} isLoading={isKpiLoading} isError={!!kpiError} warningTooltip="Pending API integration" />
+        <StatCard title="Weft Waste" value={kpiData?.weftWaste != null ? `${kpiData.weftWaste.toFixed(2)}%` : undefined} icon={Trash2} delay={0.4} isLoading={isKpiLoading} isError={!!kpiError} warningTooltip="Pending API integration" />
+        <StatCard title="No. of Sorts" value={kpiData?.noOfSorts != null ? kpiData.noOfSorts : undefined} icon={List} trend={kpiData?.trends?.noOfSorts} delay={0.45} isLoading={isKpiLoading} isError={!!kpiError} />
+        <StatCard title="No. of Wefts" value={kpiData?.noOfWefts != null ? kpiData.noOfWefts : undefined} icon={Layers} trend={kpiData?.trends?.noOfWefts} delay={0.5} isLoading={isKpiLoading} isError={!!kpiError} />
+        <StatCard title="Avg Reed Space" value={kpiData?.avgReedSpace != null ? `${kpiData.avgReedSpace.toFixed(2)}"` : undefined} icon={Ruler} trend={kpiData?.trends?.avgReedSpace} delay={0.55} isLoading={isKpiLoading} isError={!!kpiError} />
+      </div>
+
+      <Tabs defaultValue="shift" className="mt-8">
+        <TabsList className="grid w-full grid-cols-3 max-w-[600px] mb-6">
+          <TabsTrigger value="shift">Shift-wise Summary</TabsTrigger>
+          <TabsTrigger value="date">Date-wise Summary</TabsTrigger>
+          <TabsTrigger value="month">Month-wise Summary</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="shift" className="space-y-6">
+          {isShiftLoading ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
+              </div>
+              <Skeleton className="h-[300px] w-full" />
+            </div>
+          ) : shiftError ? (
+            <div className="text-center py-10 text-destructive border rounded-lg border-dashed border-destructive/50 bg-destructive/5">
+              Failed to load shift data
+            </div>
+          ) : shiftSummary && shiftSummary.length > 0 ? (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {shiftSummary.map((s, idx) => (
+                  <ShiftCard 
+                    key={s.shift} 
+                    data={{
+                      shift: s.shift,
+                      todayProduction: s.glm,
+                      todayEfficiency: s.efficiency,
+                      mtdProduction: s.glm,
+                      mtdEfficiency: s.efficiency,
+                      trend: 'stable'
+                    }} 
+                    delay={idx * 0.1} 
+                  />
+                ))}
+              </div>
+              <DataTable data={shiftSummary} columns={shiftColumns} keyField="shift" />
+            </>
+          ) : (
+            <div className="text-center py-10 text-muted-foreground border rounded-lg border-dashed">No shift data available</div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="date" className="space-y-6">
+          {isDateLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-[300px] w-full" />
+              <Skeleton className="h-[300px] w-full" />
+            </div>
+          ) : dateError ? (
+            <div className="text-center py-10 text-destructive border rounded-lg border-dashed border-destructive/50 bg-destructive/5">
+              Failed to load date summary data
+            </div>
+          ) : dateSummary && dateSummary.length > 0 ? (
+            <>
+              <DataTable data={dateSummary} columns={dateColumns} keyField="date" />
+              <ChartWidget
+                title="Date-wise Efficiency & RPM Trend"
+                type="area"
+                data={dateSummary as unknown as Record<string, unknown>[]}
+                dataKeys={{ x: 'date', y: ['efficiency', 'rpm'], colors: ['hsl(var(--primary))', 'hsl(36, 100%, 50%)'] }}
+              />
+            </>
+          ) : (
+            <div className="text-center py-10 text-muted-foreground border rounded-lg border-dashed">No date data available</div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="month" className="space-y-6">
+          {isMonthLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-[300px] w-full" />
+              <Skeleton className="h-[300px] w-full" />
+            </div>
+          ) : monthError ? (
+            <div className="text-center py-10 text-destructive border rounded-lg border-dashed border-destructive/50 bg-destructive/5">
+              Failed to load month summary data
+            </div>
+          ) : monthSummary && monthSummary.length > 0 ? (
+            <>
+              <DataTable data={monthSummary} columns={monthColumns} keyField="month" />
+              <ChartWidget
+                title="Month-wise GLM Production"
+                type="bar"
+                data={monthSummary as unknown as Record<string, unknown>[]}
+                dataKeys={{ x: 'month', y: 'glm', colors: ['hsl(var(--primary))'] }}
+              />
+            </>
+          ) : (
+            <div className="text-center py-10 text-muted-foreground border rounded-lg border-dashed">No monthly data available</div>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
