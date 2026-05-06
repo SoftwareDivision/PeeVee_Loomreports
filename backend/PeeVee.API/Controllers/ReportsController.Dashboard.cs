@@ -253,15 +253,104 @@ namespace PeeVee.API.Controllers
                     .Take(10)
                     .ToList();
 
+                // 7. New KPI Metrics
+                // Avg RPM — weighted avg from range production records with production > 0
+                var rpmRecords = rangeData.Where(p => (p.RPM ?? 0) > 0).ToList();
+                var avgRPM = rpmRecords.Any() ? Math.Round((decimal)rpmRecords.Average(p => (double)(p.RPM ?? 0)), 1) : 0m;
+
+                // Avg EPI & Avg PPI — from snapshots first, fallback to DailyProduction record
+                var epiValues = new List<double>();
+                var ppiValues = new List<double>();
+                foreach (var p in rangeData.Where(r => (r.ProductionMeters ?? 0) > 0))
+                {
+                    if (snapPickLookup.TryGetValue((p.ProductionDate, p.ShiftName, p.LoomNo), out var snapPick))
+                        ppiValues.Add(snapPick > 0 ? snapPick : 0);
+                    else if (p.PPI.HasValue && p.PPI.Value > 0)
+                        ppiValues.Add((double)p.PPI.Value);
+
+                    if (p.EPI.HasValue && p.EPI.Value > 0)
+                        epiValues.Add((double)p.EPI.Value);
+                }
+                var avgEPI = epiValues.Any() ? Math.Round((decimal)epiValues.Average(), 1) : 0m;
+                var avgPPI = ppiValues.Any() ? Math.Round((decimal)ppiValues.Average(), 1) : 0m;
+
+                // No. of Sorts — distinct sort numbers in range
+                var activeSortNos = rangeData
+                    .Where(p => !string.IsNullOrEmpty(p.SortNo))
+                    .Select(p => p.SortNo!)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var noOfSorts = activeSortNos.Count;
+
+                // No. of Wefts — distinct non-empty WeftCount1 from SortMaster for active sorts
+                var activeSorts = sorts.Where(s => activeSortNos.Contains(s.SortNo)).ToList();
+                var noOfWefts = activeSorts
+                    .Where(s => !string.IsNullOrEmpty(s.WeftCount1))
+                    .Select(s => s.WeftCount1!)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Count();
+
+                // Avg Reed Space — from SortMaster.ReedSpace for active sorts, parsed as decimal
+                var reedSpaceValues = activeSorts
+                    .Where(s => !string.IsNullOrEmpty(s.ReedSpace))
+                    .Select(s => {
+                        var clean = new string(s.ReedSpace!.Where(c => char.IsDigit(c) || c == '.').ToArray());
+                        return decimal.TryParse(clean, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : (decimal?)null;
+                    })
+                    .Where(v => v.HasValue && v.Value > 0)
+                    .Select(v => v!.Value)
+                    .ToList();
+                var avgReedSpace = reedSpaceValues.Any() ? Math.Round(reedSpaceValues.Average(), 1) : 0m;
+
+                // 8. Date-wise Summary — per date production & efficiency from trendDtos
+                var dateWiseSummary = trendDtos.Select(t => new DateWiseSummaryDto
+                {
+                    Date = t.Date,
+                    Production = t.Production,
+                    Efficiency = t.Efficiency,
+                    ActiveLooms = rangeData
+                        .Where(p => p.ProductionDate.ToString("dd MMM") == t.Date)
+                        .Select(p => p.LoomNo).Distinct().Count()
+                }).ToList();
+
+                // 9. Month-wise Summary — group trend dates by month
+                var monthWiseSummary = trendDtos
+                    .GroupBy(t => {
+                        // Parse "dd MMM" format to get the month
+                        if (DateTime.TryParseExact(t.Date + $" {queryEnd.Year}", "dd MMM yyyy",
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.None, out var dt))
+                            return dt.ToString("MMM yyyy");
+                        return t.Date;
+                    })
+                    .Select(g => new MonthWiseSummaryDto
+                    {
+                        Month = g.Key,
+                        Production = Math.Round(g.Sum(t => t.Production), 1),
+                        Efficiency = g.Any() ? Math.Round(g.Average(t => t.Efficiency), 1) : 0m,
+                        ActiveLooms = rangeData
+                            .Where(p => p.ProductionDate.ToString("MMM yyyy") == g.Key)
+                            .Select(p => p.LoomNo).Distinct().Count()
+                    })
+                    .ToList();
+
                 return Ok(new DashboardStatsDto
                 {
                     TodayProduction = Math.Round(rangeGlobalProd, 1),
                     TodayEfficiency = Math.Round(rangeGlobalEff, 2),
                     ActiveLooms = rangeActiveLooms,
                     TotalDetention = totalDetentionHours,
+                    AvgEPI = avgEPI,
+                    AvgPPI = avgPPI,
+                    AvgRPM = avgRPM,
+                    NoOfSorts = noOfSorts,
+                    NoOfWefts = noOfWefts,
+                    AvgReedSpace = avgReedSpace,
                     ShiftPerformance = shiftPerformance,
                     ProductionTrend = trendDtos,
-                    MajorDetentions = majorDetentionList.OrderByDescending(d => d.Today).ToList()
+                    MajorDetentions = majorDetentionList.OrderByDescending(d => d.Today).ToList(),
+                    DateWiseSummary = dateWiseSummary,
+                    MonthWiseSummary = monthWiseSummary
                 });
             }
             catch (Exception ex)
