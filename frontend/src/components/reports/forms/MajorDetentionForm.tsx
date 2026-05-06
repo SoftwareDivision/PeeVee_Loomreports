@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
+import { parseInputDate } from '@/utils/dateUtils';
 import { Loader2, Plus, Save } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -191,7 +192,7 @@ export function MajorDetentionForm({ isOpen, onClose, defaultDate, onSuccess, mo
                         <Input
                             type="date"
                             value={format(date, 'yyyy-MM-dd')}
-                            onChange={(e) => setDate(new Date(e.target.value))}
+                            onChange={(e) => e.target.value && setDate(parseInputDate(e.target.value))}
                             className="bg-white dark:bg-slate-800"
                         />
                     </div>

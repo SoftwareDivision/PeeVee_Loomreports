@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
+import { format } from 'date-fns';
+import { parseDateOnly } from '@/utils/dateUtils';
 import { Loader2, FileText } from 'lucide-react';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
@@ -64,11 +66,11 @@ export default function PpcAdvicesPage() {
 
   const COLUMNS = [
     { key: 'adviceno' as const, header: 'Advice No' },
-    { key: 'advicedate' as const, header: 'Advice Date' },
+    { key: 'advicedate' as const, header: 'Advice Date', render: (val: unknown) => val ? format(parseDateOnly(val as string), 'dd/MM/yyyy') : '' },
     { key: 'sortno' as const, header: 'Sort No' },
     { key: 'customer_name' as const, header: 'Customer' },
     { key: 'quantity' as const, header: 'Quantity', align: 'right' as const },
-    { key: 'mfgdt' as const, header: 'Mfg Date' },
+    { key: 'mfgdt' as const, header: 'Mfg Date', render: (val: unknown) => val ? format(parseDateOnly(val as string), 'dd/MM/yyyy') : '' },
     { 
       key: 'compflag' as const, 
       header: 'Status',

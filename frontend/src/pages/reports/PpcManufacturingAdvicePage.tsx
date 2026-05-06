@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { format, subDays } from 'date-fns';
+import { formatDateParam, parseDateOnly } from '@/utils/dateUtils';
 import { DateRange } from 'react-day-picker';
 import { Loader2, Settings } from 'lucide-react';
 import { ReportContainer } from '@/components/reports/ReportContainer';
@@ -31,7 +32,7 @@ const COLUMNS = [
   { key: 'sortno' as const, header: 'Sort No' },
   { key: 'customer_name' as const, header: 'Customer' },
   { key: 'quantity' as const, header: 'Quantity', align: 'right' as const },
-  { key: 'mfgdt' as const, header: 'Mfg Date' },
+  { key: 'mfgdt' as const, header: 'Mfg Date', render: (val: unknown) => val ? format(parseDateOnly(val as string), 'dd/MM/yyyy') : '' },
   { key: 'loomreedspace' as const, header: 'Reed Space', align: 'right' as const },
   { 
     key: 'compflag' as const, 
@@ -67,8 +68,8 @@ export default function PpcManufacturingAdvicePage() {
     setLoading(true);
     setError(null);
     try {
-      const fromStr = dateRange.from ? dateRange.from.toISOString() : new Date().toISOString();
-      const toStr = dateRange.to ? dateRange.to.toISOString() : new Date().toISOString();
+      const fromStr = dateRange.from ? formatDateParam(dateRange.from) : formatDateParam(new Date());
+      const toStr = dateRange.to ? formatDateParam(dateRange.to) : formatDateParam(new Date());
       const typeParam = adviceType === 'All' ? '' : adviceType;
       
       const res = await api.get(`/api/ppc/manufacturing-advice?from=${fromStr}&to=${toStr}&type=${typeParam}`);

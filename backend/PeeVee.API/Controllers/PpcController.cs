@@ -10,8 +10,7 @@ namespace PeeVee.API.Controllers
     {
         private readonly PpcDbContext _ppc;
 
-        private DateTime ToUtc(DateTime dt) => 
-            DateTime.SpecifyKind(dt, DateTimeKind.Utc);
+
 
         public PpcController(PpcDbContext ppc)
         {
@@ -25,13 +24,13 @@ namespace PeeVee.API.Controllers
         /// </summary>
         [HttpGet("avg-reed-space")]
         public IActionResult GetAvgReedSpace(
-            [FromQuery] DateTime? from,
-            [FromQuery] DateTime? to)
+            [FromQuery] DateOnly? from,
+            [FromQuery] DateOnly? to)
         {
             try
             {
-                var fromDate = ToUtc((from ?? DateTime.UtcNow.AddDays(-1)).Date);
-                var toDate   = ToUtc((to   ?? DateTime.UtcNow.AddDays(-1)).Date.AddDays(1).AddTicks(-1));
+                var fromDate = from ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
+                var toDate   = to   ?? fromDate;
 
                 // Group loom status by sort for the date range
                 var grouped = _ppc.LoomStatus
@@ -97,14 +96,13 @@ namespace PeeVee.API.Controllers
         // ── Daily Report ─────────────────────────────────────────────────────
         [HttpGet("daily-report")]
         public IActionResult GetDailyReport(
-            [FromQuery] DateTime? from,
-            [FromQuery] DateTime? to)
+            [FromQuery] DateOnly? from,
+            [FromQuery] DateOnly? to)
         {
             try
             {
-                // Npgsql requires DateTimeKind.Utc for 'timestamp with time zone' columns
-                var fromDate = ToUtc((from ?? DateTime.UtcNow).Date);
-                var toDate   = ToUtc((to   ?? DateTime.UtcNow).Date.AddDays(1).AddTicks(-1));
+                var fromDate = from ?? DateOnly.FromDateTime(DateTime.UtcNow);
+                var toDate   = to   ?? fromDate;
 
                 var data = _ppc.DailyReport
                     .Where(d => d.ddate >= fromDate && d.ddate <= toDate)
@@ -164,15 +162,15 @@ namespace PeeVee.API.Controllers
         // ── Loom Status ──────────────────────────────────────────────────────
         [HttpGet("loom-status")]
         public IActionResult GetLoomStatus(
-            [FromQuery] DateTime? from,
-            [FromQuery] DateTime? to,
+            [FromQuery] DateOnly? from,
+            [FromQuery] DateOnly? to,
             [FromQuery] string?   sort,
             [FromQuery] string?   loom)
         {
             try
             {
-                var fromDate = ToUtc((from ?? DateTime.UtcNow).Date);
-                var toDate   = ToUtc((to   ?? DateTime.UtcNow).Date.AddDays(1).AddTicks(-1));
+                var fromDate = from ?? DateOnly.FromDateTime(DateTime.UtcNow);
+                var toDate   = to   ?? fromDate;
 
                 var query = _ppc.LoomStatus
                     .Where(l => l.productiondate >= fromDate && l.productiondate <= toDate);
@@ -215,11 +213,11 @@ namespace PeeVee.API.Controllers
         // ── Weft Requirement ─────────────────────────────────────────────────
         [HttpGet("weft-requirement")]
         public IActionResult GetWeftRequirement(
-            [FromQuery] DateTime? from,
-            [FromQuery] DateTime? to)
+            [FromQuery] DateOnly? from,
+            [FromQuery] DateOnly? to)
         {
-            var fromDate = ToUtc(from ?? DateTime.Today.AddDays(-1));
-            var toDate = ToUtc(to ?? DateTime.Today);
+            var fromDate = from ?? DateOnly.FromDateTime(DateTime.Today.AddDays(-1));
+            var toDate   = to ?? DateOnly.FromDateTime(DateTime.Today);
             var data = _ppc.LoomProductions
                 .Where(l => l.productiondate >= fromDate && 
                             l.productiondate <= toDate)
@@ -231,12 +229,12 @@ namespace PeeVee.API.Controllers
         // ── Manufacturing Advice ─────────────────────────────────────────────
         [HttpGet("manufacturing-advice")]
         public IActionResult GetManufacturingAdvice(
-            [FromQuery] DateTime? from,
-            [FromQuery] DateTime? to,
+            [FromQuery] DateOnly? from,
+            [FromQuery] DateOnly? to,
             [FromQuery] string? type)
         {
-            var fromDate = ToUtc(from ?? DateTime.Today.AddDays(-30));
-            var toDate = ToUtc(to ?? DateTime.Today);
+            var fromDate = from ?? DateOnly.FromDateTime(DateTime.Today.AddDays(-30));
+            var toDate   = to ?? DateOnly.FromDateTime(DateTime.Today);
             var query = _ppc.AdvicesFull.AsQueryable();
             if (!string.IsNullOrEmpty(type))
                 query = query.Where(a => a.advicetype == type);

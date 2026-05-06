@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { format, subDays } from 'date-fns';
+import { formatDateParam, parseDateOnly } from '@/utils/dateUtils';
 import { DateRange } from 'react-day-picker';
 import { Loader2, Activity } from 'lucide-react';
 import { ReportContainer } from '@/components/reports/ReportContainer';
@@ -20,7 +21,7 @@ interface WeftReqData {
 }
 
 const COLUMNS = [
-  { key: 'productiondate' as const, header: 'Date', render: (val: unknown) => val ? format(new Date(val as string), 'dd/MM/yyyy') : '' },
+  { key: 'productiondate' as const, header: 'Date', render: (val: unknown) => val ? format(parseDateOnly(val as string), 'dd/MM/yyyy') : '' },
   { key: 'sort' as const, header: 'Sort' },
   { key: 'loom' as const, header: 'Loom' },
   { key: 'production' as const, header: 'Production', align: 'right' as const, render: (val: unknown) => Number(val).toFixed(2) },
@@ -42,8 +43,8 @@ export default function PpcWeftRequirementPage() {
     setLoading(true);
     setError(null);
     try {
-      const fromStr = dateRange.from ? dateRange.from.toISOString() : new Date().toISOString();
-      const toStr = dateRange.to ? dateRange.to.toISOString() : new Date().toISOString();
+      const fromStr = dateRange.from ? formatDateParam(dateRange.from) : formatDateParam(new Date());
+      const toStr = dateRange.to ? formatDateParam(dateRange.to) : formatDateParam(new Date());
       const res = await api.get(`/api/ppc/weft-requirement?from=${fromStr}&to=${toStr}`);
       if (!res.ok) throw new Error(`Server error: ${res.status}`);
       const json = await res.json();

@@ -29,6 +29,15 @@ export const parseDateOnly = (dateStr: string): Date =>
     new Date(dateStr.includes('T') ? dateStr : `${dateStr}T00:00:00`);
 
 /**
+ * Parses a yyyy-MM-dd string from an <input type="date"> as LOCAL midnight.
+ * new Date('2024-04-10') parses as UTC → shows Apr 11 in IST. This fixes it.
+ */
+export const parseInputDate = (value: string): Date => {
+    const [y, m, d] = value.split('-').map(Number);
+    return new Date(y, m - 1, d);
+};
+
+/**
  * @deprecated Use formatDateParam instead.
  * Formats a Date payload to be sent to the backend using UTC methods.
  */

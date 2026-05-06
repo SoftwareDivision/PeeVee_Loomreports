@@ -53,13 +53,13 @@ const COLUMNS: Column[] = [
     key: 'avgRpm',
     header: 'Avg RPM',
     align: 'right',
-    render: (v) => fmt(Number(v)),
+    render: (v) => fmt(Number(v), 2),
   },
   {
     key: 'avgEfficiency',
     header: 'Avg Efficiency',
     align: 'right',
-    render: (v) => `${fmt(Number(v))}%`,
+    render: (v) => `${fmt(Number(v), 2)}%`,
   },
 ];
 
@@ -179,14 +179,14 @@ export default function PpcAvgReedSpacePage() {
             outerRadius={100}
             paddingAngle={5}
             dataKey="value"
-            label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(1)}%`}
+            label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(2)}%`}
           >
             {chartData.map((entry, index) => (
               <Cell key={`cell-${index}`} fill={entry.color} />
             ))}
           </Pie>
           <Tooltip
-            formatter={(v: number) => [`${v.toFixed(1)}%`, 'Percentage']}
+            formatter={(v: number) => [`${v.toFixed(2)}%`, 'Percentage']}
             contentStyle={{
               background: 'hsl(var(--card))',
               border: '1px solid hsl(var(--border))',
@@ -243,22 +243,22 @@ export default function PpcAvgReedSpacePage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           <StatCard
             label="< 65"
-            value={fmt(percentages.lessThan65, 1)}
+            value={fmt(percentages.lessThan65, 2)}
             colorClass="text-red-500"
           />
           <StatCard
             label="65 - 67"
-            value={fmt(percentages.from65to67, 1)}
+            value={fmt(percentages.from65to67, 2)}
             colorClass="text-amber-500"
           />
           <StatCard
             label="67 - 70"
-            value={fmt(percentages.from67to70, 1)}
+            value={fmt(percentages.from67to70, 2)}
             colorClass="text-blue-500"
           />
           <StatCard
             label="> 70"
-            value={fmt(percentages.greaterThan70, 1)}
+            value={fmt(percentages.greaterThan70, 2)}
             colorClass="text-emerald-500"
           />
         </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { format, parseISO } from 'date-fns';
+import { format } from 'date-fns';
+import { parseDateOnly } from '@/utils/dateUtils';
 import { DateRange } from 'react-day-picker';
 import { Loader2, FileText } from 'lucide-react';
 import { ReportContainer } from '@/components/reports/ReportContainer';
@@ -45,7 +46,7 @@ const COLUMN_LABELS: Record<string, string> = {
 function formatCellValue(key: string, value: unknown): string {
   if (value === null || value === undefined) return '—';
   if ((key === 'ddate' || key === 'gendate') && typeof value === 'string' && value) {
-    try { return format(parseISO(value), 'dd MMM yyyy'); } catch { return String(value); }
+    try { return format(parseDateOnly(value), 'dd MMM yyyy'); } catch { return String(value); }
   }
   return String(value);
 }

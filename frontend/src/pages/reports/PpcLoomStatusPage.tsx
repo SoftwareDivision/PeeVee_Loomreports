@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { format, parseISO, subDays } from 'date-fns';
+import { format, subDays } from 'date-fns';
+import { parseDateOnly } from '@/utils/dateUtils';
 import { DateRange } from 'react-day-picker';
 import { Loader2, Activity, Gauge, Cpu } from 'lucide-react';
 import {
@@ -31,7 +32,7 @@ const fmt = (v: number | null | undefined, dec = 1) =>
   v != null ? v.toFixed(dec) : '—';
 
 const fmtDate = (iso: string) => {
-  try { return format(parseISO(iso), 'dd MMM yyyy'); } catch { return iso; }
+  try { return format(parseDateOnly(iso), 'dd MMM yyyy'); } catch { return iso; }
 };
 
 // ── Table columns ────────────────────────────────────────────────────────────
