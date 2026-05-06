@@ -1474,13 +1474,57 @@ namespace PeeVee.API.Controllers
             [FromQuery] string? shift,
             [FromQuery] DateOnly? startDate,
             [FromQuery] DateOnly? endDate,
-            [FromQuery] string? sortNo)
+            [FromQuery] string? sortNo,
+            [FromQuery] int? groupId,
+            [FromQuery] string? loomType,
+            [FromQuery] string? frameNo)
         {
             var spec = date.HasValue 
                 ? new ProductionFilterSpecification(date, shift) 
                 : new ProductionFilterSpecification(startDate, endDate, shift);
 
             var query = SpecificationEvaluator<DailyProduction>.GetQuery(_context.DailyProduction.AsQueryable(), spec);
+
+            // ── Apply loom-level filters (groupId, loomType, frameNo) ──
+            bool hasLoomFilter = groupId.HasValue || !string.IsNullOrWhiteSpace(loomType) || !string.IsNullOrWhiteSpace(frameNo);
+            if (hasLoomFilter)
+            {
+                var looms = await _context.LoomMaster.AsNoTracking().ToListAsync();
+                var groups = await _context.LoomGroups.AsNoTracking().ToListAsync();
+
+                IEnumerable<string> filteredLoomNos = looms.Select(l => l.LoomNo);
+
+                if (groupId.HasValue)
+                {
+                    var targetGroup = groups.FirstOrDefault(g => g.GroupId == groupId.Value);
+                    if (targetGroup != null)
+                    {
+                        var nos = ParseLoomRanges(targetGroup.LoomRanges).Select(n => n.ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        filteredLoomNos = filteredLoomNos.Where(l => nos.Contains(l));
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(loomType))
+                {
+                    var loomTypeSet = looms
+                        .Where(l => string.Equals(l.LoomType, loomType, StringComparison.OrdinalIgnoreCase))
+                        .Select(l => l.LoomNo)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    filteredLoomNos = filteredLoomNos.Where(l => loomTypeSet.Contains(l));
+                }
+
+                if (!string.IsNullOrWhiteSpace(frameNo))
+                {
+                    var frameSet = looms
+                        .Where(l => string.Equals(l.NoOfFrames, frameNo, StringComparison.OrdinalIgnoreCase))
+                        .Select(l => l.LoomNo)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    filteredLoomNos = filteredLoomNos.Where(l => frameSet.Contains(l));
+                }
+
+                var allowedLooms = filteredLoomNos.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                query = query.Where(p => allowedLooms.Contains(p.LoomNo));
+            }
 
             var sortGroups = await query
                 .GroupBy(p => p.SortNo)
