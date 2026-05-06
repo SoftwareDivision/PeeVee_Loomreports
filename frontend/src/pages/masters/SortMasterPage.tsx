@@ -418,49 +418,87 @@ export default function SortMasterPage() {
                     />
                 </div>
 
-                <div className="rounded-md border">
-                    <Table>
+                <div className="rounded-md border overflow-x-auto">
+                    <Table className="text-xs min-w-max">
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Sort No</TableHead>
-                                <TableHead>Weave</TableHead>
-                                <TableHead>Reed/Pick</TableHead>
-                                <TableHead>Width</TableHead>
-                                <TableHead className="text-right">Actions</TableHead>
+                                <TableHead className="whitespace-nowrap">Sort No</TableHead>
+                                <TableHead className="whitespace-nowrap">Weave</TableHead>
+                                <TableHead className="whitespace-nowrap">Reed Space</TableHead>
+                                <TableHead className="whitespace-nowrap">Reed Count</TableHead>
+                                <TableHead className="whitespace-nowrap">Ends/Dent</TableHead>
+                                <TableHead className="whitespace-nowrap">EPI</TableHead>
+                                <TableHead className="whitespace-nowrap">PPI</TableHead>
+                                <TableHead className="whitespace-nowrap">Width</TableHead>
+                                <TableHead className="whitespace-nowrap">Dir</TableHead>
+                                <TableHead className="whitespace-nowrap">GLM</TableHead>
+                                <TableHead className="whitespace-nowrap">GSM</TableHead>
+                                <TableHead className="whitespace-nowrap">Warp 1</TableHead>
+                                <TableHead className="whitespace-nowrap">Warp 2</TableHead>
+                                <TableHead className="whitespace-nowrap">Weft 1</TableHead>
+                                <TableHead className="whitespace-nowrap">Weft 2</TableHead>
+                                <TableHead className="whitespace-nowrap">Weft 3</TableHead>
+                                <TableHead className="whitespace-nowrap">HSN</TableHead>
+                                <TableHead className="whitespace-nowrap">Remarks</TableHead>
+                                <TableHead className="text-right whitespace-nowrap">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {isLoading ? (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center h-24 text-muted-foreground">
+                                    <TableCell colSpan={19} className="text-center h-24 text-muted-foreground">
                                         Loading...
                                     </TableCell>
                                 </TableRow>
                             ) : paginatedSorts.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center h-24 text-muted-foreground">
+                                    <TableCell colSpan={19} className="text-center h-24 text-muted-foreground">
                                         No sorts found
                                     </TableCell>
                                 </TableRow>
                             ) : (
-                                paginatedSorts.map((sort) => (
-                                    <TableRow key={sort.sortId}>
-                                        <TableCell className="font-medium">{sort.sortNo}</TableCell>
-                                        <TableCell>{sort.weave}</TableCell>
-                                        <TableCell>{sort.reedCount} / {sort.picksInch1}</TableCell>
-                                        <TableCell>{sort.reedSpace}</TableCell>
-                                        <TableCell className="text-right">
-                                            <div className="flex justify-end gap-2">
-                                                <Button variant="ghost" size="icon" onClick={() => checkPermission('edit', () => handleEdit(sort))}>
-                                                    <Edit className="h-4 w-4" />
-                                                </Button>
-                                                <Button variant="ghost" size="icon" onClick={() => checkPermission('delete', () => handleDelete(sort.sortId!))}>
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
+                                paginatedSorts.map((sort) => {
+                                    const epi = [sort.endsInch1, sort.endsInch2].filter(v => v && Number(v) !== 0);
+                                    const epiDisplay = epi.length ? epi.join(' / ') : '-';
+                                    const ppiParts = [sort.picksInch1, sort.picksInch2, sort.picksInch3].filter(v => v != null && Number(v) !== 0);
+                                    const ppiDisplay = ppiParts.length ? ppiParts.join(' / ') : '-';
+                                    const fmtYarn = (count?: string | number | null, type?: string | null, material?: string | null, blend?: string | number | null) => {
+                                        const parts = [count, type, material, blend ? `${blend}%` : null].filter(p => p !== null && p !== undefined && p !== '');
+                                        return parts.length ? parts.join(' | ') : '-';
+                                    };
+                                    return (
+                                        <TableRow key={sort.sortId}>
+                                            <TableCell className="font-medium whitespace-nowrap">{sort.sortNo || '-'}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{sort.weave || '-'}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{sort.reedSpace || '-'}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{sort.reedCount || '-'}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{sort.noOfEndsDent || '-'}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{epiDisplay}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{ppiDisplay}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{sort.reedSpace || '-'}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{sort.direction || '-'}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{sort.unsizedGlm != null ? Number(sort.unsizedGlm).toFixed(2) : '-'}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{sort.unsizedGsm != null ? Number(sort.unsizedGsm).toFixed(2) : '-'}</TableCell>
+                                            <TableCell className="whitespace-nowrap max-w-[160px] truncate" title={fmtYarn(sort.warpCount1, sort.warpYarnType1, sort.warpMaterial1, sort.warpBlendPer1)}>{fmtYarn(sort.warpCount1, sort.warpYarnType1, sort.warpMaterial1, sort.warpBlendPer1)}</TableCell>
+                                            <TableCell className="whitespace-nowrap max-w-[160px] truncate" title={fmtYarn(sort.warpCount2, sort.warpYarnType2, sort.warpMaterial2, sort.warpBlendPer2)}>{fmtYarn(sort.warpCount2, sort.warpYarnType2, sort.warpMaterial2, sort.warpBlendPer2)}</TableCell>
+                                            <TableCell className="whitespace-nowrap max-w-[160px] truncate" title={fmtYarn(sort.weftCount1, sort.weftYarnType1, sort.weftMaterial1, sort.weftBlendPer1)}>{fmtYarn(sort.weftCount1, sort.weftYarnType1, sort.weftMaterial1, sort.weftBlendPer1)}</TableCell>
+                                            <TableCell className="whitespace-nowrap max-w-[160px] truncate" title={fmtYarn(sort.weftCount2, sort.weftYarnType2, sort.weftMaterial2, sort.weftBlendPer2)}>{fmtYarn(sort.weftCount2, sort.weftYarnType2, sort.weftMaterial2, sort.weftBlendPer2)}</TableCell>
+                                            <TableCell className="whitespace-nowrap max-w-[160px] truncate" title={fmtYarn(sort.weftCount3, sort.weftYarnType3, sort.weftMaterial3, sort.weftBlendPer3)}>{fmtYarn(sort.weftCount3, sort.weftYarnType3, sort.weftMaterial3, sort.weftBlendPer3)}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{sort.hsnCode || '-'}</TableCell>
+                                            <TableCell className="whitespace-nowrap max-w-[180px] truncate" title={sort.remarks || ''}>{sort.remarks || '-'}</TableCell>
+                                            <TableCell className="text-right whitespace-nowrap">
+                                                <div className="flex justify-end gap-1">
+                                                    <Button variant="ghost" size="icon" onClick={() => checkPermission('edit', () => handleEdit(sort))}>
+                                                        <Edit className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => checkPermission('delete', () => handleDelete(sort.sortId!))}>
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                                    </Button>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })
                             )}
                         </TableBody>
                     </Table>

@@ -29,6 +29,10 @@ import {
   Lock,
   ClipboardList,
   Printer,
+  Database,
+  BookOpen,
+  Activity,
+  Settings,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -182,6 +186,109 @@ function CategoryGroup({ category, reports, collapsed, onNavigate }: CategoryGro
                     <Icon className="h-4 w-4 flex-shrink-0" />
                     <span className="truncate flex-1">{report.shortTitle}</span>
                     {!isAllowed && <Lock className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
+                  </NavLink>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+const PPC_LINKS = [
+  { to: '/reports/ppc-advices', label: 'Advices', icon: FileSpreadsheet },
+  { to: '/reports/ppc-yarn-requirement', label: 'Yarn Requirement', icon: Layers },
+  { to: '/reports/ppc-weft-requirement', label: 'Weft Requirement', icon: Activity },
+  { to: '/reports/ppc-manufacturing-advice', label: 'Manufacturing Advice', icon: Settings },
+  { to: '/reports/ppc-loom-status',  label: 'Loom Status',  icon: Activity },
+  { to: '/reports/ppc-avg-reed-space', label: 'Reed Space %', icon: Ruler },
+  { to: '/reports/ppc-daily-report', label: 'Daily Report', icon: FileSpreadsheet },
+  { to: '/reports/ppc-reed-master',  label: 'Reed Master',  icon: BookOpen },
+  { to: '/reports/ppc-yarn-master',  label: 'Yarn Master',  icon: Layers },
+];
+
+function PpcDataGroup({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const location = useLocation();
+
+  const isActiveSection = PPC_LINKS.some(l => location.pathname === l.to);
+
+  useEffect(() => {
+    if (isActiveSection) setIsOpen(true);
+  }, [isActiveSection]);
+
+  if (collapsed) {
+    return (
+      <div className="flex flex-col gap-1 px-2">
+        {PPC_LINKS.map(item => {
+          const Icon = item.icon;
+          const isActive = location.pathname === item.to;
+          return (
+            <div key={item.to} className="relative group">
+              <NavLink
+                to={item.to}
+                onClick={() => onNavigate?.()}
+                className={cn(
+                  'flex items-center justify-center p-2 rounded-lg transition-colors',
+                  isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'
+                )}
+                title={item.label}
+              >
+                <Icon className="h-4 w-4" />
+              </NavLink>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-2">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className={cn(
+          'w-full flex items-center justify-between px-4 py-2 text-xs font-semibold uppercase tracking-wider',
+          'text-muted-foreground hover:text-foreground transition-colors',
+          isActiveSection && 'text-primary'
+        )}
+      >
+        <span className="flex items-center gap-2">
+          <Database className="h-3 w-3" />
+          PPC Data
+        </span>
+        <ChevronDown className={cn('h-3 w-3 transition-transform', isOpen && 'rotate-180')} />
+      </button>
+
+      <AnimatePresence initial={false}>
+        {isOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="space-y-0.5 px-2">
+              {PPC_LINKS.map(item => {
+                const Icon = item.icon;
+                const isActive = location.pathname === item.to;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => onNavigate?.()}
+                    className={cn(
+                      'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
+                      isActive
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                    )}
+                  >
+                    <Icon className="h-4 w-4 flex-shrink-0" />
+                    <span className="truncate flex-1">{item.label}</span>
                   </NavLink>
                 );
               })}
@@ -395,6 +502,9 @@ export function Sidebar({ className }: SidebarProps) {
           </div>
         )}
       </div>
+
+      {/* PPC Data */}
+      <PpcDataGroup collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />
 
       {/* User Management */}
       <div className="px-2 mb-2">

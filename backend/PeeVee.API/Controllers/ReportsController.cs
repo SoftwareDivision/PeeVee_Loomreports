@@ -593,12 +593,34 @@ namespace PeeVee.API.Controllers
         //  2. E-Shed & Jacquard Report
         //  Groups by LoomType from LoomMaster (Using GroupWise DTO structure)
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        [HttpGet("e-shed-jacquard/filter-options")]
+        public async Task<IActionResult> GetEShedJacquardFilterOptions()
+        {
+            var frames = await _context.LoomMaster
+                .Where(l => !string.IsNullOrEmpty(l.NoOfFrames))
+                .Select(l => l.NoOfFrames!)
+                .Distinct()
+                .OrderBy(f => f)
+                .ToListAsync();
+
+            var loomTypes = await _context.LoomMaster
+                .Where(l => !string.IsNullOrEmpty(l.LoomType))
+                .Select(l => l.LoomType!)
+                .Distinct()
+                .OrderBy(t => t)
+                .ToListAsync();
+
+            return Ok(new { frames, loomTypes });
+        }
+
         [HttpGet("e-shed-jacquard")]
         // [PeeVee.API.Attributes.PagePermission("E-Shed & Jacquard Report")]
         public async Task<ActionResult<GroupWiseReportDto>> GetEShedJacquardReport(
             [FromQuery] DateOnly? date,
             [FromQuery] string? shift,
             [FromQuery] string? frame,
+            [FromQuery] string? frames,
+            [FromQuery] string? loomNo,
             [FromQuery] string? sort)
         {
             try
@@ -609,9 +631,20 @@ namespace PeeVee.API.Controllers
             // Fetch Loom Master to get Types
             // Apply Frame filter to Loom Master if provided
             var loomsQuery = _context.LoomMaster.AsQueryable();
-            if (!string.IsNullOrEmpty(frame))
+            var selectedFrames = (frames ?? frame)?
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(f => !string.IsNullOrWhiteSpace(f))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (selectedFrames != null && selectedFrames.Count > 0)
             {
-                loomsQuery = loomsQuery.Where(l => l.NoOfFrames == frame);
+                loomsQuery = loomsQuery.Where(l => l.NoOfFrames != null && selectedFrames.Contains(l.NoOfFrames));
+            }
+
+            if (!string.IsNullOrWhiteSpace(loomNo) && !string.Equals(loomNo, "All", StringComparison.OrdinalIgnoreCase))
+            {
+                loomsQuery = loomsQuery.Where(l => l.LoomNo == loomNo);
             }
             var looms = await loomsQuery.ToListAsync();
 

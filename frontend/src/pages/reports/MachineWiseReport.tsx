@@ -328,12 +328,57 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
     }
   };
 
-  // Chart Data: Production by Machine (using filtered data)
+  // Chart Data: Production by Machine with shift breakdown
   const chartData = useMemo(() => {
     return filteredData.map(item => ({
       name: item.machineName,
-      Production: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
-    })).sort((a, b) => b.Production - a.Production);
+      'Shift A': item.shiftA || 0,
+      'Shift B': item.shiftB || 0,
+      'Shift C': item.shiftC || 0,
+      total: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
+    })).sort((a, b) => b.total - a.total);
+  }, [filteredData]);
+
+  const sizingChartData = useMemo(() => {
+    return filteredData
+      .filter(d => d.machineName.toLowerCase().includes('sizing'))
+      .map(item => ({
+        name: item.machineName,
+        'Shift A': item.shiftA || 0,
+        'Shift B': item.shiftB || 0,
+        'Shift C': item.shiftC || 0,
+        total: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
+      }))
+      .sort((a, b) => b.total - a.total);
+  }, [filteredData]);
+
+  const warpingChartData = useMemo(() => {
+    return filteredData
+      .filter(d => d.machineName.toLowerCase().includes('warping'))
+      .map(item => ({
+        name: item.machineName,
+        'Shift A': item.shiftA || 0,
+        'Shift B': item.shiftB || 0,
+        'Shift C': item.shiftC || 0,
+        total: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
+      }))
+      .sort((a, b) => b.total - a.total);
+  }, [filteredData]);
+
+  const othersChartData = useMemo(() => {
+    return filteredData
+      .filter(d => {
+        const machineName = d.machineName.toLowerCase();
+        return !machineName.includes('sizing') && !machineName.includes('warping');
+      })
+      .map(item => ({
+        name: item.machineName,
+        'Shift A': item.shiftA || 0,
+        'Shift B': item.shiftB || 0,
+        'Shift C': item.shiftC || 0,
+        total: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
+      }))
+      .sort((a, b) => b.total - a.total);
   }, [filteredData]);
 
   const columns = [
@@ -368,16 +413,19 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
   const highestProd = filteredData.length > 0 ? Math.max(...filteredData.map(d => d.totalProduction || ((d.shiftA || 0) + (d.shiftB || 0) + (d.shiftC || 0)))) : 0;
   const avgProd = filteredData.length > 0 ? totalProduction / filteredData.length : 0;
 
-  return (
-    <ReportContainer
-      title="Sizing & Warping Production"
-      description={`Production details per machine • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
-      onExport={handleExport}
-      onPrint={handlePrint}
-      chartView={
-        <div className="h-[450px] p-4 bg-card rounded-xl border border-border/50">
+  const SHIFT_COLORS = {
+    'Shift A': 'hsl(217, 91%, 60%)',
+    'Shift B': 'hsl(142, 71%, 45%)',
+    'Shift C': 'hsl(38, 92%, 50%)'
+  };
+
+  const renderMachineChart = (title: string, data: { name: string; 'Shift A': number; 'Shift B': number; 'Shift C': number; total: number }[]) => (
+    <div className="bg-card rounded-xl border border-border/50 p-4">
+      <h3 className="text-lg font-semibold text-foreground mb-4">{title}</h3>
+      <div className="h-[380px]">
+        {data.length > 0 ? (
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
+            <BarChart data={data} margin={{ top: 20, right: 30, left: 60, bottom: 90 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
               <XAxis
                 dataKey="name"
@@ -387,11 +435,21 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
                 angle={-45}
                 textAnchor="end"
                 interval={0}
+                height={80}
+                label={{ value: 'Machine Name', position: 'insideBottom', offset: -60, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 11 } }}
               />
               <YAxis
                 stroke="hsl(var(--muted-foreground))"
-                fontSize={12}
+                fontSize={11}
                 tickFormatter={(value) => value.toLocaleString()}
+                width={70}
+                label={{
+                  value: 'Production (Mtrs)',
+                  angle: -90,
+                  position: 'insideLeft',
+                  dx: -45,
+                  style: { fill: 'hsl(var(--muted-foreground))', fontSize: 11, textAnchor: 'middle' }
+                }}
               />
               <Tooltip
                 contentStyle={{
@@ -401,13 +459,36 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
                   boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
                 }}
                 cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
-                formatter={(value: number) => [value.toLocaleString(), 'Production']}
+                formatter={(value: number, name: string) => [value.toLocaleString() + ' Mtrs', name]}
               />
-              <Bar dataKey="Production" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={Math.max(10, 300 / (chartData.length || 1))} >
-                <LabelList dataKey="Production" position="top" fontSize={10} formatter={(v: number) => v > 0 ? v.toLocaleString() : ''} />
+              <Legend verticalAlign="top" iconType="circle" wrapperStyle={{ paddingBottom: 8 }} />
+              <Bar dataKey="Shift A" stackId="shifts" fill={SHIFT_COLORS['Shift A']} barSize={Math.max(10, 300 / (data.length || 1))} />
+              <Bar dataKey="Shift B" stackId="shifts" fill={SHIFT_COLORS['Shift B']} barSize={Math.max(10, 300 / (data.length || 1))} />
+              <Bar dataKey="Shift C" stackId="shifts" fill={SHIFT_COLORS['Shift C']} radius={[4, 4, 0, 0]} barSize={Math.max(10, 300 / (data.length || 1))}>
+                <LabelList dataKey="total" position="top" fontSize={9} formatter={(v: number) => v > 0 ? v.toLocaleString() : ''} style={{ fill: 'hsl(var(--muted-foreground))' }} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+        ) : (
+          <div className="h-full flex items-center justify-center text-muted-foreground border border-dashed rounded-lg">
+            No data available
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <ReportContainer
+      title="Sizing & Warping Production"
+      description={`Production details per machine • ${filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'}`}
+      onExport={handleExport}
+      onPrint={handlePrint}
+      chartView={
+        <div className="space-y-6">
+          {renderMachineChart('Warping Machines', warpingChartData)}
+          {renderMachineChart('Sizing Machines', sizingChartData)}
+          {othersChartData.length > 0 && renderMachineChart('Others', othersChartData)}
         </div>
       }
       tableView={

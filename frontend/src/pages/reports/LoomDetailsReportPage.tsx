@@ -115,8 +115,20 @@ export default function LoomDetailsReportPage() {
                                 .sort((a, b) => b.value - a.value)
                                 .slice(0, 10)} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-                        <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                        <YAxis dataKey="name" type="category" width={100} stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                        <XAxis
+                            type="number"
+                            stroke="hsl(var(--muted-foreground))"
+                            fontSize={12}
+                            label={{ value: 'Loom Count', position: 'insideBottom', offset: -5, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 } }}
+                        />
+                        <YAxis
+                            dataKey="name"
+                            type="category"
+                            width={100}
+                            stroke="hsl(var(--muted-foreground))"
+                            fontSize={12}
+                            label={{ value: 'Sort No', angle: -90, position: 'insideLeft', offset: -25, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 } }}
+                        />
                         <Tooltip cursor={{ fill: 'hsl(var(--primary) / 0.1)' }} contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
                         <Bar dataKey="value" name="Loom Count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={20}>
                             <LabelList dataKey="value" position="right" />

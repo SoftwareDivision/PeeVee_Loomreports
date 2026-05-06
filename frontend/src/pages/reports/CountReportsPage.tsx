@@ -129,7 +129,7 @@ export default function CountReportsPage() {
                                 .sort((a, b) => b.loomCount - a.loomCount)
                                 .slice(0, 15);
                             return chartData;
-                        })()} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                        })()} margin={{ top: 20, right: 30, left: 20, bottom: 40 }}>
                             <defs>
                                 <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
                                     <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8} />
@@ -137,8 +137,12 @@ export default function CountReportsPage() {
                                 </linearGradient>
                             </defs>
                             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                            <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
-                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+                            <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false}
+                                label={{ value: 'Weft Count', position: 'insideBottom', offset: -25, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 11 } }}
+                            />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false}
+                                label={{ value: 'Loom Count', angle: -90, position: 'insideLeft', offset: 10, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 11 } }}
+                            />
                             <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
                             <Legend verticalAlign="top" iconType="circle" />
                             <Bar dataKey="loomCount" fill="url(#barGradient)" radius={[4, 4, 0, 0]} name="Loom Count">
@@ -170,10 +174,14 @@ export default function CountReportsPage() {
                                 .sort((a, b) => b.loomCount - a.loomCount)
                                 .slice(0, 15);
                             return chartData;
-                        })()} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                        })()} margin={{ top: 20, right: 30, left: 20, bottom: 40 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                            <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
-                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} domain={[0, 100]} />
+                            <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false}
+                                label={{ value: 'Weft Count', position: 'insideBottom', offset: -25, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 11 } }}
+                            />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} domain={[0, 100]}
+                                label={{ value: 'Efficiency (%)', angle: -90, position: 'insideLeft', offset: 10, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 11 } }}
+                            />
                             <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
                             <Legend verticalAlign="top" iconType="circle" />
                             <Line type="monotone" dataKey="avgEfficiency" stroke="hsl(217, 91%, 60%)" strokeWidth={3} dot={{ r: 4, fill: 'hsl(217, 91%, 60%)' }} name="Eff %">
