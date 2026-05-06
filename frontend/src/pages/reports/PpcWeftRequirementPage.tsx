@@ -14,17 +14,15 @@ interface WeftReqData {
   id: number;
   sort: string;
   loom: string;
-  production: number;
+  productionmtr: number;
   productiondate: string;
-  shift: string;
 }
 
 const COLUMNS = [
   { key: 'productiondate' as const, header: 'Date', render: (val: unknown) => val ? format(new Date(val as string), 'dd/MM/yyyy') : '' },
   { key: 'sort' as const, header: 'Sort' },
   { key: 'loom' as const, header: 'Loom' },
-  { key: 'production' as const, header: 'Production', align: 'right' as const, render: (val: unknown) => Number(val).toFixed(2) },
-  { key: 'shift' as const, header: 'Shift' },
+  { key: 'productionmtr' as const, header: 'Production', align: 'right' as const, render: (val: unknown) => val ? Number(val).toFixed(2) : '0.00' },
 ];
 
 export default function PpcWeftRequirementPage() {
@@ -60,7 +58,7 @@ export default function PpcWeftRequirementPage() {
   }, [dateRange]);
 
   const totalProduction = useMemo(() => {
-    return data.reduce((sum, item) => sum + (item.production || 0), 0);
+    return data.reduce((sum, item) => sum + (item.productionmtr || 0), 0);
   }, [data]);
 
   const handleExport = () => {
