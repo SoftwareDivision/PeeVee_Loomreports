@@ -195,9 +195,25 @@ namespace PeeVee.API.Controllers
         [HttpGet("advices")]
         public IActionResult GetAdvices([FromQuery] string? type)
         {
+            var lowerType = type?.ToLower() ?? "";
+
+            if (lowerType == "subsort advice")
+            {
+                var data = _ppc.SubSort.Where(a => a.advicetype == "SubSort Advice").OrderByDescending(a => a.mfgdt).ToList();
+                return Ok(data);
+            }
+            
+            if (lowerType == "revised advice")
+            {
+                var data = _ppc.RevisedAdvices.OrderByDescending(a => a.advicedate).ToList();
+                return Ok(data);
+            }
+
             var query = _ppc.AdvicesFull.AsQueryable();
             if (!string.IsNullOrEmpty(type))
-                query = query.Where(a => a.advicetype == type);
+            {
+                query = query.Where(a => a.advicetype != null && a.advicetype.ToLower() == lowerType);
+            }
             return Ok(query.OrderByDescending(a => a.mfgdt).ToList());
         }
 
@@ -226,21 +242,6 @@ namespace PeeVee.API.Controllers
                 .OrderByDescending(l => l.productiondate)
                 .ToList();
             return Ok(data);
-        }
-
-        // ── Manufacturing Advice ─────────────────────────────────────────────
-        [HttpGet("manufacturing-advice")]
-        public IActionResult GetManufacturingAdvice(
-            [FromQuery] DateTime? from,
-            [FromQuery] DateTime? to,
-            [FromQuery] string? type)
-        {
-            var fromDate = ToUtc(from ?? DateTime.Today.AddDays(-30));
-            var toDate = ToUtc(to ?? DateTime.Today);
-            var query = _ppc.AdvicesFull.AsQueryable();
-            if (!string.IsNullOrEmpty(type))
-                query = query.Where(a => a.advicetype == type);
-            return Ok(query.OrderByDescending(a => a.mfgdt).ToList());
         }
 
         // ── Warp Programs ────────────────────────────────────────────────────

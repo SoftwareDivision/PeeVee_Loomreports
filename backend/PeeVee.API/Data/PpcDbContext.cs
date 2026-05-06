@@ -14,6 +14,8 @@ namespace PeeVee.API.Data
         public DbSet<PpcYarnMaster> YarnMaster { get; set; }
         public DbSet<PpcSortMaster> SortMaster { get; set; }
         public DbSet<PpcAdviceFull> AdvicesFull { get; set; }
+        public DbSet<PpcSubSort> SubSort { get; set; }
+        public DbSet<PpcRevisedAdvice> RevisedAdvices { get; set; }
         public DbSet<PpcYarnRequirement> YarnRequirements { get; set; }
         public DbSet<PpcWarpProgram> WarpPrograms { get; set; }
         public DbSet<PpcLoomProduction> LoomProductions { get; set; }
@@ -35,6 +37,8 @@ namespace PeeVee.API.Data
             modelBuilder.Entity<PpcYarnMaster>().HasKey(e => e.id);
             modelBuilder.Entity<PpcSortMaster>().HasKey(e => e.id);
             modelBuilder.Entity<PpcAdviceFull>().ToTable("Advices");
+            modelBuilder.Entity<PpcSubSort>().ToTable("SubSort");
+            modelBuilder.Entity<PpcRevisedAdvice>().ToTable("RevisedAdvices");
             modelBuilder.Entity<PpcYarnRequirement>().ToTable("YarnReqirment");
             modelBuilder.Entity<PpcWarpProgram>().ToTable("WarpProgram");
             modelBuilder.Entity<PpcLoomProduction>().ToTable("LoomProduction");

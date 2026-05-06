@@ -10,21 +10,22 @@ import { handlePrintReport } from '@/utils/printUtils';
 
 interface YarnReqData {
   id: number;
-  adviceno: string;
+  orderno: string;
+  orderdate: string;
   sortno: string;
-  customer_name: string;
-  quantity: string;
-  mfgdt: string;
-  remarks: string;
+  partyname: string;
+  warp_yarn_req_count1?: string;
+  quality?: string;
+  quantity?: string;
 }
 
 const COLUMNS = [
-  { key: 'adviceno' as const, header: 'Advice No' },
+  { key: 'orderno' as const, header: 'Advice No' },
+  { key: 'orderdate' as const, header: 'Advice Date' },
   { key: 'sortno' as const, header: 'Sort No' },
-  { key: 'customer_name' as const, header: 'Customer' },
-  { key: 'quantity' as const, header: 'Quantity', align: 'right' as const },
-  { key: 'mfgdt' as const, header: 'Mfg Date' },
-  { key: 'remarks' as const, header: 'Remarks' },
+  { key: 'warp_yarn_req_count1' as const, header: 'Warp Count', align: 'right' as const },
+  { key: 'quality' as const, header: 'Yarn Type' },
+  { key: 'partyname' as const, header: 'Customer Name' },
 ];
 
 export default function PpcYarnRequirementPage() {
@@ -56,7 +57,7 @@ export default function PpcYarnRequirementPage() {
     if (!searchTerm.trim()) return data;
     const lower = searchTerm.toLowerCase();
     return data.filter(r =>
-      (r.adviceno ?? '').toLowerCase().includes(lower) ||
+      (r.orderno ?? '').toLowerCase().includes(lower) ||
       (r.sortno ?? '').toLowerCase().includes(lower)
     );
   }, [data, searchTerm]);

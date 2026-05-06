@@ -22,7 +22,7 @@ interface AdviceData {
   remark: string;
 }
 
-const TABS = ['Domestic Advice', 'Export Advice', 'Sample Advice', 'Process Advice'];
+const TABS = ['Domestic Advice', 'Export Advice', 'Sample Advice', 'Process Advice', 'SubSort Advice', 'Revised Advice'];
 
 export default function PpcAdvicesPage() {
   const [data, setData] = useState<AdviceData[]>([]);
@@ -35,7 +35,7 @@ export default function PpcAdvicesPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get(`/api/ppc/advices?type=${activeTab}`);
+      const res = await api.get(`/api/ppc/advices?type=${encodeURIComponent(activeTab)}`);
       if (!res.ok) throw new Error(`Server error: ${res.status}`);
       const json = await res.json();
       setData(Array.isArray(json) ? json : []);
@@ -63,27 +63,27 @@ export default function PpcAdvicesPage() {
   }, [data, searchTerm]);
 
   const COLUMNS = [
-    { key: 'adviceno' as const, header: 'Advice No' },
-    { key: 'advicedate' as const, header: 'Advice Date' },
-    { key: 'sortno' as const, header: 'Sort No' },
-    { key: 'customer_name' as const, header: 'Customer' },
-    { key: 'quantity' as const, header: 'Quantity', align: 'right' as const },
-    { key: 'mfgdt' as const, header: 'Mfg Date' },
     { 
-      key: 'compflag' as const, 
-      header: 'Status',
+      key: 'mfgdt' as const, 
+      header: 'Mfg Date',
       render: (val: unknown) => {
-        const isDone = val === '1';
-        return (
-          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-            isDone ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
-                   : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
-          }`}>
-            {isDone ? 'Done' : 'Pending'}
-          </span>
-        );
+        if (!val) return '-';
+        const str = String(val);
+        return str.includes('T') ? str.split('T')[0] : str;
       }
     },
+    { 
+      key: 'advicedate' as const, 
+      header: 'Advice Date',
+      render: (val: unknown) => {
+        if (!val) return '-';
+        const str = String(val);
+        return str.includes('T') ? str.split('T')[0] : str;
+      }
+    },
+    { key: 'adviceno' as const, header: 'Advice No' },
+    { key: 'sortno' as const, header: 'Sort No' },
+    { key: 'quantity' as const, header: 'Warpcount', align: 'right' as const },
   ];
 
   const handleExport = () => {

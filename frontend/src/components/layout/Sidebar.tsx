@@ -201,7 +201,6 @@ const PPC_LINKS = [
   { to: '/reports/ppc-advices', label: 'Advices', icon: FileSpreadsheet },
   { to: '/reports/ppc-yarn-requirement', label: 'Yarn Requirement', icon: Layers },
   { to: '/reports/ppc-weft-requirement', label: 'Weft Requirement', icon: Activity },
-  { to: '/reports/ppc-manufacturing-advice', label: 'Manufacturing Advice', icon: Settings },
   { to: '/reports/ppc-loom-status',  label: 'Loom Status',  icon: Activity },
   { to: '/reports/ppc-avg-reed-space', label: 'Reed Space %', icon: Ruler },
   { to: '/reports/ppc-daily-report', label: 'Daily Report', icon: FileSpreadsheet },
