@@ -65,21 +65,32 @@ namespace PeeVee.API.Controllers
                 .Where(d => d.Date >= monthStart && d.Date <= today)
                 .ToListAsync();
 
-            // SortMaster Metrics Cache (O(1) lookups)
-            var sortTotalsCache = new Dictionary<string, (double Epi, double Pick)>();
+            // Fetch snapshots for Today and MTD to ensure historical PPI accuracy
+            var mtdSnapshots = await _context.SortAssignmentSnapshots
+                .Where(s => s.ProductionDate >= monthStart && s.ProductionDate <= today)
+                .ToListAsync();
+            
+            // Map snapshots for quick lookup: (Date, Shift, LoomNo) -> Calculated Pick
+            var snapshotPickLookup = new Dictionary<(DateOnly, string, string), double>();
+            foreach (var snap in mtdSnapshots)
+            {
+                var pDict = new Dictionary<string, double> {
+                    { "EPI", (double)(snap.EndsInch1 ?? 0) },
+                    { "PPI", (double)((snap.PicksInch1 ?? 0) + (snap.PicksInch2 ?? 0) + (snap.PicksInch3 ?? 0)) }
+                };
+                double evalPick = pickFormula != null ? _formulaService.Evaluate(pickFormula.Expression, pDict) : 0;
+                snapshotPickLookup[(snap.ProductionDate, snap.ShiftName, snap.LoomNo)] = evalPick;
+            }
+
+            // Master Sort Metrics (Fallback Cache)
+            var masterSortPickCache = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             foreach (var s in sortLookup.Values)
             {
-                // Use variable names matching formula expressions in FormulaMaster:
-                // AverageEPI uses "EPI", AveragePick uses "PPI"
                 var pDict = new Dictionary<string, double> {
                     { "EPI", (double)(s.EndsInch1 ?? 0) },
                     { "PPI", (double)((s.PicksInch1 ?? 0) + (s.PicksInch2 ?? 0) + (s.PicksInch3 ?? 0)) }
                 };
-                
-                double evalPick = pickFormula != null ? _formulaService.Evaluate(pickFormula.Expression, pDict) : 0;
-                double evalEpi = epiFormula != null ? _formulaService.Evaluate(epiFormula.Expression, pDict) : 0;
-                
-                sortTotalsCache[s.SortNo] = (evalEpi, evalPick);
+                masterSortPickCache[s.SortNo] = pickFormula != null ? _formulaService.Evaluate(pickFormula.Expression, pDict) : 0;
             }
 
             var result = new ShiftWiseReportDto();
@@ -98,14 +109,22 @@ namespace PeeVee.API.Controllers
                     
                     var tAvgRpm = tData.Any(p => (p.RPM ?? 0) > 0) ? Math.Round(tData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)), 2) : 0;
                     
-                    var tLoomsWithSort = tData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
-                    var tTotalPick = 0m;
-                    foreach(var loom in tLoomsWithSort) {
-                        if (sortTotalsCache.TryGetValue(loom.SortNo!, out var metrics)) {
-                            tTotalPick += (decimal)metrics.Pick;
+                    var tTotalPick = 0.0;
+                    var tLoomCountWithPick = 0;
+                    
+                    foreach(var loom in tData) {
+                        // Check snapshot first
+                        if (snapshotPickLookup.TryGetValue((loom.ProductionDate, loom.ShiftName, loom.LoomNo), out var snapPick)) {
+                            tTotalPick += snapPick;
+                            tLoomCountWithPick++;
+                        }
+                        // Fallback to Master
+                        else if (!string.IsNullOrEmpty(loom.SortNo) && masterSortPickCache.TryGetValue(loom.SortNo, out var masterPick)) {
+                            tTotalPick += masterPick;
+                            tLoomCountWithPick++;
                         }
                     }
-                    var tPick = tLoomsWithSort.Any() ? Math.Round(tTotalPick / tLoomsWithSort.Count, 2) : 0m;
+                    var tPick = tLoomCountWithPick > 0 ? (decimal)Math.Round(tTotalPick / tLoomCountWithPick, 2) : 0m;
 
                     if (calcProdFormula != null && tAvgRpm > 0 && tPick > 1.25m)
                     {
@@ -141,14 +160,22 @@ namespace PeeVee.API.Controllers
                     
                     var mAvgRpm = mData.Any(p => (p.RPM ?? 0) > 0) ? Math.Round(mData.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)(p.RPM ?? 0)), 2) : 0;
                     
-                    var mLoomsWithSort = mData.Where(p => !string.IsNullOrEmpty(p.SortNo) && sortLookup.ContainsKey(p.SortNo)).ToList();
-                    var mTotalPick = 0m;
-                    foreach(var loom in mLoomsWithSort) {
-                        if (sortTotalsCache.TryGetValue(loom.SortNo!, out var metrics)) {
-                            mTotalPick += (decimal)metrics.Pick;
+                    var mTotalPick = 0.0;
+                    var mLoomCountWithPick = 0;
+                    
+                    foreach(var loom in mData) {
+                        // Check snapshot first
+                        if (snapshotPickLookup.TryGetValue((loom.ProductionDate, loom.ShiftName, loom.LoomNo), out var snapPick)) {
+                            mTotalPick += snapPick;
+                            mLoomCountWithPick++;
+                        }
+                        // Fallback to Master
+                        else if (!string.IsNullOrEmpty(loom.SortNo) && masterSortPickCache.TryGetValue(loom.SortNo, out var masterPick)) {
+                            mTotalPick += masterPick;
+                            mLoomCountWithPick++;
                         }
                     }
-                    var mPick = mLoomsWithSort.Any() ? Math.Round(mTotalPick / mLoomsWithSort.Count, 2) : 0m;
+                    var mPick = mLoomCountWithPick > 0 ? (decimal)Math.Round(mTotalPick / mLoomCountWithPick, 2) : 0m;
 
                     if (calcProdFormula != null && mAvgRpm > 0 && mPick > 1.25m)
                     {

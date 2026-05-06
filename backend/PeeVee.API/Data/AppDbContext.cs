@@ -30,6 +30,7 @@ namespace PeeVee.API.Data
         public DbSet<LoomStatus> LoomStatus { get; set; }
         public DbSet<TestingGroupWiseReport> TestingGroupWiseReports { get; set; }
         public DbSet<IsoNumberMaster> IsoNumberMasters { get; set; }
+        public DbSet<SortAssignmentSnapshot> SortAssignmentSnapshots { get; set; }
 
 
 
@@ -151,6 +152,11 @@ namespace PeeVee.API.Data
                 .HasIndex(ls => ls.LoomNo);
             modelBuilder.Entity<LoomStatus>()
                 .HasIndex(ls => ls.SortNo);
+
+            // SortAssignmentSnapshot unique index per loom per shift per date
+            modelBuilder.Entity<SortAssignmentSnapshot>()
+                .HasIndex(s => new { s.ProductionDate, s.LoomNo, s.ShiftName })
+                .IsUnique();
 
             // Global UTC conversion for all DateTime properties
             var dateTimeConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(

@@ -10,13 +10,18 @@ namespace PeeVee.API.DTOs
         public List<ReedSpaceSummaryDto> SummaryOverall { get; set; } = new();
         public List<ReedSpaceSummaryDto> SummaryBelow74 { get; set; } = new();
         public List<ReedSpaceRangeDto> Ranges { get; set; } = new();
+        public List<LoomGroupReedSpaceDto> GroupDistribution { get; set; } = new();
         
         public decimal GrandAvgReedSpace { get; set; }
         public decimal GrandAvgWidth { get; set; }
         public int TotalLoomCount { get; set; }
+        public int TotalRunningLooms { get; set; }
+        public decimal TotalProduction { get; set; }
+        public decimal OverallEfficiency { get; set; }
 
         // Legacy/Table Data (kept for drill-down if needed, but primary focus is Summaries)
         public List<ReedSpaceLoomDto> AllLooms { get; set; } = new(); 
+        public string? Message { get; set; }
     }
 
     public class ReedSpaceSummaryDto
@@ -26,6 +31,20 @@ namespace PeeVee.API.DTOs
         public string LoomNos { get; set; } = ""; // Compact list like "L101, L102"
         public string RunningLoomNos { get; set; } = ""; // Only running ones
         public int Count { get; set; }
+        public int RunningCount { get; set; }
+        public decimal TotalProduction { get; set; }
+        public decimal AverageEfficiency { get; set; }
+    }
+
+    public class LoomGroupReedSpaceDto
+    {
+        public string GroupName { get; set; } = "";
+        public List<ReedSpaceSummaryDto> Distribution { get; set; } = new();
+        public int TotalLooms { get; set; }
+        public int TotalRunning { get; set; }
+        public decimal AvgReedSpace { get; set; }
+        public decimal TotalProduction { get; set; }
+        public decimal AvgEfficiency { get; set; }
     }
 
     public class ReedSpaceLoomDto
@@ -60,6 +79,35 @@ namespace PeeVee.API.DTOs
         public List<ShedEfficiencyDto> Efficiency { get; set; } = new();
         public List<ShedKtgGtgDto> KtgGtg { get; set; } = new();
         public List<OverallMetricDto> Overall { get; set; } = new();
+
+        // New for Graphs
+        public List<DailyProductionTrendDto> Last7DaysTrend { get; set; } = new();
+        public ComparisonDataDto TwoDayComparison { get; set; } = new();
+        public List<ShiftProductionDto> ShiftWiseData { get; set; } = new();
+    }
+
+    public class DailyProductionTrendDto
+    {
+        public string Date { get; set; } = "";
+        public decimal Production { get; set; }
+        public decimal Efficiency { get; set; }
+    }
+
+    public class ComparisonDataDto
+    {
+        public string Day1Label { get; set; } = "";
+        public decimal Day1Production { get; set; }
+        public decimal Day1Efficiency { get; set; }
+        public string Day2Label { get; set; } = "";
+        public decimal Day2Production { get; set; }
+        public decimal Day2Efficiency { get; set; }
+    }
+
+    public class ShiftProductionDto
+    {
+        public string Shift { get; set; } = "";
+        public decimal Production { get; set; }
+        public decimal Efficiency { get; set; }
     }
 
     public class ShedRpmDto
@@ -120,22 +168,39 @@ namespace PeeVee.API.DTOs
     {
         public List<CountLoomDetailDto> Data { get; set; } = new();
         public int TotalLooms { get; set; }
+        public string? Message { get; set; }
     }
 
     public class CountLoomDetailDto
     {
         public int Id { get; set; }
-        public string LoomNo { get; set; } = null!;
+        public string LoomNo { get; set; } = "";
         public string SortNo { get; set; } = "";
         public string GroupKey { get; set; } = "";
         public string Description { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("value1")]
         public string Value1 { get; set; } = "";
         public string Value1Label { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("value2")]
         public string Value2 { get; set; } = "";
         public string Value2Label { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("value3")]
         public string Value3 { get; set; } = "";
         public string Value3Label { get; set; } = "";
+        
         public string Extra { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("WeftMaterial")]
+        public string WeftMaterial { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("WeftYarnType")]
+        public string WeftYarnType { get; set; } = "";
+        
+        [System.Text.Json.Serialization.JsonPropertyName("WeftBlend")]
+        public string WeftBlend { get; set; } = "";
     }
 
     // ─────────────────────────────────────────────

@@ -175,6 +175,76 @@ using (var scope = app.Services.CreateScope())
             await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DetentionData]') AND name = N'Maintenance') ALTER TABLE [DetentionData] ADD [Maintenance] DECIMAL(18, 2) NULL;");
             await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DetentionData]') AND name = N'BeamKnotting') ALTER TABLE [DetentionData] ADD [BeamKnotting] DECIMAL(18, 2) NULL;");
             await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DetentionData]') AND name = N'BeamGaitting') ALTER TABLE [DetentionData] ADD [BeamGaitting] DECIMAL(18, 2) NULL;");
+
+            // Manual creation of SortAssignmentSnapshots table
+            await context.Database.ExecuteSqlRawAsync(@"
+                IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[SortAssignmentSnapshots]') AND type in (N'U'))
+                BEGIN
+                    CREATE TABLE [SortAssignmentSnapshots] (
+                        [Id] int NOT NULL IDENTITY,
+                        [ProductionDate] date NOT NULL,
+                        [ShiftName] nvarchar(450) NOT NULL,
+                        [LoomNo] nvarchar(450) NOT NULL,
+                        [SortNo] nvarchar(max) NULL,
+                        [WarpCount1] nvarchar(max) NULL,
+                        [WarpYarnType1] nvarchar(max) NULL,
+                        [WarpMaterial1] nvarchar(max) NULL,
+                        [WarpBlendPer1] nvarchar(max) NULL,
+                        [WarpCount2] nvarchar(max) NULL,
+                        [WarpYarnType2] nvarchar(max) NULL,
+                        [WarpMaterial2] nvarchar(max) NULL,
+                        [WarpBlendPer2] nvarchar(max) NULL,
+                        [WeftCount1] nvarchar(max) NULL,
+                        [WeftYarnType1] nvarchar(max) NULL,
+                        [WeftMaterial1] nvarchar(max) NULL,
+                        [WeftBlendPer1] nvarchar(max) NULL,
+                        [WeftCount2] nvarchar(max) NULL,
+                        [WeftYarnType2] nvarchar(max) NULL,
+                        [WeftMaterial2] nvarchar(max) NULL,
+                        [WeftBlendPer2] nvarchar(max) NULL,
+                        [WeftCount3] nvarchar(max) NULL,
+                        [WeftYarnType3] nvarchar(max) NULL,
+                        [WeftMaterial3] nvarchar(max) NULL,
+                        [WeftBlendPer3] nvarchar(max) NULL,
+                        [EndsInch1] decimal(18,2) NULL,
+                        [EndsInch2] decimal(18,2) NULL,
+                        [ReedCount] nvarchar(max) NULL,
+                        [NoOfEndsDent] nvarchar(max) NULL,
+                        [PicksInch1] decimal(18,2) NULL,
+                        [PicksInch2] decimal(18,2) NULL,
+                        [PicksInch3] decimal(18,2) NULL,
+                        [ReedSpace] nvarchar(max) NULL,
+                        [Weave] nvarchar(max) NULL,
+                        [Direction] nvarchar(max) NULL,
+                        [UnsizedGlm] decimal(18,2) NULL,
+                        [UnsizedGsm] decimal(18,2) NULL,
+                        [HsnCode] nvarchar(max) NULL,
+                        [Remarks] nvarchar(max) NULL,
+                        [CreatedAt] datetime2 NOT NULL,
+                        CONSTRAINT [PK_SortAssignmentSnapshots] PRIMARY KEY ([Id])
+                    );
+                END
+            ");
+
+            await context.Database.ExecuteSqlRawAsync(@"
+                IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[SortAssignmentSnapshots]') AND type in (N'U'))
+                   AND NOT EXISTS (SELECT * FROM sys.indexes WHERE name = N'IX_SortAssignmentSnapshots_ProductionDate_LoomNo_ShiftName' AND object_id = OBJECT_ID(N'[SortAssignmentSnapshots]'))
+                BEGIN
+                    CREATE UNIQUE INDEX [IX_SortAssignmentSnapshots_ProductionDate_LoomNo_ShiftName] ON [SortAssignmentSnapshots] ([ProductionDate], [LoomNo], [ShiftName]);
+                END
+            ");
+
+            // Manual creation of IsoNumberMasters table
+            await context.Database.ExecuteSqlRawAsync(@"
+                IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[IsoNumberMasters]') AND type in (N'U'))
+                BEGIN
+                    CREATE TABLE [IsoNumberMasters] (
+                        [Id] int NOT NULL IDENTITY,
+                        [IsoNumber] nvarchar(max) NOT NULL,
+                        CONSTRAINT [PK_IsoNumberMasters] PRIMARY KEY ([Id])
+                    );
+                END
+            ");
         } catch (Exception ex) { 
             Console.WriteLine("Manual schema fix warning: " + ex.Message);
         }

@@ -37,10 +37,27 @@ namespace PeeVee.API.Controllers
                 query = query.Where(ls => ls.SortNo.Contains(sortNo));
             }
 
-            var records = await query
+            var rawRecords = await query
                 .OrderByDescending(ls => ls.ProductionDate)
                 .ThenBy(ls => ls.LoomNo)
-                .Select(ls => new LoomStatusRecordDto
+                .ToListAsync();
+
+            // Fetch snapshots to enrich the records with historical technical details
+            var dates = rawRecords.Select(r => r.ProductionDate).Distinct().ToList();
+            var snapshots = await _context.SortAssignmentSnapshots
+                .Where(s => dates.Contains(s.ProductionDate))
+                .ToListAsync();
+            
+            var snapLookup = snapshots
+                .GroupBy(s => (s.ProductionDate, s.LoomNo, s.SortNo))
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var records = rawRecords.Select(ls => {
+                var loomNoStr = ls.LoomNo.ToString();
+                var snap = snapLookup.ContainsKey((ls.ProductionDate, loomNoStr, ls.SortNo)) 
+                           ? snapLookup[(ls.ProductionDate, loomNoStr, ls.SortNo)] : null;
+                
+                return new LoomStatusRecordDto
                 {
                     LoomStatusId = ls.LoomStatusId,
                     ProductionDate = ls.ProductionDate,
@@ -51,10 +68,10 @@ namespace PeeVee.API.Controllers
                     EPI = ls.EPI ?? 0,
                     PPI = ls.PPI ?? 0,
                     Description = ls.Description,
-                    SortWeave = ls.SortMaster != null ? ls.SortMaster.Weave : null,
-                    SortHsnCode = ls.SortMaster != null ? ls.SortMaster.HsnCode : null
-                })
-                .ToListAsync();
+                    SortWeave = snap?.Weave ?? ls.SortMaster?.Weave,
+                    SortHsnCode = snap?.HsnCode ?? ls.SortMaster?.HsnCode
+                };
+            }).ToList();
 
             var result = new LoomStatusReportDto
             {

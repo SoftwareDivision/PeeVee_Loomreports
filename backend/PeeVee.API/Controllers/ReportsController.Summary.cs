@@ -50,48 +50,64 @@ namespace PeeVee.API.Controllers
                 .Where(s => sortNos.Contains(s.SortNo))
                 .ToListAsync();
 
+            // Get representative snapshot details for the selected period
+            var rangeStart = startDate ?? date ?? DateOnly.FromDateTime(DateTime.MinValue);
+            var rangeEnd = endDate ?? date ?? DateOnly.FromDateTime(DateTime.MaxValue);
+            var snapshots = await _context.SortAssignmentSnapshots
+                .Where(s => s.ProductionDate >= rangeStart && s.ProductionDate <= rangeEnd && sortNos.Contains(s.SortNo))
+                .ToListAsync();
+            
+            var snapshotLookup = snapshots
+                .Where(s => s.SortNo != null)
+                .GroupBy(s => s.SortNo!)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
             var response = new AverageReportDto();
             int idCounter = 1;
             foreach (var item in loomCounts)
             {
+                if (string.IsNullOrEmpty(item.SortNo)) continue;
+
+                var snap = snapshotLookup.ContainsKey(item.SortNo) ? snapshotLookup[item.SortNo] : null;
                 var sort = sorts.FirstOrDefault(s => s.SortNo == item.SortNo);
-                if (sort == null) continue;
+                
+                if (snap == null && sort == null) continue;
 
                 response.WarpCount.Add(new WarpCountDto
                 {
                     Id = idCounter,
-                    SortNo = sort.SortNo,
-                    Description = sort.Remarks ?? sort.Weave ?? "",
-                    WarpCount = sort.WarpCount1 ?? "Unknown",
+                    SortNo = item.SortNo,
+                    Description = snap?.Remarks ?? sort?.Remarks ?? snap?.Weave ?? sort?.Weave ?? "",
+                    WarpCount = snap?.WarpCount1 ?? sort?.WarpCount1 ?? "Unknown",
                     LoomCount = item.LoomCount
                 });
 
                 response.WeftCount.Add(new WeftCountDto
                 {
                     Id = idCounter,
-                    SortNo = sort.SortNo,
-                    Description = sort.Remarks ?? sort.Weave ?? "",
-                    WeftCount = sort.WeftCount1 ?? "Unknown",
+                    SortNo = item.SortNo,
+                    Description = snap?.Remarks ?? sort?.Remarks ?? snap?.Weave ?? sort?.Weave ?? "",
+                    WeftCount = snap?.WeftCount1 ?? sort?.WeftCount1 ?? "Unknown",
                     LoomCount = item.LoomCount
                 });
 
                 response.Glm.Add(new GlmDto
                 {
                     Id = idCounter,
-                    SortNo = sort.SortNo,
+                    SortNo = item.SortNo,
                     WarpGlm = 0,
                     WeftGlm = 0,
-                    TotalGlm = sort.UnsizedGlm ?? 0,
+                    TotalGlm = snap?.UnsizedGlm ?? sort?.UnsizedGlm ?? 0,
                     LoomCount = item.LoomCount
                 });
 
                 response.Gsm.Add(new GsmDto
                 {
                     Id = idCounter,
-                    SortNo = sort.SortNo,
+                    SortNo = item.SortNo,
                     WarpGsm = 0,
                     WeftGsm = 0,
-                    TotalGsm = sort.UnsizedGsm ?? 0,
+                    TotalGsm = snap?.UnsizedGsm ?? sort?.UnsizedGsm ?? 0,
                     LoomCount = item.LoomCount
                 });
 

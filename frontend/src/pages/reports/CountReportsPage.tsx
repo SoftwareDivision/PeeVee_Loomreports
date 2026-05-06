@@ -1,15 +1,16 @@
 import { useState, useEffect, useMemo } from 'react';
-import { format } from 'date-fns';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Line, ComposedChart, LabelList } from 'recharts';
 import { ReportContainer } from '@/components/reports/ReportContainer';
-import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { ReportFilterBar, type FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getCountLoomReport, type CountLoomData, type CountLoomDetail } from '@/services/countLoomService';
+import { getLoomGroups } from '@/services/masterService';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 
@@ -24,20 +25,55 @@ export default function CountReportsPage() {
     // Derived active tab from URL path
     const activeTab = location.pathname.includes('weft-loom-number') ? 'weft-loom-number' : 'weft-count-wise';
     const [searchTerm, setSearchTerm] = useState('');
+    const [date, setDate] = useState<Date | undefined>(new Date());
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({
+        from: startOfMonth(new Date()),
+        to: new Date()
+    });
+    const [filterMode, setFilterMode] = useState<FilterMode>('current');
+    const [shift, setShift] = useState<string>('All');
+    const [groupId, setGroupId] = useState<number | undefined>();
+    const [loomGroups, setLoomGroups] = useState<{ groupId: number, groupName: string }[]>([]);
 
     const setActiveTab = (tab: string) => {
         navigate(`/reports/${tab}`);
     };
 
-    useEffect(() => { fetchData(); }, []);
+    useEffect(() => {
+        const fetchGroups = async () => {
+            try {
+                const groups = await getLoomGroups();
+                setLoomGroups(groups);
+            } catch (err) {
+                console.error("Failed to fetch groups", err);
+            }
+        };
+        fetchGroups();
+    }, []);
+
+    useEffect(() => { fetchData(); }, [date, dateRange, filterMode, shift, groupId]);
 
     const fetchData = async () => {
         setLoading(true);
         setError(null);
         try {
+            let startDate: Date | undefined;
+            let endDate: Date | undefined;
+
+            if (filterMode === 'current' && date) {
+                startDate = date;
+                endDate = date;
+            } else if (filterMode === 'month' && date) {
+                startDate = startOfMonth(date);
+                endDate = endOfMonth(date);
+            } else if (filterMode === 'custom' && dateRange?.from) {
+                startDate = dateRange.from;
+                endDate = dateRange.to || dateRange.from;
+            }
+
             const [weft, warp] = await Promise.all([
-                getCountLoomReport('weft-count-wise'),
-                getCountLoomReport('weft-loom-number'),
+                getCountLoomReport('weft-count-wise', startDate, endDate, shift, groupId),
+                getCountLoomReport('weft-loom-number', startDate, endDate, shift, groupId),
             ]);
             setWeftData(weft);
             setWarpData(warp);
@@ -94,13 +130,19 @@ export default function CountReportsPage() {
 
     const weftCountCols = [
         { key: 'groupKey' as const, header: 'Weft Count' },
+        { key: 'WeftMaterial' as const, header: 'Material' },
+        { key: 'WeftYarnType' as const, header: 'Yarn Type' },
+        { key: 'WeftBlend' as const, header: 'Blend' },
         { key: 'value1' as const, header: 'Loom Count', align: 'right' as const },
         { key: 'value3' as const, header: 'Loom Nos' },
     ];
-
+    
     const loomDetailCols = [
         { key: 'value1' as const, header: 'Loom Nos' },
         { key: 'groupKey' as const, header: 'Weft Count' },
+        { key: 'WeftMaterial' as const, header: 'Material' },
+        { key: 'WeftYarnType' as const, header: 'Yarn Type' },
+        { key: 'WeftBlend' as const, header: 'Blend' },
         { key: 'extra' as const, header: 'Shed' },
     ];
 
@@ -205,7 +247,12 @@ export default function CountReportsPage() {
                 {weftData && (
                     <>
                         <p className="text-sm text-muted-foreground mb-4 print:hidden">Total Looms: {weftData.totalLooms}</p>
-                        <DataTable data={activeTab === 'weft-count-wise' ? filteredData : weftData.data} columns={currentCols} keyField="id" />
+                        <DataTable 
+                            data={activeTab === 'weft-count-wise' ? filteredData : weftData.data} 
+                            columns={currentCols} 
+                            keyField="id" 
+                            message={weftData.message}
+                        />
                     </>
                 )}
             </TabsContent>
@@ -214,7 +261,12 @@ export default function CountReportsPage() {
                 {warpData && (
                     <>
                         <p className="text-sm text-muted-foreground mb-4 print:hidden">Total Looms: {warpData.totalLooms}</p>
-                        <DataTable data={activeTab === 'weft-loom-number' ? filteredData : warpData.data} columns={currentCols} keyField="id" />
+                        <DataTable 
+                            data={activeTab === 'weft-loom-number' ? filteredData : warpData.data} 
+                            columns={currentCols} 
+                            keyField="id" 
+                            message={warpData.message}
+                        />
                     </>
                 )}
             </TabsContent>
@@ -245,7 +297,20 @@ export default function CountReportsPage() {
 
             <div className="mb-4">
                 <ReportFilterBar
-                    showDate={false}
+                    showDate={true}
+                    date={date}
+                    onDateChange={setDate}
+                    dateRange={dateRange}
+                    onDateRangeChange={setDateRange}
+                    filterMode={filterMode}
+                    onFilterModeChange={setFilterMode}
+                    showShift={true}
+                    shift={shift}
+                    onShiftChange={setShift}
+                    showGroup={true}
+                    groupId={groupId}
+                    onGroupIdChange={setGroupId}
+                    availableGroups={loomGroups}
                     showSearch={true}
                     searchTerm={searchTerm}
                     onSearchChange={setSearchTerm}

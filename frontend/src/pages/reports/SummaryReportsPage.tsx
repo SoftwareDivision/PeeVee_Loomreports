@@ -18,6 +18,10 @@ import { getUtcNow } from '@/utils/dateUtils';
 import { DateRange } from 'react-day-picker';
 import { handlePrintReport } from '@/utils/printUtils';
 
+interface DailyTrend { date: string; production: number; efficiency: number; }
+interface TwoDayComparison { day1Label: string; day1Production: number; day1Efficiency: number; day2Label: string; day2Production: number; day2Efficiency: number; }
+interface ShiftData { shift: string; production: number; efficiency: number; }
+
 interface SummaryReport {
   availableSheds: string[];
   rpm: { shed: string; avgRPM: number; targetRPM: number; variance: number; loomCount: number }[];
@@ -26,6 +30,9 @@ interface SummaryReport {
   efficiency: { shed: string; today: number; mtd: number; target: number; trend: string }[];
   ktgGtg: { shed: string; knotting: number; gaitting: number; reedChange: number; totalHours: number }[];
   overall: { metric: string; value: number; unit: string }[];
+  last7DaysTrend: DailyTrend[];
+  twoDayComparison: TwoDayComparison;
+  shiftWiseData: ShiftData[];
 }
 
 export default function SummaryReportsPage() {
@@ -94,24 +101,17 @@ export default function SummaryReportsPage() {
   };
 
   const rpmCols = [
-    { key: 'shed' as const, header: 'Shed' },
+    { key: 'shed' as const, header: 'Shed', render: (v: any) => v === 'TOTAL' ? <span className="font-bold text-primary">TOTAL</span> : v },
     { key: 'avgRPM' as const, header: 'Avg RPM', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(1) },
-    { key: 'targetRPM' as const, header: 'Target RPM', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(0) },
-    {
-      key: 'variance' as const, header: 'Variance', align: 'right' as const, render: (v: unknown) => {
-        const n = Number(v);
-        return <span className={n >= 0 ? 'text-green-400' : 'text-red-400'}>{n >= 0 ? '+' : ''}{n.toFixed(1)}</span>;
-      }
-    },
     { key: 'loomCount' as const, header: 'Looms', align: 'right' as const },
   ];
 
   const prodCols = [
-    { key: 'shed' as const, header: 'Shed' },
-    { key: 'today' as const, header: 'Today (m)', align: 'right' as const, render: (v: unknown) => Number(v).toLocaleString() },
-    { key: 'mtd' as const, header: 'MTD (m)', align: 'right' as const, render: (v: unknown) => Number(v).toLocaleString() },
-    { key: 'ytd' as const, header: 'YTD (m)', align: 'right' as const, render: (v: unknown) => Number(v).toLocaleString() },
-    { key: 'avgDaily' as const, header: 'Avg Daily', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(0) },
+    { key: 'shed' as const, header: 'Shed', render: (v: any) => v === 'TOTAL' ? <span className="font-bold text-primary">TOTAL</span> : v },
+    { key: 'today' as const, header: 'Today (m)', align: 'right' as const, render: (v: unknown) => Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+    { key: 'mtd' as const, header: 'MTD (m)', align: 'right' as const, render: (v: unknown) => Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+    { key: 'ytd' as const, header: 'YTD (m)', align: 'right' as const, render: (v: unknown) => Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+    { key: 'avgDaily' as const, header: 'Avg Daily', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(2) },
     {
       key: 'shed' as const, header: 'Efficiency (Today%)', align: 'right' as const,
       render: (_v: unknown, row: { shed: string }) => {
@@ -131,7 +131,7 @@ export default function SummaryReportsPage() {
   ];
 
   const effCols = [
-    { key: 'shed' as const, header: 'Shed' },
+    { key: 'shed' as const, header: 'Shed', render: (v: any) => v === 'TOTAL' ? <span className="font-bold text-primary">TOTAL</span> : v },
     {
       key: 'today' as const, header: 'Today %', align: 'right' as const, render: (v: unknown) => {
         const n = Number(v);
@@ -167,10 +167,15 @@ export default function SummaryReportsPage() {
   const tooltipStyle = { backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12 };
 
   // Merge production + efficiency for combined chart
-  const combinedProdData = data?.production.map(p => ({
+  const combinedProdData = data?.production.filter(p => p.shed !== 'TOTAL').map(p => ({
     ...p,
     efficiency: data.efficiency.find(e => e.shed === p.shed)?.today ?? 0
   })) ?? [];
+
+  const comparisonChartData = data?.twoDayComparison ? [
+    { name: data.twoDayComparison.day1Label, production: data.twoDayComparison.day1Production, efficiency: data.twoDayComparison.day1Efficiency },
+    { name: data.twoDayComparison.day2Label, production: data.twoDayComparison.day2Production, efficiency: data.twoDayComparison.day2Efficiency }
+  ] : [];
 
   const handlePrint = () => {
     const tabLabel = activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
@@ -180,75 +185,21 @@ export default function SummaryReportsPage() {
     });
   };
 
-  // Export handler
   const handleExport = () => {
     if (!data) return;
-
     let exportData: Record<string, unknown>[] = [];
     let filename = `summary-report-${format(date, 'yyyy-MM-dd')}`;
-
     switch (activeTab) {
-      case 'production':
-        exportData = data.production.map(p => ({
-          Shed: p.shed,
-          'Today (m)': p.today,
-          'MTD (m)': p.mtd,
-          'YTD (m)': p.ytd,
-          'Avg Daily': p.avgDaily,
-        }));
-        break;
-      case 'rpm':
-        exportData = data.rpm.map(r => ({
-          Shed: r.shed,
-          'Avg RPM': r.avgRPM,
-          'Target RPM': r.targetRPM,
-          Variance: r.variance,
-          'Loom Count': r.loomCount,
-        }));
-        break;
-      case 'efficiency':
-        exportData = data.efficiency.map(e => ({
-          Shed: e.shed,
-          'Today %': e.today,
-          'MTD %': e.mtd,
-          'Target %': e.target,
-          Trend: e.trend,
-        }));
-        break;
-      case 'epi-ppi':
-        exportData = data.epiPpi.map(e => ({
-          Shed: e.shed,
-          'Avg EPI': e.avgEPI,
-          'Avg PPI': e.avgPPI,
-          'Avg Reed Count': e.avgReedCount,
-        }));
-        break;
-      case 'ktg-gtg':
-        exportData = data.ktgGtg.map(k => ({
-          Shed: k.shed,
-          'Knotting (hrs)': k.knotting,
-          'Gaitting (hrs)': k.gaitting,
-          'Reed Changes': k.reedChange,
-          'Total (hrs)': k.totalHours,
-        }));
-        break;
-      case 'overall':
-        exportData = data.overall.map(o => ({
-          Metric: o.metric,
-          Value: o.value,
-          Unit: o.unit,
-        }));
-        break;
+      case 'production': exportData = data.production.map(p => ({ Shed: p.shed, 'Today (m)': p.today, 'MTD (m)': p.mtd, 'YTD (m)': p.ytd, 'Avg Daily': p.avgDaily })); break;
+      case 'rpm': exportData = data.rpm.map(r => ({ Shed: r.shed, 'Avg RPM': r.avgRPM, 'Loom Count': r.loomCount })); break;
+      case 'efficiency': exportData = data.efficiency.map(e => ({ Shed: e.shed, 'Today %': e.today, 'MTD %': e.mtd, 'Target %': e.target, Trend: e.trend })); break;
+      case 'epi-ppi': exportData = data.epiPpi.map(e => ({ Shed: e.shed, 'Avg EPI': e.avgEPI, 'Avg PPI': e.avgPPI, 'Avg Reed Count': e.avgReedCount })); break;
+      case 'ktg-gtg': exportData = data.ktgGtg.map(k => ({ Shed: k.shed, 'Knotting (hrs)': k.knotting, 'Gaitting (hrs)': k.gaitting, 'Reed Changes': k.reedChange, 'Total (hrs)': k.totalHours })); break;
+      case 'overall': exportData = data.overall.map(o => ({ Metric: o.metric, Value: o.value, Unit: o.unit })); break;
     }
-
-    exportToExcel({
-      data: exportData,
-      columns: Object.keys(exportData[0] || {}).map(key => ({ key, header: key })),
-      filename: `${filename}-${activeTab}`,
-    });
+    exportToExcel({ data: exportData, columns: Object.keys(exportData[0] || {}).map(key => ({ key, header: key })), filename: `${filename}-${activeTab}` });
   };
 
-  // Client-side filtering for each tab
   const filterData = <T extends { shed: string }>(items: T[]): T[] => {
     if (!searchTerm) return items;
     const lower = searchTerm.toLowerCase();
@@ -273,6 +224,7 @@ export default function SummaryReportsPage() {
           .print\\:hidden { display: none !important; }
           .print\\:block { display: block !important; }
         }
+        .row-total { background-color: hsl(var(--primary) / 0.1) !important; font-weight: bold; }
       `}} />
       <div className="mb-4">
         <ReportFilterBar
@@ -292,7 +244,6 @@ export default function SummaryReportsPage() {
         />
       </div>
 
-      {/* Shed Filter */}
       <div className="mb-6 flex items-center gap-3 print:hidden">
         <Filter className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-medium text-muted-foreground">Filter by Shed:</span>
@@ -307,14 +258,7 @@ export default function SummaryReportsPage() {
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
-        {selectedShed !== 'All' && (
-          <button
-            onClick={() => setSelectedShed('All')}
-            className="text-xs text-primary hover:underline"
-          >
-            Clear
-          </button>
-        )}
+        {selectedShed !== 'All' && <button onClick={() => setSelectedShed('All')} className="text-xs text-primary hover:underline">Clear</button>}
       </div>
 
       {loading ? (
@@ -328,159 +272,193 @@ export default function SummaryReportsPage() {
           <button onClick={fetchData} className="px-6 py-2 bg-primary text-primary-foreground rounded-full hover:opacity-90 transition-opacity">Retry</button>
         </div>
       ) : (
-        <GlassCard className="p-3 sm:p-4 lg:p-6">
-          <Tabs value={activeTab} onValueChange={handleTabChange}>
-            <div className="overflow-x-auto pb-2 scrollbar-none print:hidden">
-              <TabsList className="flex w-max min-w-full md:grid md:w-full md:grid-cols-3 lg:grid-cols-6 mb-4">
-                <TabsTrigger value="production" className="px-4 whitespace-nowrap">Production</TabsTrigger>
-                <TabsTrigger value="rpm" className="px-4 whitespace-nowrap">RPM</TabsTrigger>
-                <TabsTrigger value="efficiency" className="px-4 whitespace-nowrap">Efficiency</TabsTrigger>
-                <TabsTrigger value="epi-ppi" className="px-4 whitespace-nowrap">EPI/PPI</TabsTrigger>
-                <TabsTrigger value="ktg-gtg" className="px-4 whitespace-nowrap">KTG/GTG</TabsTrigger>
-                <TabsTrigger value="overall" className="px-4 whitespace-nowrap">Overall</TabsTrigger>
-              </TabsList>
-            </div>
-
-            {/* PRODUCTION TAB — with efficiency column embedded */}
-            <TabsContent value="production">
-              <div className="h-[250px] sm:h-[300px] lg:h-[320px] mb-4 overflow-x-auto print:hidden">
-                <div style={{ minWidth: Math.max(600, combinedProdData.length * 80) }} className="h-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={combinedProdData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={11} angle={-45} textAnchor="end" height={60} interval={0} />
-                      <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Meters', angle: -90, position: 'insideLeft' }} />
-                      <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={12} domain={[0, 100]} label={{ value: 'Efficiency %', angle: 90, position: 'insideRight' }} />
-                      <Tooltip contentStyle={tooltipStyle} />
-                      <Legend verticalAlign="top" height={36} />
-                      <Bar yAxisId="left" dataKey="today" fill="hsl(142, 71%, 45%)" radius={[4, 4, 0, 0]} name="Today (m)">
-                        <LabelList dataKey="today" position="top" formatter={(val: number) => val > 0 ? val.toLocaleString() : ''} fontSize={10} angle={-90} offset={12} style={{ fill: 'hsl(var(--foreground))' }} />
-                      </Bar>
-                      <Bar yAxisId="left" dataKey="avgDaily" fill="hsl(262, 83%, 58%)" radius={[4, 4, 0, 0]} name="Avg Daily (m)" />
-                      <Line yAxisId="right" type="monotone" dataKey="efficiency" stroke="#f59e0b" strokeWidth={2} dot={{ r: 4 }} name="Efficiency %" />
-                    </ComposedChart>
-                  </ResponsiveContainer>
+        <div className="space-y-6">
+          {/* Top Metrics Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
+            {data.overall.slice(0, 4).map((item, i) => (
+              <GlassCard key={i} className="p-4 border-l-4 border-l-primary">
+                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{item.metric}</div>
+                <div className="text-2xl font-bold flex items-baseline gap-1 text-primary">
+                  {item.value.toLocaleString()}
+                  <span className="text-sm font-normal text-muted-foreground">{item.unit}</span>
                 </div>
-              </div>
-              <DataTable data={filterData(data.production)} columns={prodCols} keyField="shed" />
-            </TabsContent>
+              </GlassCard>
+            ))}
+          </div>
 
-            <TabsContent value="rpm">
-              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto print:hidden">
-                <div style={{ minWidth: Math.max(600, data.rpm.length * 60) }} className="h-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data.rpm}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                      <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'RPM', angle: -90, position: 'insideLeft' }} />
-                      <Tooltip contentStyle={tooltipStyle} />
-                      <Legend />
-                      <Bar dataKey="avgRPM" fill="hsl(201, 68%, 51%)" radius={[4, 4, 0, 0]} name="Avg RPM">
-                        <LabelList dataKey="avgRPM" position="top" formatter={(val: number) => val.toFixed(1)} angle={-90} offset={12} style={{ fontSize: '10px' }} />
-                      </Bar>
-                      <Bar dataKey="targetRPM" fill="hsl(36, 100%, 50%)" radius={[4, 4, 0, 0]} name="Target RPM" />
-                    </BarChart>
-                  </ResponsiveContainer>
+          <GlassCard className="p-3 sm:p-4 lg:p-6">
+            <Tabs value={activeTab} onValueChange={handleTabChange}>
+              <div className="overflow-x-auto pb-2 scrollbar-none print:hidden">
+                <TabsList className="flex w-max min-w-full md:grid md:w-full md:grid-cols-3 lg:grid-cols-6 mb-4">
+                  <TabsTrigger value="production">Production</TabsTrigger>
+                  <TabsTrigger value="rpm">RPM</TabsTrigger>
+                  <TabsTrigger value="efficiency">Efficiency</TabsTrigger>
+                  <TabsTrigger value="epi-ppi">EPI/PPI</TabsTrigger>
+                  <TabsTrigger value="ktg-gtg">KTG/GTG</TabsTrigger>
+                  <TabsTrigger value="overall">Overall</TabsTrigger>
+                </TabsList>
+              </div>
+
+              <TabsContent value="production" className="space-y-8">
+                {/* 7 Days Trend Graph */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 print:hidden">
+                   <div className="space-y-2">
+                     <h4 className="text-sm font-bold text-center text-muted-foreground uppercase">Last 7 Days Trend</h4>
+                     <div className="h-[250px] bg-muted/5 p-4 rounded-xl border">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={data.last7DaysTrend}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                            <Tooltip contentStyle={tooltipStyle} />
+                            <Bar dataKey="production" fill="hsl(var(--primary))" radius={[4,4,0,0]} name="Meters">
+                              <LabelList dataKey="production" position="top" fontSize={10} style={{ fill: 'hsl(var(--foreground))' }} formatter={(v: number) => v > 0 ? v.toLocaleString() : ''} />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                     </div>
+                   </div>
+
+                   <div className="space-y-2">
+                     <h4 className="text-sm font-bold text-center text-muted-foreground uppercase">Selected 2 Days Comparison</h4>
+                     <div className="h-[250px] bg-muted/5 p-4 rounded-xl border">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={comparisonChartData}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                            <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                            <Tooltip contentStyle={tooltipStyle} />
+                            <Bar dataKey="production" fill="hsl(var(--secondary))" radius={[4,4,0,0]} name="Production">
+                              <LabelList dataKey="production" position="top" fontSize={10} style={{ fill: 'hsl(var(--foreground))' }} formatter={(v: number) => v > 0 ? v.toLocaleString() : ''} />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                     </div>
+                   </div>
                 </div>
-              </div>
-              <DataTable data={filterData(data.rpm)} columns={rpmCols} keyField="shed" />
-            </TabsContent>
 
-            <TabsContent value="efficiency">
-              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto print:hidden">
-                <div style={{ minWidth: Math.max(600, data.efficiency.length * 60) }} className="h-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={data.efficiency}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                      <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} domain={[0, 100]} label={{ value: 'Efficiency %', angle: -90, position: 'insideLeft' }} />
-                      <Tooltip contentStyle={tooltipStyle} />
-                      <Legend />
-                      <Bar dataKey="today" fill="hsl(262, 83%, 58%)" radius={[4, 4, 0, 0]} name="Today %">
-                        <LabelList dataKey="today" position="top" formatter={(val: number) => `${val.toFixed(1)}%`} angle={-90} offset={12} style={{ fontSize: '10px' }} />
-                      </Bar>
-                      <Bar dataKey="mtd" fill="hsl(217, 91%, 60%)" radius={[4, 4, 0, 0]} name="MTD %">
-                        <LabelList dataKey="mtd" position="top" formatter={(val: number) => `${val.toFixed(1)}%`} angle={-90} offset={12} style={{ fontSize: '10px' }} />
-                      </Bar>
-                      <Line type="monotone" dataKey="target" stroke="#ef4444" strokeWidth={2} dot={false} name="Target %" strokeDasharray="5 5" />
-                    </ComposedChart>
-                  </ResponsiveContainer>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 print:hidden">
+                   <div className="space-y-2">
+                     <h4 className="text-sm font-bold text-center text-muted-foreground uppercase">Shift-wise Production</h4>
+                     <div className="h-[250px] bg-muted/5 p-4 rounded-xl border">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={data.shiftWiseData}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                            <XAxis dataKey="shift" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                            <Tooltip contentStyle={tooltipStyle} />
+                            <Bar dataKey="production" fill="#8b5cf6" radius={[4,4,0,0]} name="Meters">
+                              <LabelList dataKey="production" position="top" fontSize={10} style={{ fill: 'hsl(var(--foreground))' }} formatter={(v: number) => v > 0 ? v.toLocaleString() : ''} />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                     </div>
+                   </div>
+
+                   <div className="space-y-2">
+                     <h4 className="text-sm font-bold text-center text-muted-foreground uppercase">Shed-wise Production</h4>
+                     <div className="h-[250px] bg-muted/5 p-4 rounded-xl border">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={combinedProdData}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                            <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                            <Tooltip contentStyle={tooltipStyle} />
+                            <Bar dataKey="today" fill="#10b981" radius={[4,4,0,0]} name="Meters">
+                              <LabelList dataKey="today" position="top" fontSize={10} angle={-90} offset={12} style={{ fill: 'hsl(var(--foreground))' }} formatter={(v: number) => v > 0 ? v.toLocaleString() : ''} />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                     </div>
+                   </div>
                 </div>
-              </div>
-              <DataTable data={filterData(data.efficiency)} columns={effCols} keyField="shed" />
-            </TabsContent>
 
-            <TabsContent value="epi-ppi">
-              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto print:hidden">
-                <div style={{ minWidth: Math.max(600, data.epiPpi.length * 60) }} className="h-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data.epiPpi}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                      <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Count', angle: -90, position: 'insideLeft' }} />
-                      <Tooltip contentStyle={tooltipStyle} />
-                      <Legend />
-                      <Bar dataKey="avgEPI" fill="hsl(142, 71%, 45%)" radius={[4, 4, 0, 0]} name="Avg EPI">
-                        <LabelList dataKey="avgEPI" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
-                      </Bar>
-                      <Bar dataKey="avgPPI" fill="hsl(217, 91%, 60%)" radius={[4, 4, 0, 0]} name="Avg PPI">
-                        <LabelList dataKey="avgPPI" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
-                      </Bar>
-                      <Bar dataKey="avgReedCount" fill="hsl(36, 100%, 50%)" radius={[4, 4, 0, 0]} name="Avg Reed Count">
-                        <LabelList dataKey="avgReedCount" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-              <DataTable data={filterData(data.epiPpi)} columns={epiCols} keyField="shed" />
-            </TabsContent>
+                <DataTable 
+                  data={filterData(data.production)} 
+                  columns={prodCols} 
+                  keyField="shed" 
+                  rowClassName={(row) => row.shed === 'TOTAL' ? 'row-total' : ''}
+                />
+              </TabsContent>
 
-            <TabsContent value="ktg-gtg">
-              <div className="h-[250px] sm:h-[300px] mb-4 overflow-x-auto print:hidden">
-                <div style={{ minWidth: Math.max(600, data.ktgGtg.length * 60) }} className="h-full">
+              <TabsContent value="rpm" className="space-y-4">
+                <div className="h-[250px] bg-muted/5 p-4 rounded-xl border print:hidden">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data.ktgGtg}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                      <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} label={{ value: 'Hours', angle: -90, position: 'insideLeft' }} />
+                    <BarChart data={data.rpm.filter(r => r.shed !== 'TOTAL')}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                      <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                      <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
                       <Tooltip contentStyle={tooltipStyle} />
-                      <Legend />
-                      <Bar dataKey="knotting" stackId="a" fill="hsl(201, 68%, 51%)" radius={[0, 0, 4, 4]} name="Knotting (hrs)">
-                        <LabelList dataKey="knotting" position="center" fill="white" formatter={(val: number) => val > 0 ? val.toFixed(1) : ''} />
-                      </Bar>
-                      <Bar dataKey="gaitting" stackId="a" fill="hsl(36, 100%, 50%)" radius={[4, 4, 0, 0]} name="Gaitting (hrs)">
-                        <LabelList dataKey="gaitting" position="center" fill="white" formatter={(val: number) => val > 0 ? val.toFixed(1) : ''} />
+                      <Bar dataKey="avgRPM" fill="hsl(var(--primary))" radius={[4,4,0,0]} name="Avg RPM">
+                        <LabelList dataKey="avgRPM" position="top" fontSize={10} angle={-90} offset={12} style={{ fill: 'hsl(var(--foreground))' }} />
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-              </div>
-              <DataTable data={filterData(data.ktgGtg)} columns={ktgCols} keyField="shed" />
-            </TabsContent>
+                <DataTable 
+                  data={filterData(data.rpm)} 
+                  columns={rpmCols} 
+                  keyField="shed" 
+                  rowClassName={(row) => row.shed === 'TOTAL' ? 'row-total' : ''}
+                />
+              </TabsContent>
 
-            <TabsContent value="overall">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6 print:hidden">
-                {data.overall.map((item, index) => (
-                  <Card key={index} className="bg-card/50">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm font-medium text-muted-foreground">
-                        {item.metric}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold flex items-baseline gap-1">
-                        {item.value.toLocaleString()}
-                        <span className="text-sm font-normal text-muted-foreground">{item.unit}</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-              <DataTable data={data.overall} columns={overallCols} keyField="metric" />
-            </TabsContent>
-          </Tabs>
-        </GlassCard>
+              <TabsContent value="efficiency" className="space-y-4">
+                <div className="h-[250px] bg-muted/5 p-4 rounded-xl border print:hidden">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.efficiency.filter(e => e.shed !== 'TOTAL')}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                      <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                      <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} domain={[0, 100]} />
+                      <Tooltip contentStyle={tooltipStyle} />
+                      <Bar dataKey="today" fill="#10b981" radius={[4,4,0,0]} name="Today %">
+                        <LabelList dataKey="today" position="top" fontSize={10} angle={-90} offset={12} style={{ fill: 'hsl(var(--foreground))' }} formatter={(v: number) => `${v.toFixed(1)}%`} />
+                      </Bar>
+                      <Bar dataKey="mtd" fill="#3b82f6" radius={[4,4,0,0]} name="MTD %">
+                        <LabelList dataKey="mtd" position="top" fontSize={10} angle={-90} offset={12} style={{ fill: 'hsl(var(--foreground))' }} formatter={(v: number) => `${v.toFixed(1)}%`} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <DataTable 
+                  data={filterData(data.efficiency)} 
+                  columns={effCols} 
+                  keyField="shed" 
+                  rowClassName={(row) => row.shed === 'TOTAL' ? 'row-total' : ''}
+                />
+              </TabsContent>
+
+              <TabsContent value="epi-ppi" className="space-y-4">
+                <DataTable data={filterData(data.epiPpi)} columns={epiCols} keyField="shed" />
+              </TabsContent>
+
+              <TabsContent value="ktg-gtg" className="space-y-4">
+                <div className="h-[250px] bg-muted/5 p-4 rounded-xl border print:hidden">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.ktgGtg.filter(k => k.shed !== 'TOTAL')}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                      <XAxis dataKey="shed" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                      <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                      <Tooltip contentStyle={tooltipStyle} />
+                      <Legend />
+                      <Bar dataKey="knotting" stackId="a" fill="#3b82f6" name="Knotting (hrs)">
+                        <LabelList dataKey="knotting" position="center" fill="white" fontSize={10} formatter={(v: number) => v > 0 ? v.toFixed(1) : ''} />
+                      </Bar>
+                      <Bar dataKey="gaitting" stackId="a" fill="#f59e0b" radius={[4,4,0,0]} name="Gaitting (hrs)">
+                        <LabelList dataKey="gaitting" position="center" fill="white" fontSize={10} formatter={(v: number) => v > 0 ? v.toFixed(1) : ''} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <DataTable data={filterData(data.ktgGtg)} columns={ktgCols} keyField="shed" />
+              </TabsContent>
+
+              <TabsContent value="overall" className="space-y-4">
+                <DataTable data={data.overall} columns={overallCols} keyField="metric" />
+              </TabsContent>
+            </Tabs>
+          </GlassCard>
+        </div>
       )}
     </ReportContainer>
   );
