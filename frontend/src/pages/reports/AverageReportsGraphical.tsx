@@ -176,32 +176,59 @@ export default function AverageReportsGraphical() {
 
             {/* Warp & Weft Count Comparison */}
             <GlassCard className="p-3 sm:p-4 lg:p-6">
-                <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">Warp & Weft Count Comparison</h3>
-                <div className="h-[250px] sm:h-[300px] overflow-x-auto">
-                    <div style={{ minWidth: Math.max(600, reportData.warpCount.length * 60) }} className="h-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart
-                                data={reportData.warpCount.map((w, i) => ({
-                                    sortNo: w.sortNo,
-                                    warpCount: w.warpCount,
-                                    weftCount: reportData.weftCount[i]?.weftCount || 0,
-                                }))}
-                                margin={{ top: 20, right: 30, left: 20, bottom: 40 }}
-                            >
-                                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                                <XAxis dataKey="sortNo" stroke="hsl(var(--muted-foreground))" fontSize={12} angle={-45} textAnchor="end" interval={0} height={60} />
-                                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                                <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
-                                <Legend verticalAlign="top" height={36} />
-                                <Bar dataKey="warpCount" fill="#10b981" name="Warp Count" radius={[4, 4, 0, 0]}>
-                                    <LabelList dataKey="warpCount" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
-                                </Bar>
-                                <Bar dataKey="weftCount" fill="#f59e0b" name="Weft Count" radius={[4, 4, 0, 0]}>
-                                    <LabelList dataKey="weftCount" position="top" angle={-90} offset={12} style={{ fontSize: '10px' }} />
-                                </Bar>
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
+                <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4">Warp & Weft Count Comparison (by Sort)</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {reportData.warpCount.map((w, i) => {
+                        const warpValue = w.warpCount;
+                        const weftValue = reportData.weftCount[i]?.weftCount || 0;
+                        const donutData = [
+                            { name: 'Warp', value: warpValue },
+                            { name: 'Weft', value: weftValue },
+                        ];
+                        return (
+                            <div key={w.sortNo} className="flex flex-col items-center bg-accent/5 rounded-xl p-4 border border-border/50 relative">
+                                <span className="text-xs font-bold mb-2 truncate max-w-full">{w.sortNo}</span>
+                                <div className="h-[200px] w-full relative">
+                                    {/* Custom Center Label */}
+                                    <div className="absolute top-[50%] left-[50%] -translate-x-[50%] -translate-y-[50%] text-center pointer-events-none z-10">
+                                        <div className="text-[#3b82f6] font-bold text-[10px] leading-tight">W: {Number(warpValue).toFixed(2)}</div>
+                                        <div className="text-[#f97316] font-bold text-[10px] leading-tight">Wt: {Number(weftValue).toFixed(2)}</div>
+                                    </div>
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <PieChart>
+                                            <Pie
+                                                data={donutData}
+                                                cx="50%"
+                                                cy="50%"
+                                                innerRadius={60}
+                                                outerRadius={80}
+                                                dataKey="value"
+                                                paddingAngle={2}
+                                                animationDuration={1000}
+                                            >
+                                                <Cell key="warp" fill="#3b82f6" stroke="transparent" />
+                                                <Cell key="weft" fill="#f97316" stroke="transparent" />
+                                            </Pie>
+                                            <Tooltip
+                                                formatter={(value: number, name: string) => [value.toFixed(2), name]}
+                                                contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: 8, border: '1px solid hsl(var(--border))', fontSize: '10px' }}
+                                            />
+                                        </PieChart>
+                                    </ResponsiveContainer>
+                                </div>
+                                <div className="flex gap-3 mt-1">
+                                    <div className="flex items-center gap-1">
+                                        <div className="w-2 h-2 rounded-full bg-[#3b82f6]"></div>
+                                        <span className="text-[9px] text-muted-foreground font-medium">Warp</span>
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                        <div className="w-2 h-2 rounded-full bg-[#f97316]"></div>
+                                        <span className="text-[9px] text-muted-foreground font-medium">Weft</span>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
             </GlassCard>
 

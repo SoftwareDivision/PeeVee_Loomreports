@@ -96,6 +96,7 @@ namespace PeeVee.API.Models.PPC
         public string? compflag { get; set; }
         public string? loomreedspace { get; set; }
         public string? remark { get; set; }
+        public string? revised { get; set; }
     }
 
     // ── PPC Yarn Requirement ──────────────────────────────────────────────────
@@ -163,5 +164,37 @@ namespace PeeVee.API.Models.PPC
         public string? genyear { get; set; }
         public string? mfgdt { get; set; }
         public string? mfgtime { get; set; }
+    }
+
+    // ── PPC SubSort ──────────────────────────────────────────────────────────
+    public class PpcSubSort
+    {
+        public int id { get; set; }
+        public string? adviceno { get; set; }
+        public DateOnly? advicedate { get; set; }
+        public string? advicetype { get; set; }
+        public string? sortno { get; set; }
+        public string? customer_name { get; set; }
+        public string? quantity { get; set; }
+        public DateTime? mfgdt { get; set; }
+        public string? compflag { get; set; }
+        public string? loomreedspace { get; set; }
+        public string? remark { get; set; }
+    }
+
+    // ── PPC Revised Advice ────────────────────────────────────────────────────
+    public class PpcRevisedAdvice
+    {
+        public int id { get; set; }
+        public string? adviceno { get; set; }
+        public DateOnly? advicedate { get; set; }
+        public string? advicetype { get; set; }
+        public string? sortno { get; set; }
+        public string? customer_name { get; set; }
+        public string? quantity { get; set; }
+        public DateTime? mfgdt { get; set; }
+        public string? compflag { get; set; }
+        public string? loomreedspace { get; set; }
+        public string? remark { get; set; }
     }
 }

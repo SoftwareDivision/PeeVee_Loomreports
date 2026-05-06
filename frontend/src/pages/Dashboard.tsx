@@ -1,26 +1,25 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Leaf,
-  Activity,
-  TrendingUp,
-  AlertTriangle,
   Factory,
-  Clock,
+  Activity,
+  Ruler,
+  Layers,
   Settings,
+  AlertTriangle,
+  Clock,
   Gauge,
   Hash,
-  Layers,
-  Ruler,
   Scale,
   Calculator,
   ChevronDown,
   ChevronUp,
+  TrendingUp,
+  Leaf,
 } from 'lucide-react';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
-import { toast } from 'sonner';
-import { ReportFilterBar, type FilterMode } from '@/components/reports/ReportFilterBar';
 import { DateRange } from 'react-day-picker';
+import { toast } from 'sonner';
 
 import { GlassCard } from '@/components/ui/glass-card';
 import {
@@ -36,6 +35,7 @@ import {
 import { api } from '@/lib/api';
 import { ShiftCard, type ShiftPerformance } from '@/components/dashboard/ShiftCard';
 import { getGLMData, getGSMData, getAVGCountData } from '@/services/reportService';
+import { ReportFilterBar, type FilterMode } from '@/components/reports/ReportFilterBar';
 
 // --- Types ---
 
@@ -178,8 +178,6 @@ function SummaryTable({
 
 // --- Main Dashboard ---
 export default function Dashboard() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [loading, setLoading] = useState(true);
   const [date, setDate] = useState<Date>(new Date());
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
@@ -187,6 +185,8 @@ export default function Dashboard() {
     to: endOfMonth(new Date()),
   });
   const [shift, setShift] = useState<string>('All');
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [loading, setLoading] = useState(true);
 
   // GLM / GSM / Count from external API
   const [avgGLM, setAvgGLM] = useState<number>(0);
@@ -304,15 +304,14 @@ export default function Dashboard() {
   }));
 
   return (
-    <div className="space-y-4 sm:space-y-6 lg:space-y-8">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+    <div className="space-y-4 sm:space-y-6 lg:space-y-8 pb-10">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary/60">
-            Operations Overview
+            Operations Dashboard
           </h1>
           <p className="text-muted-foreground mt-1">
-            Real-time production and efficiency tracking • {getPeriodLabel()}
+            Comprehensive production and KPI overview
           </p>
         </div>
 

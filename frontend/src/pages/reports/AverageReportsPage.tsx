@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell, LabelList } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { getGLMData, getGSMData, getAVGCountData, ExternalReportResponse } from '@/services/reportService';
 import { DateRange } from 'react-day-picker';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -91,27 +91,8 @@ export default function AverageReportsPage() {
         dateLabel: filterMode === 'current' ? format(date, 'MMM d, yyyy') : filterMode === 'month' ? format(date, 'MMMM yyyy') : 'Custom Range'
     });
 
-    // Chart Data Preparation
-    const chartData = [
-        {
-            name: 'GLM',
-            Warp: glmData?.series[0] || 0,
-            Weft: glmData?.series[1] || 0,
-            Avg: glmData?.series[2] || 0
-        },
-        {
-            name: 'GSM',
-            Warp: gsmData?.series[0] || 0,
-            Weft: gsmData?.series[1] || 0,
-            Avg: gsmData?.series[2] || 0
-        },
-        {
-            name: 'Count',
-            Warp: countData?.series[0] || 0,
-            Weft: countData?.series[1] || 0,
-            Avg: countData?.series[2] || 0
-        }
-    ];
+
+
 
     const tableData = useMemo(() => [
         { id: 1, metric: 'Average GLM', warp: glmData?.series[0] || 0, weft: glmData?.series[1] || 0, average: glmData?.series[2] || 0 },
@@ -142,33 +123,79 @@ export default function AverageReportsPage() {
             onExport={handleExport}
             onPrint={handlePrint}
             chartView={
-                <div className="bg-card/50 rounded-lg p-6 border h-[400px] print:hidden">
-                    <h3 className="text-sm font-medium mb-6 text-center">Warp vs Weft Comparison</h3>
-                    <ResponsiveContainer width="100%" height="90%">
-                        <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                            <XAxis
-                                dataKey="name"
-                                stroke="hsl(var(--muted-foreground))"
-                                label={{ value: 'Metrics', position: 'insideBottom', offset: -10 }}
-                            />
-                            <YAxis
-                                stroke="hsl(var(--muted-foreground))"
-                                label={{ value: 'Value', angle: -90, position: 'insideLeft' }}
-                            />
-                            <Tooltip
-                                cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
-                                contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
-                            />
-                            <Legend verticalAlign="top" height={36} />
-                            <Bar dataKey="Warp" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={40}>
-                                <LabelList dataKey="Warp" position="top" />
-                            </Bar>
-                            <Bar dataKey="Weft" fill="#f59e0b" radius={[4, 4, 0, 0]} barSize={40}>
-                                <LabelList dataKey="Weft" position="top" />
-                            </Bar>
-                        </BarChart>
-                    </ResponsiveContainer>
+                <div className="bg-card/50 rounded-lg p-6 border print:hidden">
+                    <h3 className="text-sm font-medium mb-4 text-center">Warp vs Weft Comparison</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {[
+                            { label: 'GLM', warp: glmData?.series[0] || 0, weft: glmData?.series[1] || 0 },
+                            { label: 'GSM', warp: gsmData?.series[0] || 0, weft: gsmData?.series[1] || 0 },
+                            { label: 'Count', warp: countData?.series[0] || 0, weft: countData?.series[1] || 0 },
+                        ].map(({ label, warp, weft }) => {
+                            const total = +(warp + weft).toFixed(2);
+                            const donutData = [
+                                { name: 'Warp', value: +warp.toFixed(2) },
+                                { name: 'Weft', value: +weft.toFixed(2) },
+                            ];
+                            const themeColor = label === 'GLM' ? '#3b82f6' : label === 'GSM' ? '#10b981' : '#f59e0b';
+                            
+                            return (
+                                <div key={label} className="flex flex-col items-center">
+                                    <h4 className="text-base font-bold text-foreground mb-1">{label}</h4>
+                                    <div className="h-[300px] w-full relative">
+                                        <div style={{ 
+                                            position: 'absolute', 
+                                            top: '50%', 
+                                            left: '50%', 
+                                            transform: 'translate(-50%, -50%)', 
+                                            textAlign: 'center', 
+                                            pointerEvents: 'none',
+                                            zIndex: 10,
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            alignItems: 'center',
+                                            justifyContent: 'center'
+                                        }}>
+                                            <div style={{ color: themeColor, fontSize: '18px', fontWeight: '700', lineHeight: '1.2' }}>{total}</div>
+                                            <div style={{ color: '#3b82f6', fontSize: '11px' }}>Warp: {warp.toFixed(2)}</div>
+                                            <div style={{ color: '#f97316', fontSize: '11px' }}>Weft: {weft.toFixed(2)}</div>
+                                        </div>
+                                        <ResponsiveContainer width="100%" height={300}>
+                                            <PieChart>
+                                                <Pie
+                                                    data={donutData}
+                                                    cx="50%"
+                                                    cy="50%"
+                                                    innerRadius={70}
+                                                    outerRadius={110}
+                                                    dataKey="value"
+                                                    paddingAngle={5}
+                                                    animationBegin={0}
+                                                    animationDuration={1500}
+                                                >
+                                                    <Cell key="warp" fill="#3b82f6" stroke="transparent" />
+                                                    <Cell key="weft" fill="#f97316" stroke="transparent" />
+                                                </Pie>
+                                                <Tooltip
+                                                    formatter={(value: number, name: string) => [value.toFixed(2), name]}
+                                                    contentStyle={{
+                                                        backgroundColor: 'hsl(var(--card))',
+                                                        border: '1px solid hsl(var(--border))',
+                                                        borderRadius: '12px',
+                                                        boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
+                                                    }}
+                                                />
+                                                <Legend 
+                                                    verticalAlign="bottom" 
+                                                    height={36}
+                                                    formatter={(value) => <span className="text-xs font-medium text-muted-foreground">{value}</span>}
+                                                />
+                                            </PieChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
                 </div>
             }
             tableView={<DataTable data={filteredTableData} columns={columns} keyField="id" />}

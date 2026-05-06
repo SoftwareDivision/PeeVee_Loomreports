@@ -201,7 +201,6 @@ const PPC_LINKS = [
   { to: '/reports/ppc-advices', label: 'Advices', icon: FileSpreadsheet },
   { to: '/reports/ppc-yarn-requirement', label: 'Yarn Requirement', icon: Layers },
   { to: '/reports/ppc-weft-requirement', label: 'Weft Requirement', icon: Activity },
-  { to: '/reports/ppc-manufacturing-advice', label: 'Manufacturing Advice', icon: Settings },
   { to: '/reports/ppc-loom-status',  label: 'Loom Status',  icon: Activity },
   { to: '/reports/ppc-avg-reed-space', label: 'Reed Space %', icon: Ruler },
   { to: '/reports/ppc-daily-report', label: 'Daily Report', icon: FileSpreadsheet },
@@ -334,6 +333,22 @@ export function Sidebar({ className }: SidebarProps) {
         >
           <LayoutDashboard className="h-5 w-5 flex-shrink-0" />
           {!collapsed && <span>Dashboard</span>}
+        </NavLink>
+      </div>
+
+      {/* Admin Dashboard Link */}
+      <div className="px-2 mb-2">
+        <NavLink
+          to="/admin-dashboard"
+          end
+          onClick={() => setMobileOpen(false)}
+          className={cn(
+            'nav-link',
+            location.pathname === '/admin-dashboard' && 'active'
+          )}
+        >
+          <LayoutDashboard className="h-5 w-5 flex-shrink-0" />
+          {!collapsed && <span>Admin Dashboard</span>}
         </NavLink>
       </div>
 

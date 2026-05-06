@@ -91,3 +91,23 @@ export const getShedWiseSummaryReport = async (date?: string, shift?: string, st
     if (!response.ok) throw new Error('Failed to fetch Shed Wise Summary Report');
     return await response.json();
 };
+
+export interface DashboardResponseDto {
+    kpIs: import('@/types/index').DashboardKPI;
+    shiftSummary: import('@/types/index').ShiftSummary[];
+    dateSummary: import('@/types/index').DateSummary[];
+    monthSummary: import('@/types/index').MonthSummary[];
+}
+
+export const getDashboardSummaryV2 = async (filters: import('@/types/index').DashboardFilters): Promise<DashboardResponseDto> => {
+    const params = new URLSearchParams();
+    if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
+    if (filters.dateTo) params.append('dateTo', filters.dateTo);
+    if (filters.shifts && filters.shifts.length > 0) params.append('shifts', filters.shifts.join(','));
+
+    const response = await api.get(`/api/Reports/dashboard/v2?${params.toString()}`);
+    if (!response.ok) {
+        throw new Error('Failed to fetch dashboard summary data');
+    }
+    return await response.json();
+};
