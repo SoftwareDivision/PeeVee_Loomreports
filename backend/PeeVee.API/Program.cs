@@ -6,6 +6,21 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole();
+builder.Logging.AddDebug();
+
+static bool IsAllowedDevOrigin(string? origin)
+{
+    if (string.IsNullOrWhiteSpace(origin) || !Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+        return false;
+
+    return uri.Scheme is "http" or "https"
+        && (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.Equals("::1", StringComparison.OrdinalIgnoreCase));
+}
+
 var configuredUrls = builder.Configuration["Urls"];
 if (!string.IsNullOrWhiteSpace(configuredUrls))
 {
@@ -83,16 +98,16 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddDbContext<PeeVee.API.Data.PpcDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("PpcConnection")));
 
-// Add CORS - Allow any origin (for IIS and development convenience)
+// Add CORS for local frontend development.
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll",
+    options.AddPolicy("AllowLocalDev",
         policy =>
         {
-            policy.SetIsOriginAllowed(origin => true) // Allow any origin dynamically
+            policy.SetIsOriginAllowed(IsAllowedDevOrigin)
                 .AllowAnyMethod()
                 .AllowAnyHeader()
-                .AllowCredentials(); // Required for cookies or Auth headers
+                .AllowCredentials();
         });
 });
 
@@ -103,24 +118,31 @@ builder.Services.AddSwaggerGen();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
-// Handle OPTIONS (Preflight) requests manually to bypass IIS blocks
+// Ensure both preflight and normal responses carry CORS headers for local dev.
 app.Use(async (context, next) =>
 {
+    var origin = context.Request.Headers.Origin.ToString();
+    if (IsAllowedDevOrigin(origin))
+    {
+        context.Response.Headers.AccessControlAllowOrigin = origin;
+        context.Response.Headers.AccessControlAllowCredentials = "true";
+        context.Response.Headers.AccessControlAllowHeaders = "Content-Type, Authorization, X-Requested-With, X-CSRF-Token";
+        context.Response.Headers.AccessControlAllowMethods = "GET, POST, PUT, DELETE, OPTIONS, PATCH";
+        context.Response.Headers.Vary = "Origin";
+
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.AccessControlAllowOrigin = origin;
+            context.Response.Headers.AccessControlAllowCredentials = "true";
+            context.Response.Headers.AccessControlAllowHeaders = "Content-Type, Authorization, X-Requested-With, X-CSRF-Token";
+            context.Response.Headers.AccessControlAllowMethods = "GET, POST, PUT, DELETE, OPTIONS, PATCH";
+            context.Response.Headers.Vary = "Origin";
+            return Task.CompletedTask;
+        });
+    }
+
     if (context.Request.Method == "OPTIONS")
     {
-        var origin = context.Request.Headers["Origin"].ToString();
-        if (!string.IsNullOrEmpty(origin))
-        {
-            context.Response.Headers.Append("Access-Control-Allow-Origin", origin);
-        }
-        else
-        {
-            context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
-        }
-        
-        context.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-CSRF-Token");
-        context.Response.Headers.Append("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH");
-        context.Response.Headers.Append("Access-Control-Allow-Credentials", "true");
         context.Response.StatusCode = 204; // No Content
         return;
     }
@@ -133,7 +155,7 @@ app.UseSwaggerUI();
 
 // app.UseHttpsRedirection();
 
-app.UseCors("AllowAll");
+app.UseCors("AllowLocalDev");
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -261,8 +283,7 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "An error occurred while seeding the database.");
+        Console.WriteLine($"Database initialization warning: {ex.Message}");
     }
 }
 

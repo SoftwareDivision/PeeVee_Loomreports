@@ -8,7 +8,7 @@
 
 import { useState, useEffect } from "react";
 import {
-  PieChart, Pie, Cell, Tooltip, Legend,
+  PieChart, Pie, Cell, Tooltip,
   BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer,
 } from "recharts";
 import { Wallet, Users, Binoculars } from "lucide-react";
@@ -28,6 +28,9 @@ const C_GLM   = ["#008FFB","#00E396","#FEB019","#FF4560","#775DD0","#546E7A","#2
 const C_GSM   = ["#FF4560","#775DD0","#546E7A","#26a69a","#D10CE8","#008FFB","#00E396","#FEB019"];
 const C_COUNT = ["#26a69a","#D10CE8","#008FFB","#FF4560","#775DD0","#546E7A","#00E396","#FEB019"];
 const C_BAR   = ["#008FFB","#00E396","#FEB019","#FF4560","#775DD0"];
+
+const formatChartValue = (value: number) =>
+  Number.isInteger(value) ? `${value}` : value.toFixed(2);
 
 // ─── SUB-COMPONENTS ───────────────────────────────────────────────────────────
 
@@ -76,36 +79,102 @@ function DonutCard({
   colors: string[];
   isLoading: boolean;
 }) {
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+
   return (
-    <Card className="h-full">
+    <Card className="h-full overflow-hidden border-slate-200/80 shadow-[0_14px_40px_rgba(15,23,42,0.06)]">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">{title}</CardTitle>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <CardTitle className="text-base">{title}</CardTitle>
+            <p className="mt-1 text-xs text-slate-500">Live PPC composition</p>
+          </div>
+          <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700">
+            Total {formatChartValue(total)}
+          </div>
+        </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-2">
         {isLoading ? (
           <div className="flex items-center justify-center h-[220px]">
             <Skeleton className="h-40 w-40 rounded-full" />
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height={220}>
-            <PieChart>
-              <Pie
-                data={data}
-                cx="50%"
-                cy="50%"
-                innerRadius={55}
-                outerRadius={85}
-                dataKey="value"
-                paddingAngle={3}
-              >
-                {data && (data ?? []).map((_, i) => (
-                  <Cell key={i} fill={colors[i % colors.length]} />
-                ))}
-              </Pie>
-              <Tooltip />
-              <Legend iconType="circle" iconSize={10} />
-            </PieChart>
-          </ResponsiveContainer>
+          <div className="grid grid-cols-1 items-center gap-3 xl:grid-cols-[1.05fr_0.95fr]">
+            <div className="relative h-[220px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <defs>
+                    <filter id={`donut-shadow-${title.replace(/\s+/g, "-")}`} x="-20%" y="-20%" width="140%" height="140%">
+                      <feDropShadow dx="0" dy="10" stdDeviation="10" floodColor="#0f172a" floodOpacity="0.10" />
+                    </filter>
+                  </defs>
+                  <Pie
+                    data={data}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={58}
+                    outerRadius={86}
+                    dataKey="value"
+                    paddingAngle={2}
+                    stroke="#ffffff"
+                    strokeWidth={5}
+                    isAnimationActive
+                    filter={`url(#donut-shadow-${title.replace(/\s+/g, "-")})`}
+                  >
+                    {data.map((_, i) => (
+                      <Cell key={i} fill={colors[i % colors.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value: number) => formatChartValue(Number(value))}
+                    contentStyle={{
+                      borderRadius: "14px",
+                      border: "1px solid #e2e8f0",
+                      boxShadow: "0 14px 30px rgba(15, 23, 42, 0.10)",
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div className="flex h-[88px] w-[88px] flex-col items-center justify-center rounded-full border border-slate-200/80 bg-white/95 shadow-[0_10px_30px_rgba(15,23,42,0.08)] backdrop-blur">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Total</span>
+                  <span className="mt-1 text-lg font-bold text-slate-900">{formatChartValue(total)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {data.map((item, index) => {
+                const percentage = total > 0 ? (item.value / total) * 100 : 0;
+
+                return (
+                  <div
+                    key={item.name}
+                    className="rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full ring-4 ring-white"
+                          style={{ backgroundColor: colors[index % colors.length] }}
+                        />
+                        <span className="truncate text-sm font-medium text-slate-700">{item.name}</span>
+                      </div>
+                      <span className="shrink-0 text-sm font-bold text-slate-900">
+                        {formatChartValue(item.value)}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                      <span>{percentage.toFixed(1)}% share</span>
+                      <span>{title.replace("AVG ", "")}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         )}
       </CardContent>
     </Card>
@@ -142,6 +211,8 @@ export default function AdminDashboard() {
   useEffect(() => {
     async function fetchData() {
       try {
+        adminService.clearDashboardSummaryCache();
+
         const [
           advices,
           yarnReqNo,

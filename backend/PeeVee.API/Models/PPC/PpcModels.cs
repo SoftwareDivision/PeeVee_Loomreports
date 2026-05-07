@@ -76,10 +76,19 @@ namespace PeeVee.API.Models.PPC
         public string? direction { get; set; }
         public string? warp_count_1 { get; set; }
         public string? warp_yarn_type_1 { get; set; }
+        public string? warp_count_2 { get; set; }
+        public string? warp_yarn_type_2 { get; set; }
         public string? weft_count_1 { get; set; }
         public string? weft_yarn_type_1 { get; set; }
+        public string? weft_count_2 { get; set; }
+        public string? weft_yarn_type_2 { get; set; }
+        public string? weft_count_3 { get; set; }
+        public string? weft_yarn_type_3 { get; set; }
         public string? ends_inch_1 { get; set; }
+        public string? ends_inch_2 { get; set; }
         public string? picks_inch_1 { get; set; }
+        public string? picks_inch_2 { get; set; }
+        public string? picks_inch_3 { get; set; }
     }
 
     // ── PPC Advice Full ───────────────────────────────────────────────────────
@@ -97,6 +106,21 @@ namespace PeeVee.API.Models.PPC
         public string? loomreedspace { get; set; }
         public string? remark { get; set; }
         public string? revised { get; set; }
+        public string? warp_count_1 { get; set; }
+        public string? warp_yarn_type_1 { get; set; }
+        public string? warp_count_2 { get; set; }
+        public string? warp_yarn_type_2 { get; set; }
+        public string? weft_count_1 { get; set; }
+        public string? weft_yarn_type_1 { get; set; }
+        public string? weft_count_2 { get; set; }
+        public string? weft_yarn_type_2 { get; set; }
+        public string? weft_count_3 { get; set; }
+        public string? weft_yarn_type_3 { get; set; }
+        public string? loomepi_1 { get; set; }
+        public string? loomepi_2 { get; set; }
+        public string? loompick_1 { get; set; }
+        public string? loompick_2 { get; set; }
+        public string? loompick_3 { get; set; }
     }
 
     // ── PPC Yarn Requirement ──────────────────────────────────────────────────
@@ -180,6 +204,21 @@ namespace PeeVee.API.Models.PPC
         public string? compflag { get; set; }
         public string? loomreedspace { get; set; }
         public string? remark { get; set; }
+        public string? warp_count_1 { get; set; }
+        public string? warp_yarn_type_1 { get; set; }
+        public string? warp_count_2 { get; set; }
+        public string? warp_yarn_type_2 { get; set; }
+        public string? weft_count_1 { get; set; }
+        public string? weft_yarn_type_1 { get; set; }
+        public string? weft_count_2 { get; set; }
+        public string? weft_yarn_type_2 { get; set; }
+        public string? weft_count_3 { get; set; }
+        public string? weft_yarn_type_3 { get; set; }
+        public string? loomepi_1 { get; set; }
+        public string? loomepi_2 { get; set; }
+        public string? loompick_1 { get; set; }
+        public string? loompick_2 { get; set; }
+        public string? loompick_3 { get; set; }
     }
 
     // ── PPC Revised Advice ────────────────────────────────────────────────────
