@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { formatDateParam } from '@/utils/dateUtils';
 
 export interface CountLoomData {
     data: CountLoomDetail[];
@@ -31,8 +32,8 @@ export const getCountLoomReport = async (
     groupId?: number
 ): Promise<CountLoomData> => {
     const params = new URLSearchParams();
-    if (startDate) params.append('startDate', startDate.toISOString().split('T')[0]);
-    if (endDate) params.append('endDate', endDate.toISOString().split('T')[0]);
+    if (startDate) params.append('startDate', formatDateParam(startDate));
+    if (endDate) params.append('endDate', formatDateParam(endDate));
     if (shift && shift !== 'All') params.append('shift', shift);
     if (groupId) params.append('groupId', groupId.toString());
 
