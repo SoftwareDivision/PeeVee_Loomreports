@@ -165,17 +165,14 @@ export default function ImportPage() {
         return;
       }
 
-      // Format data for Excel with proper headings
+      // Format data for Excel with required headings for re-import
       const exportData = filteredProductions.map(prod => ({
         'Loom No': prod.loomNo,
-        'Shift': prod.shiftName,
         'Sort No': prod.sortNo || '',
-        'RPM': prod.rpm || 0,
-        'Efficiency (%)': prod.efficiency ? Number(prod.efficiency.toFixed(2)) : 0,
-        'Prod (Mtrs)': prod.productionMeters ? Number(prod.productionMeters.toFixed(2)) : 0,
-        'Picks': prod.productionPick || 0,
-        'EPI': prod.epi || '',
-        'PPI': prod.ppi || ''
+        'Meter': prod.productionMeters ? Number(prod.productionMeters.toFixed(2)) : 0,
+        'Efficiency': prod.efficiency ? Number(prod.efficiency.toFixed(2)) : 0,
+        'Pick': prod.productionPick || 0,
+        'Time': prod.runMinutes ? Number((prod.runMinutes / 60).toFixed(2)) : 0
       }));
 
       // Create Worksheet
@@ -183,15 +180,12 @@ export default function ImportPage() {
       
       // Set column widths for better readability
       const wscols = [
-        { wch: 10 }, // Loom No
-        { wch: 8 },  // Shift
+        { wch: 12 }, // Loom No
         { wch: 15 }, // Sort No
-        { wch: 10 }, // RPM
-        { wch: 15 }, // Efficiency (%)
-        { wch: 15 }, // Prod (Mtrs)
-        { wch: 15 }, // Picks
-        { wch: 8 },  // EPI
-        { wch: 8 }   // PPI
+        { wch: 12 }, // Meter
+        { wch: 12 }, // Efficiency
+        { wch: 12 }, // Pick
+        { wch: 10 }  // Time
       ];
       ws['!cols'] = wscols;
 
@@ -199,10 +193,9 @@ export default function ImportPage() {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Production Data');
 
-      // Generate filename based on filters
-      const dateStr = dateFilter;
-      const shiftStr = shiftFilter === 'all' ? 'AllShifts' : `Shift_${shiftFilter}`;
-      const fileName = `Production_Data_${dateStr}_${shiftStr}.xlsx`;
+      // Generate filename based on filters - format yyyy-MM-dd_Shift.xlsx
+      const shiftStr = shiftFilter === 'all' ? 'All' : shiftFilter;
+      const fileName = `${dateFilter}_${shiftStr}.xlsx`;
 
       // Trigger download
       XLSX.writeFile(wb, fileName);
@@ -212,6 +205,7 @@ export default function ImportPage() {
       toast.error('Failed to export Excel file');
     }
   };
+
 
   // Client-side Filtering Logic
   const filteredProductions = productions.filter(prod => {
