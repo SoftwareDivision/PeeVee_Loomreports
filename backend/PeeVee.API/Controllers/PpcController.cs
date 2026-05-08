@@ -192,11 +192,11 @@ namespace PeeVee.API.Controllers
             series = series.Select(v => Math.Round(SafeNumber(v), 2)).ToArray()
         };
 
-        private static DateTime UtcDateStart(DateTime date) =>
-            DateTime.SpecifyKind(date.Date, DateTimeKind.Utc);
+        private static DateTime DateStart(DateTime date) =>
+            DateTime.SpecifyKind(date.Date, DateTimeKind.Local).ToUniversalTime();
 
-        private static DateTime UtcDateEndExclusive(DateTime date) =>
-            UtcDateStart(date).AddDays(1);
+        private static DateTime DateEndExclusive(DateTime date) =>
+            DateStart(date).AddDays(1);
 
         private DateOnly? LatestLoomStatusDate() =>
             _ppc.LoomStatus
@@ -315,8 +315,8 @@ namespace PeeVee.API.Controllers
         {
             try
             {
-                var fromDate = UtcDateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow.AddDays(-1));
-                var toDateExclusive = UtcDateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? fromDate);
+                var fromDate = DateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow.AddDays(-1));
+                var toDateExclusive = DateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? fromDate);
 
                 var query = _ppc.LoomStatus
                     .Where(l => l.productiondate != null &&
@@ -328,7 +328,7 @@ namespace PeeVee.API.Controllers
                     var latest = LatestLoomStatusDate();
                     if (latest != null)
                     {
-                        var latestStart = UtcDateStart(latest.Value.ToDateTime(TimeOnly.MinValue));
+                        var latestStart = DateStart(latest.Value.ToDateTime(TimeOnly.MinValue));
                         var latestEndExclusive = latestStart.AddDays(1);
 
                         query = _ppc.LoomStatus
@@ -410,8 +410,8 @@ namespace PeeVee.API.Controllers
         {
             try
             {
-                var fromDate = UtcDateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow.AddDays(-1));
-                var toDateExclusive = UtcDateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? fromDate);
+                var fromDate = DateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow.AddDays(-1));
+                var toDateExclusive = DateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? fromDate);
 
                 var query = _ppc.DailyReport
                     .Where(d => (d.ddate != null || d.gendate != null) &&
@@ -426,7 +426,7 @@ namespace PeeVee.API.Controllers
                     var latest = LatestDailyReportDate();
                     if (latest != null)
                     {
-                        var latestStart = UtcDateStart(latest.Value.ToDateTime(TimeOnly.MinValue));
+                        var latestStart = DateStart(latest.Value.ToDateTime(TimeOnly.MinValue));
                         var latestEndExclusive = latestStart.AddDays(1);
 
                         data = _ppc.DailyReport
@@ -498,12 +498,12 @@ namespace PeeVee.API.Controllers
         {
             try
             {
-                var fromDate = UtcDateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow);
-                var toDateExclusive = UtcDateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? fromDate);
+                var fromDate = DateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow);
+                var toDateExclusive = DateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? fromDate);
 
                 var query = _ppc.LoomStatus
                     .Where(l => l.productiondate != null &&
-                                l.productiondate.Value >= fromDateUtc &&
+                                l.productiondate.Value >= fromDate &&
                                 l.productiondate.Value < toDateExclusive);
 
                 if (!string.IsNullOrWhiteSpace(sort))
@@ -530,8 +530,8 @@ namespace PeeVee.API.Controllers
         {
             try
             {
-                var fromDate = UtcDateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow);
-                var toDateExclusive = UtcDateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? fromDate);
+                var fromDate = DateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow);
+                var toDateExclusive = DateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? fromDate);
 
                 var query = _ppc.LoomStatus
                     .GroupJoin(
@@ -632,8 +632,8 @@ namespace PeeVee.API.Controllers
             [FromQuery] DateOnly? from,
             [FromQuery] DateOnly? to)
         {
-            var fromDate = UtcDateStart(from ?? DateTime.UtcNow.AddDays(-1));
-            var toDateExclusive = UtcDateEndExclusive(to ?? DateTime.UtcNow);
+            var fromDate = DateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow.AddDays(-1));
+            var toDateExclusive = DateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow);
 
             var query = _ppc.WeftRequirements
                 .Where(w => w.report_date != null &&
@@ -645,7 +645,7 @@ namespace PeeVee.API.Controllers
                 var latest = LatestWeftRequirementDate();
                 if (latest != null)
                 {
-                    var latestStart = UtcDateStart(latest.Value);
+                    var latestStart = DateStart(latest.Value);
                     var latestEndExclusive = latestStart.AddDays(1);
 
                     query = _ppc.WeftRequirements
@@ -659,13 +659,6 @@ namespace PeeVee.API.Controllers
                 .OrderByDescending(w => w.report_date)
                 .ThenBy(w => w.count)
                 .ThenBy(w => w.material_type)
-            var fromDate = UtcDateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow.AddDays(-1));
-            var toDateExclusive = UtcDateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow);
-            var data = _ppc.LoomProductions
-                .Where(l => l.productiondate != null &&
-                            l.productiondate.Value >= fromDate &&
-                            l.productiondate.Value < toDateExclusive)
-                .OrderByDescending(l => l.productiondate)
                 .ToList();
 
             return Ok(data);
@@ -750,7 +743,7 @@ namespace PeeVee.API.Controllers
 
         private object GetReedSpacePercentageData()
         {
-            var fromDate = UtcDateStart(DateTime.UtcNow.AddDays(-1));
+            var fromDate = DateStart(DateTime.UtcNow.AddDays(-1));
             var toDateExclusive = fromDate.AddDays(1);
 
             var query = _ppc.LoomStatus
@@ -763,7 +756,7 @@ namespace PeeVee.API.Controllers
                 var latest = LatestLoomStatusDate();
                 if (latest != null)
                 {
-                    var latestStart = UtcDateStart(latest.Value.ToDateTime(TimeOnly.MinValue));
+                    var latestStart = DateStart(latest.Value.ToDateTime(TimeOnly.MinValue));
                     var latestEndExclusive = latestStart.AddDays(1);
                     query = _ppc.LoomStatus
                         .Where(l => l.productiondate != null &&
@@ -814,7 +807,7 @@ namespace PeeVee.API.Controllers
 
         private object? GetDailyReportData()
         {
-            var fromDate = UtcDateStart(DateTime.UtcNow.AddDays(-1));
+            var fromDate = DateStart(DateTime.UtcNow.AddDays(-1));
             var toDateExclusive = fromDate.AddDays(1);
 
             var data = _ppc.DailyReport
@@ -829,7 +822,7 @@ namespace PeeVee.API.Controllers
                 var latest = LatestDailyReportDate();
                 if (latest != null)
                 {
-                    var latestStart = UtcDateStart(latest.Value.ToDateTime(TimeOnly.MinValue));
+                    var latestStart = DateStart(latest.Value.ToDateTime(TimeOnly.MinValue));
                     var latestEndExclusive = latestStart.AddDays(1);
                     data = _ppc.DailyReport
                         .Where(d => (d.ddate != null || d.gendate != null) &&
@@ -846,7 +839,7 @@ namespace PeeVee.API.Controllers
         private object GetGlmChartData()
         {
             var targetDate = LatestLoomStatusDate() ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
-            var targetDateStart = UtcDateStart(targetDate.ToDateTime(TimeOnly.MinValue));
+            var targetDateStart = DateStart(targetDate.ToDateTime(TimeOnly.MinValue));
             var targetDateEndExclusive = targetDateStart.AddDays(1);
             var grouped = _ppc.LoomStatus
                 .Where(l => l.productiondate != null &&
@@ -885,7 +878,7 @@ namespace PeeVee.API.Controllers
         private object GetGsmChartData()
         {
             var targetDate = LatestLoomStatusDate() ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
-            var targetDateStart = UtcDateStart(targetDate.ToDateTime(TimeOnly.MinValue));
+            var targetDateStart = DateStart(targetDate.ToDateTime(TimeOnly.MinValue));
             var targetDateEndExclusive = targetDateStart.AddDays(1);
             var grouped = _ppc.LoomStatus
                 .Where(l => l.productiondate != null &&
@@ -924,7 +917,7 @@ namespace PeeVee.API.Controllers
         private object GetCountChartData()
         {
             var targetDate = LatestLoomProductionDate() ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
-            var targetDateStart = UtcDateStart(targetDate.ToDateTime(TimeOnly.MinValue));
+            var targetDateStart = DateStart(targetDate.ToDateTime(TimeOnly.MinValue));
             var targetDateEndExclusive = targetDateStart.AddDays(1);
             var grouped = _ppc.LoomProductions
                 .Where(l => l.productiondate != null &&
