@@ -6,12 +6,19 @@ namespace PeeVee.API.Models.PPC
     public class PpcLoomStatus
     {
         public int id { get; set; }
-        public string? sort { get; set; }
-        public string? loom { get; set; }
-        public double? rpm { get; set; }
-        public double? efficiency { get; set; }
         public DateTime? productiondate { get; set; }
         public string? shift { get; set; }
+        public string? sort { get; set; }
+        public string? loom { get; set; }
+        public string? beam { get; set; }
+        public double? rpm { get; set; }
+        public double? efficiency { get; set; }
+        public double? productionmtr { get; set; }
+        public string? month { get; set; }
+        public string? quarter { get; set; }
+        public string? genyear { get; set; }
+        public string? mfgdt { get; set; }
+        public string? mfgtime { get; set; }
     }
 
     // ── PPC DailyReport ───────────────────────────────────────────────────────
@@ -173,6 +180,19 @@ namespace PeeVee.API.Models.PPC
     }
 
     // ── PPC Loom Production ───────────────────────────────────────────────────
+    public class PpcWeftRequirement
+    {
+        public int id { get; set; }
+        public DateTime? report_date { get; set; }
+        public string? count { get; set; }
+        public string? material_type { get; set; }
+        public double? no_of_looms { get; set; }
+        public double? weft_required_qty { get; set; }
+        public double? cone_wt { get; set; }
+        public double? no_of_cones { get; set; }
+        public double? total { get; set; }
+    }
+
     public class PpcLoomProduction
     {
         public int id { get; set; }

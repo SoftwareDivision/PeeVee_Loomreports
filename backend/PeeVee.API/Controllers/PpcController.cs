@@ -219,6 +219,13 @@ namespace PeeVee.API.Controllers
                 .OrderByDescending(d => d)
                 .FirstOrDefault();
 
+        private DateTime? LatestWeftRequirementDate() =>
+            _ppc.WeftRequirements
+                .Where(w => w.report_date != null)
+                .Select(w => w.report_date!.Value.Date)
+                .OrderByDescending(d => d)
+                .FirstOrDefault();
+
         [HttpGet("dashboard/counts")]
         public IActionResult GetDashboardCounts()
         {
@@ -384,8 +391,8 @@ namespace PeeVee.API.Controllers
                     {
                         lessThan65    = Pct(result.Where(x => Parse(x.ReedSpace) < 65).Sum(x => x.LoomCount)),
                         from65to67    = Pct(result.Where(x => { var v = Parse(x.ReedSpace); return v >= 65 && v < 67; }).Sum(x => x.LoomCount)),
-                        from67to70    = Pct(result.Where(x => { var v = Parse(x.ReedSpace); return v >= 67 && v < 70; }).Sum(x => x.LoomCount)),
-                        greaterThan70 = Pct(result.Where(x => Parse(x.ReedSpace) > 70).Sum(x => x.LoomCount))
+                        from67to75    = Pct(result.Where(x => { var v = Parse(x.ReedSpace); return v >= 67 && v < 75; }).Sum(x => x.LoomCount)),
+                        greaterThanOrEqual75 = Pct(result.Where(x => Parse(x.ReedSpace) >= 75).Sum(x => x.LoomCount))
                     }
                 });
             }
@@ -496,7 +503,7 @@ namespace PeeVee.API.Controllers
 
                 var query = _ppc.LoomStatus
                     .Where(l => l.productiondate != null &&
-                                l.productiondate.Value >= fromDate &&
+                                l.productiondate.Value >= fromDateUtc &&
                                 l.productiondate.Value < toDateExclusive);
 
                 if (!string.IsNullOrWhiteSpace(sort))
@@ -611,9 +618,10 @@ namespace PeeVee.API.Controllers
         [HttpGet("yarn-requirements")]
         public IActionResult GetYarnRequirements()
         {
-            var data = _ppc.YarnRequirements
+            var data = _ppc.AdvicesFull
                 .Where(a => a.compflag == "0")
-                .OrderByDescending(a => a.mfgdt)
+                .OrderByDescending(a => a.advicedate)
+                .ThenByDescending(a => a.id)
                 .ToList();
             return Ok(data);
         }
@@ -624,6 +632,33 @@ namespace PeeVee.API.Controllers
             [FromQuery] DateOnly? from,
             [FromQuery] DateOnly? to)
         {
+            var fromDate = UtcDateStart(from ?? DateTime.UtcNow.AddDays(-1));
+            var toDateExclusive = UtcDateEndExclusive(to ?? DateTime.UtcNow);
+
+            var query = _ppc.WeftRequirements
+                .Where(w => w.report_date != null &&
+                            w.report_date.Value >= fromDate &&
+                            w.report_date.Value < toDateExclusive);
+
+            if (!query.Any())
+            {
+                var latest = LatestWeftRequirementDate();
+                if (latest != null)
+                {
+                    var latestStart = UtcDateStart(latest.Value);
+                    var latestEndExclusive = latestStart.AddDays(1);
+
+                    query = _ppc.WeftRequirements
+                        .Where(w => w.report_date != null &&
+                                    w.report_date.Value >= latestStart &&
+                                    w.report_date.Value < latestEndExclusive);
+                }
+            }
+
+            var data = query
+                .OrderByDescending(w => w.report_date)
+                .ThenBy(w => w.count)
+                .ThenBy(w => w.material_type)
             var fromDate = UtcDateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow.AddDays(-1));
             var toDateExclusive = UtcDateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow);
             var data = _ppc.LoomProductions
@@ -632,6 +667,7 @@ namespace PeeVee.API.Controllers
                             l.productiondate.Value < toDateExclusive)
                 .OrderByDescending(l => l.productiondate)
                 .ToList();
+
             return Ok(data);
         }
 
@@ -771,8 +807,8 @@ namespace PeeVee.API.Controllers
             {
                 lessThan65 = Pct(result.Where(x => Parse(x.ReedSpace) < 65).Sum(x => x.LoomCount)),
                 from65to67 = Pct(result.Where(x => { var value = Parse(x.ReedSpace); return value >= 65 && value < 67; }).Sum(x => x.LoomCount)),
-                from67to70 = Pct(result.Where(x => { var value = Parse(x.ReedSpace); return value >= 67 && value < 70; }).Sum(x => x.LoomCount)),
-                greaterThan70 = Pct(result.Where(x => Parse(x.ReedSpace) > 70).Sum(x => x.LoomCount))
+                from67to75 = Pct(result.Where(x => { var value = Parse(x.ReedSpace); return value >= 67 && value < 75; }).Sum(x => x.LoomCount)),
+                greaterThanOrEqual75 = Pct(result.Where(x => Parse(x.ReedSpace) >= 75).Sum(x => x.LoomCount))
             };
         }
 

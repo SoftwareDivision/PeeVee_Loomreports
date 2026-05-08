@@ -4,18 +4,23 @@ import { parseDateOnly } from '@/utils/dateUtils';
 import { DateRange } from 'react-day-picker';
 import { Loader2, Activity, Gauge, Cpu } from 'lucide-react';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, LabelList, Brush,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  LabelList,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from 'recharts';
-import { ReportContainer } from '@/components/reports/ReportContainer';
-import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
-import { DataTable } from '@/components/reports/DataTable';
+import { api } from '@/lib/api';
+import { Button } from '@/components/ui/button';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { api } from '@/lib/api';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+
+type ActiveView = 'chart' | 'table';
 
 interface LoomStatusGroupedData {
   sortNo: string;
@@ -131,6 +136,7 @@ export default function PpcLoomStatusPage() {
   const fetchData = async () => {
     setLoading(true);
     setError(null);
+
     try {
       const params = new URLSearchParams({ from: fromDate, to: toDate });
       if (sortSearch.trim()) params.set('sort', sortSearch.trim());
@@ -140,15 +146,16 @@ export default function PpcLoomStatusPage() {
       const json = await res.json();
       setData(Array.isArray(json) ? json : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch');
+      setRows([]);
+      setError(err instanceof Error ? err.message : 'Failed to load loom status.');
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { fetchData(); }, [fromDate, toDate]);
-
-  // ── Derived stats ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    fetchData({ fromDate: yesterdayText });
+  }, []);
 
   const filteredData = useMemo(() => {
     let result = data;
@@ -187,15 +194,19 @@ export default function PpcLoomStatusPage() {
     })).sort((a, b) => b.avgEff - a.avgEff);
   }, [filteredData]);
 
-  const chartData = useMemo(() => {
-    return showTop20 ? fullChartData.slice(0, 20) : fullChartData;
-  }, [fullChartData, showTop20]);
+  const handleRefresh = () => {
+    fetchData({ fromDate });
+  };
 
-  // ── Export / Print ─────────────────────────────────────────────────────────
-
-  const handleExport = () =>
+  const handleExport = () => {
     exportToExcel({
-      data: filteredData as unknown as Record<string, unknown>[],
+      data: filteredRows.map((row) => ({
+        ...row,
+        productiondate: fmtDate(row.productiondate),
+        rpm: fmt(row.rpm, 1),
+        efficiency: `${fmt(row.efficiency, 1)}%`,
+        productionmtr: fmt(row.productionmtr, 2),
+      })) as Record<string, unknown>[],
       columns: [
         { key: 'sortNo',         header: 'Sort No' },
         { key: 'desc',           header: 'Quality' },
@@ -204,10 +215,11 @@ export default function PpcLoomStatusPage() {
         { key: 'avgEfficiency',  header: 'Avg Efficiency' },
       ],
       filename: `ppc-loom-status-${fromDate}`,
-      sheetName: 'Loom Status (PPC)',
+      sheetName: 'Loom Status',
     });
+  };
 
-  const handlePrint = () =>
+  const handlePrint = () => {
     handlePrintReport({
       title:     'Loom Status (PPC)',
       dateLabel: fromDate === toDate ? fromDate : `${fromDate} – ${toDate}`,
@@ -364,35 +376,91 @@ export default function PpcLoomStatusPage() {
         </div>
       )}
 
-      {/* Loading */}
-      {loading && (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <span className="ml-3 text-muted-foreground">Loading loom status...</span>
-        </div>
-      )}
+        {!loading && !error && activeView === 'chart' && chartData.length === 0 && filteredRows.length === 0 && (
+          <div className="py-16 text-center text-[#70859a] print:hidden">
+            No loom status data for the selected filters.
+          </div>
+        )}
 
-      {/* Error */}
-      {!loading && error && (
-        <GlassCard className="p-8 text-center border-none shadow-none">
-          <Activity className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-          <p className="text-destructive mb-4">{error}</p>
-          <button
-            onClick={fetchData}
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
-          >
-            Retry
-          </button>
-        </GlassCard>
-      )}
-
-      {/* Empty */}
-      {!loading && !error && filteredData.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-          <Activity className="h-12 w-12 mb-4 opacity-40" />
-          <p className="text-sm">No loom status data for the selected filters.</p>
-        </div>
-      )}
-    </ReportContainer>
+        {!loading && !error && (
+          <div className={activeView === 'table' ? 'block' : 'hidden print:block'}>
+            {filteredRows.length > 0 ? (
+              <div className="overflow-x-auto rounded-[24px] border border-[#dfeaf4] bg-white">
+                <table className="min-w-full border-separate border-spacing-0">
+                  <thead>
+                    <tr>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-left text-[0.96rem] font-bold text-[#26415b]">
+                        Date
+                      </th>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-left text-[0.96rem] font-bold text-[#26415b]">
+                        Shift
+                      </th>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-left text-[0.96rem] font-bold text-[#26415b]">
+                        Sort No
+                      </th>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-left text-[0.96rem] font-bold text-[#26415b]">
+                        Loom No
+                      </th>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-left text-[0.96rem] font-bold text-[#26415b]">
+                        Beam
+                      </th>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-right text-[0.96rem] font-bold text-[#26415b]">
+                        RPM
+                      </th>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-right text-[0.96rem] font-bold text-[#26415b]">
+                        Efficiency
+                      </th>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-right text-[0.96rem] font-bold text-[#26415b]">
+                        Production Mtr
+                      </th>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-left text-[0.96rem] font-bold text-[#26415b]">
+                        Month
+                      </th>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-left text-[0.96rem] font-bold text-[#26415b]">
+                        Quarter
+                      </th>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-left text-[0.96rem] font-bold text-[#26415b]">
+                        Gen Year
+                      </th>
+                      <th className="border-b border-[#d9e7f2] bg-[#eaf5ff] px-4 py-4 text-left text-[0.96rem] font-bold text-[#26415b]">
+                        Mfg Date
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredRows.map((row) => (
+                      <tr key={row.id} className="hover:bg-[#f8fbff]">
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-sm text-[#2d4358]">
+                          {fmtDate(row.productiondate)}
+                        </td>
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-sm text-[#2d4358]">{row.shift}</td>
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-sm text-[#2d4358]">{row.sort}</td>
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-sm text-[#2d4358]">{row.loom}</td>
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-sm text-[#2d4358]">{row.beam}</td>
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-right text-sm text-[#2d4358]">
+                          {fmt(row.rpm, 1)}
+                        </td>
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-right text-sm text-[#2d4358]">
+                          {fmt(row.efficiency, 1)}%
+                        </td>
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-right text-sm text-[#2d4358]">
+                          {fmt(row.productionmtr, 2)}
+                        </td>
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-sm text-[#2d4358]">{row.month}</td>
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-sm text-[#2d4358]">{row.quarter}</td>
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-sm text-[#2d4358]">{row.genyear}</td>
+                        <td className="border-b border-[#e8f0f7] px-4 py-4 text-sm text-[#2d4358]">{row.mfgdt}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="py-16 text-center text-[#70859a]">No loom status data for the selected filters.</div>
+            )}
+          </div>
+        )}
+      </GlassCard>
+    </div>
   );
 }

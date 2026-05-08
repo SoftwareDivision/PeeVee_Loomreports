@@ -18,6 +18,7 @@ namespace PeeVee.API.Data
         public DbSet<PpcRevisedAdvice> RevisedAdvices { get; set; }
         public DbSet<PpcYarnRequirement> YarnRequirements { get; set; }
         public DbSet<PpcWarpProgram> WarpPrograms { get; set; }
+        public DbSet<PpcWeftRequirement> WeftRequirements { get; set; }
         public DbSet<PpcLoomProduction> LoomProductions { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -41,7 +42,9 @@ namespace PeeVee.API.Data
             modelBuilder.Entity<PpcRevisedAdvice>().ToTable("RevisedAdvices");
             modelBuilder.Entity<PpcYarnRequirement>().ToTable("YarnReqirment");
             modelBuilder.Entity<PpcWarpProgram>().ToTable("WarpProgram");
+            modelBuilder.Entity<PpcWeftRequirement>().ToTable("WeftRequirements");
             modelBuilder.Entity<PpcLoomProduction>().ToTable("LoomProduction");
+            modelBuilder.Entity<PpcWeftRequirement>().HasKey(e => e.id);
         }
     }
 }

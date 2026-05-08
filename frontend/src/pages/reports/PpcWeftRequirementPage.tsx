@@ -2,28 +2,42 @@ import { useState, useEffect, useMemo } from 'react';
 import { format, subDays } from 'date-fns';
 import { formatDateParam, parseDateOnly } from '@/utils/dateUtils';
 import { DateRange } from 'react-day-picker';
-import { Loader2, Activity } from 'lucide-react';
+import { Loader2, Activity, Search } from 'lucide-react';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
 import { GlassCard } from '@/components/ui/glass-card';
+import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 
 interface WeftReqData {
   id: number;
-  sort: string;
-  loom: string;
-  productionmtr: number;
-  productiondate: string;
+  report_date: string;
+  count: string;
+  material_type: string;
+  no_of_looms: number;
+  weft_required_qty: number;
+  cone_wt: number;
+  no_of_cones: number;
+  total: number;
 }
 
+const formatNumber = (value: unknown) => {
+  if (value == null || value === '') return '0.00';
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric.toFixed(2) : '0.00';
+};
+
 const COLUMNS = [
-  { key: 'productiondate' as const, header: 'Date', render: (val: unknown) => val ? format(parseDateOnly(val as string), 'dd/MM/yyyy') : '' },
-  { key: 'sort' as const, header: 'Sort' },
-  { key: 'loom' as const, header: 'Loom' },
-  { key: 'productionmtr' as const, header: 'Production', align: 'right' as const, render: (val: unknown) => val ? Number(val).toFixed(2) : '0.00' },
+  { key: 'count' as const, header: 'Count' },
+  { key: 'material_type' as const, header: 'Material Type' },
+  { key: 'no_of_looms' as const, header: 'No of Looms', align: 'right' as const, render: formatNumber },
+  { key: 'weft_required_qty' as const, header: 'Weft Req Qty', align: 'right' as const, render: formatNumber },
+  { key: 'cone_wt' as const, header: 'Cone Wt', align: 'right' as const, render: formatNumber },
+  { key: 'no_of_cones' as const, header: 'No of Cones', align: 'right' as const, render: formatNumber },
+  { key: 'total' as const, header: 'Total', align: 'right' as const, render: formatNumber },
 ];
 
 export default function PpcWeftRequirementPage() {
@@ -56,20 +70,16 @@ export default function PpcWeftRequirementPage() {
 
   useEffect(() => {
     fetchData();
-  }, [dateRange]);
+  }, []);
 
-  const totalProduction = useMemo(() => {
-    return data.reduce((sum, item) => sum + (item.productionmtr || 0), 0);
+  const grandTotal = useMemo(() => {
+    return data.reduce((sum, item) => sum + (item.total || 0), 0);
   }, [data]);
 
   const handleExport = () => {
     exportToExcel({
       data: data as unknown as Record<string, unknown>[],
-      columns: COLUMNS.map(c => ({ 
-        key: c.key, 
-        header: c.header, 
-        render: c.key === 'productiondate' ? undefined : c.render 
-      })),
+      columns: COLUMNS,
       filename: 'ppc-weft-requirement',
       sheetName: 'Weft Requirement',
     });
@@ -83,7 +93,7 @@ export default function PpcWeftRequirementPage() {
   return (
     <ReportContainer
       title="Weft Requirement (PPC)"
-      description="Production records for weft calculations"
+      description="Weft requirement records from PPC"
       onExport={handleExport}
       onPrint={handlePrint}
     >
@@ -100,6 +110,12 @@ export default function PpcWeftRequirementPage() {
           showSearch={false}
           onRefresh={fetchData}
           loading={loading}
+          extraFilters={
+            <Button onClick={fetchData} disabled={loading} className="h-9">
+              <Search className="mr-2 h-4 w-4" />
+              Search
+            </Button>
+          }
         />
       </div>
 
@@ -128,7 +144,7 @@ export default function PpcWeftRequirementPage() {
               Showing <span className="font-semibold text-foreground">{data.length}</span> records
             </span>
             <span>
-              Total Production: <span className="font-semibold text-foreground">{totalProduction.toFixed(2)}</span>
+              Grand Total: <span className="font-semibold text-foreground">{grandTotal.toFixed(2)}</span>
             </span>
           </div>
         </>

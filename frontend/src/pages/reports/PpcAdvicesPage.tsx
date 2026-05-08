@@ -18,6 +18,7 @@ interface AdviceData {
   sortno: string;
   customer_name: string;
   quantity: string;
+  warp_count_1?: string;
   mfgdt: string;
   compflag: string;
   loomreedspace: string;
@@ -85,7 +86,7 @@ export default function PpcAdvicesPage() {
     },
     { key: 'adviceno' as const, header: 'Advice No' },
     { key: 'sortno' as const, header: 'Sort No' },
-    { key: 'quantity' as const, header: 'Warpcount', align: 'right' as const },
+    { key: 'warp_count_1' as const, header: 'Warpcount', align: 'right' as const },
   ];
 
   const handleExport = () => {
