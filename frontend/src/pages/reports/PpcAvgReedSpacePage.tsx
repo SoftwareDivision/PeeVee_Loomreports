@@ -1,17 +1,11 @@
-import { useState, useEffect, useMemo } from 'react';
-import { format, subDays } from 'date-fns';
-import { DateRange } from 'react-day-picker';
-import { Loader2, Ruler, Activity, Percent } from 'lucide-react';
-import {
-  PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend,
-} from 'recharts';
+import { useEffect, useMemo, useState } from 'react';
+import { format, subDays, addDays } from 'date-fns';
+import { Activity, Loader2, RotateCcw, Search } from 'lucide-react';
 import { ReportContainer } from '@/components/reports/ReportContainer';
-import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
-import { DataTable } from '@/components/reports/DataTable';
 import { GlassCard } from '@/components/ui/glass-card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
-import { exportToExcel } from '@/utils/excelExport';
-import { handlePrintReport } from '@/utils/printUtils';
 
 interface AvgReedSpaceData {
   sortNo: string;
@@ -21,107 +15,104 @@ interface AvgReedSpaceData {
   reedSpace: string;
 }
 
+interface ReedSpacePercentages {
+  lessThan65: number;
+  from65to67: number;
+  from67to75: number;
+  greaterThanOrEqual75: number;
+}
+
 interface ReedSpaceResponse {
   data: AvgReedSpaceData[];
-  percentages: {
-    lessThan65: number;
-    from65to67: number;
-    from67to70: number;
-    greaterThan70: number;
+  percentages?: Partial<ReedSpacePercentages> & {
+    from67to70?: number;
+    greaterThan70?: number;
   };
 }
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
+const formatDateInput = (date: Date) => format(date, 'yyyy-MM-dd');
+const formatDisplayDate = (dateText: string) => {
+  if (!dateText) return '';
+  const [year, month, day] = dateText.split('-');
+  return `${day}-${month}-${year}`;
+};
+const shiftDateText = (dateText: string, dayOffset: number) =>
+  formatDateInput(addDays(new Date(`${dateText}T00:00:00`), dayOffset));
+const formatPercent = (value: number | null | undefined) => `${(value ?? 0).toFixed(2)}%`;
+const parseReedSpace = (value: string | null | undefined) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
 
-const fmt = (v: number | null | undefined, dec = 1) =>
-  v != null ? v.toFixed(dec) : '—';
+const calculateLegacyPercentages = (rows: AvgReedSpaceData[]): ReedSpacePercentages => {
+  const totalLooms = rows.reduce((sum, item) => sum + (item.loomCount || 0), 0);
+  const pct = (count: number) => (totalLooms > 0 ? (count / totalLooms) * 100 : 0);
 
-// ── Table columns ────────────────────────────────────────────────────────────
+  const lessThan65 = rows
+    .filter((item) => parseReedSpace(item.reedSpace) < 65)
+    .reduce((sum, item) => sum + (item.loomCount || 0), 0);
 
-interface Column {
-  key: keyof AvgReedSpaceData | string;
-  header: string;
-  align?: 'left' | 'center' | 'right';
-  render?: (value: unknown, row: AvgReedSpaceData) => React.ReactNode;
-}
+  const from65to67 = rows
+    .filter((item) => {
+      const value = parseReedSpace(item.reedSpace);
+      return value >= 65 && value < 67;
+    })
+    .reduce((sum, item) => sum + (item.loomCount || 0), 0);
 
-const COLUMNS: Column[] = [
-  { key: 'sortNo',       header: 'Sort No' },
-  { key: 'loomCount',    header: 'Loom Count', align: 'right' },
-  { key: 'reedSpace',    header: 'Reed Space', align: 'right' },
-  {
-    key: 'avgRpm',
-    header: 'Avg RPM',
-    align: 'right',
-    render: (v) => fmt(Number(v)),
-  },
-  {
-    key: 'avgEfficiency',
-    header: 'Avg Efficiency',
-    align: 'right',
-    render: (v) => `${fmt(Number(v))}%`,
-  },
-];
+  const from67to75 = rows
+    .filter((item) => {
+      const value = parseReedSpace(item.reedSpace);
+      return value >= 67 && value < 75;
+    })
+    .reduce((sum, item) => sum + (item.loomCount || 0), 0);
 
-// ── Summary card ─────────────────────────────────────────────────────────────
+  const greaterThanOrEqual75 = rows
+    .filter((item) => parseReedSpace(item.reedSpace) >= 75)
+    .reduce((sum, item) => sum + (item.loomCount || 0), 0);
 
-function StatCard({
-  label,
-  value,
-  colorClass,
-}: {
-  label: string;
-  value: string;
-  colorClass: string;
-}) {
-  return (
-    <GlassCard className="p-4 flex flex-col items-center justify-center text-center">
-      <p className="text-xs text-muted-foreground mb-1">{label}</p>
-      <p className={`text-2xl font-bold ${colorClass}`}>{value}%</p>
-    </GlassCard>
-  );
-}
-
-// ── Page ─────────────────────────────────────────────────────────────────────
+  return {
+    lessThan65: Number(pct(lessThan65).toFixed(2)),
+    from65to67: Number(pct(from65to67).toFixed(2)),
+    from67to75: Number(pct(from67to75).toFixed(2)),
+    greaterThanOrEqual75: Number(pct(greaterThanOrEqual75).toFixed(2)),
+  };
+};
 
 export default function PpcAvgReedSpacePage() {
   const yesterday = subDays(new Date(), 1);
+  const defaultDate = formatDateInput(addDays(yesterday, 1));
 
-  const [data, setData]               = useState<AvgReedSpaceData[]>([]);
-  const [percentages, setPercentages] = useState<ReedSpaceResponse['percentages'] | null>(null);
-  const [loading, setLoading]         = useState(true);
-  const [error, setError]             = useState<string | null>(null);
-  const [filterMode, setFilterMode]   = useState<FilterMode>('current');
-  const [date, setDate]               = useState<Date>(yesterday);
-  const [dateRange, setDateRange]     = useState<DateRange | undefined>(undefined);
+  const [fromDate, setFromDate] = useState(defaultDate);
+  const [toDate, setToDate] = useState(defaultDate);
+  const [data, setData] = useState<AvgReedSpaceData[]>([]);
+  const [percentages, setPercentages] = useState<ReedSpacePercentages | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Derive API params from filter state
-  const { fromDate, toDate } = useMemo(() => {
-    if (filterMode === 'current') {
-      const d = format(date, 'yyyy-MM-dd');
-      return { fromDate: d, toDate: d };
-    }
-    if (filterMode === 'custom' && dateRange?.from && dateRange?.to) {
-      return {
-        fromDate: format(dateRange.from, 'yyyy-MM-dd'),
-        toDate:   format(dateRange.to,   'yyyy-MM-dd'),
-      };
-    }
-    const d = format(yesterday, 'yyyy-MM-dd');
-    return { fromDate: d, toDate: d };
-  }, [filterMode, date, dateRange]);
+  const apiFromDate = useMemo(() => shiftDateText(fromDate, -1), [fromDate]);
+  const apiToDate = useMemo(() => shiftDateText(toDate, -1), [toDate]);
+
+  const headingDate = useMemo(() => {
+    if (!fromDate) return '';
+    return fromDate === toDate ? fromDate : `${fromDate} - ${toDate}`;
+  }, [fromDate, toDate]);
 
   const fetchData = async () => {
     setLoading(true);
     setError(null);
+
     try {
-      const params = new URLSearchParams({ from: fromDate, to: toDate });
-      const res  = await api.get(`/api/ppc/avg-reed-space?${params}`);
-      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      const params = new URLSearchParams({ from: apiFromDate, to: apiToDate });
+      const res = await api.get(`/api/ppc/avg-reed-space?${params}`);
+
+      if (!res.ok) {
+        throw new Error(`Server error: ${res.status}`);
+      }
+
       const json: ReedSpaceResponse = await res.json();
-      
-      setData(Array.isArray(json.data) ? json.data : []);
-      setPercentages(json.percentages);
+      const rows = Array.isArray(json.data) ? json.data : [];
+      setData(rows);
+      setPercentages(calculateLegacyPercentages(rows));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch');
     } finally {
@@ -129,170 +120,127 @@ export default function PpcAvgReedSpacePage() {
     }
   };
 
-  useEffect(() => { fetchData(); }, [fromDate, toDate]);
+  const handleReset = () => {
+    setFromDate(defaultDate);
+    setToDate(defaultDate);
+  };
 
-  // ── Chart data ─────────────────────────────────────────────────────────────
-
-  const chartData = useMemo(() => {
-    if (!percentages) return [];
-    return [
-      { name: '< 65',      value: percentages.lessThan65,   color: '#ef4444' },
-      { name: '65 - 67',   value: percentages.from65to67,  color: '#f59e0b' },
-      { name: '67 - 70',   value: percentages.from67to70,  color: '#3b82f6' },
-      { name: '> 70',      value: percentages.greaterThan70, color: '#10b981' },
-    ].filter(item => item.value > 0);
-  }, [percentages]);
-
-  // ── Export / Print ─────────────────────────────────────────────────────────
-
-  const handleExport = () =>
-    exportToExcel({
-      data: data as unknown as Record<string, unknown>[],
-      columns: [
-        { key: 'sortNo',        header: 'Sort No' },
-        { key: 'loomCount',     header: 'Loom Count' },
-        { key: 'reedSpace',     header: 'Reed Space' },
-        { key: 'avgRpm',        header: 'Avg RPM' },
-        { key: 'avgEfficiency', header: 'Avg Efficiency' },
-      ],
-      filename: `ppc-avg-reed-space-${fromDate}`,
-      sheetName: 'Avg Reed Space (PPC)',
-    });
-
-  const handlePrint = () =>
-    handlePrintReport({
-      title:     'Avg Reed Space % (PPC)',
-      dateLabel: fromDate === toDate ? fromDate : `${fromDate} – ${toDate}`,
-    });
-
-  // ── Chart view ─────────────────────────────────────────────────────────────
-
-  const chartView = chartData.length > 0 ? (
-    <div className="h-[340px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={chartData}
-            cx="50%"
-            cy="45%"
-            innerRadius={60}
-            outerRadius={100}
-            paddingAngle={5}
-            dataKey="value"
-            label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(1)}%`}
-          >
-            {chartData.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={entry.color} />
-            ))}
-          </Pie>
-          <Tooltip
-            formatter={(v: number) => [`${v.toFixed(1)}%`, 'Percentage']}
-            contentStyle={{
-              background: 'hsl(var(--card))',
-              border: '1px solid hsl(var(--border))',
-              borderRadius: '8px',
-              fontSize: '12px',
-            }}
-          />
-          <Legend verticalAlign="bottom" height={36}/>
-        </PieChart>
-      </ResponsiveContainer>
-    </div>
-  ) : null;
-
-  // ── Table view ─────────────────────────────────────────────────────────────
-
-  const tableView = (
-    <DataTable
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      data={data as any}
-      columns={COLUMNS as any}
-      keyField="sortNo"
-    />
-  );
-
-  // ── Render ─────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    fetchData();
+  }, []);
 
   return (
-    <ReportContainer
-      title="Avg Reed Space % (PPC)"
-      description="Reed space percentage analysis from PPC"
-      onExport={data.length > 0 ? handleExport : undefined}
-      onPrint={data.length > 0 ? handlePrint : undefined}
-      chartView={chartView}
-      tableView={tableView}
-    >
-      {/* Filters */}
-      <div className="mb-4 print:hidden">
-        <ReportFilterBar
-          filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
-          showDate={true}
-          date={date}
-          onDateChange={setDate}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-          showShift={false}
-          onRefresh={fetchData}
-          loading={loading}
-        />
-      </div>
+    <ReportContainer title="Avg Reed Space Report" description="">
+      <div className="space-y-6">
+        <GlassCard className="rounded-2xl border border-slate-200/80 bg-white px-6 py-5 shadow-[0_6px_20px_rgba(59,130,246,0.08)]">
+          <h2 className="text-[18px] font-semibold text-slate-800">Avg Reed Space Report</h2>
+          <div className="mt-3 border-t border-slate-200" />
 
-      {/* Summary Cards */}
-      {!loading && !error && percentages && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          <StatCard
-            label="< 65"
-            value={fmt(percentages.lessThan65, 1)}
-            colorClass="text-red-500"
-          />
-          <StatCard
-            label="65 - 67"
-            value={fmt(percentages.from65to67, 1)}
-            colorClass="text-amber-500"
-          />
-          <StatCard
-            label="67 - 70"
-            value={fmt(percentages.from67to70, 1)}
-            colorClass="text-blue-500"
-          />
-          <StatCard
-            label="> 70"
-            value={fmt(percentages.greaterThan70, 1)}
-            colorClass="text-emerald-500"
-          />
-        </div>
-      )}
+          <div className="mt-5 flex flex-wrap items-center gap-3 text-sm text-slate-700">
+            <div className="flex items-center gap-2">
+              <label htmlFor="avg-reed-space-from" className="whitespace-nowrap">
+                From Date :
+              </label>
+              <Input
+                id="avg-reed-space-from"
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="h-9 w-[140px] border-slate-400 bg-white text-slate-900"
+              />
+            </div>
 
-      {/* Loading */}
-      {loading && (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <span className="ml-3 text-muted-foreground">Loading analysis...</span>
-        </div>
-      )}
+            <div className="flex items-center gap-2">
+              <label htmlFor="avg-reed-space-to" className="whitespace-nowrap">
+                To Date :
+              </label>
+              <Input
+                id="avg-reed-space-to"
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="h-9 w-[140px] border-slate-400 bg-white text-slate-900"
+              />
+            </div>
 
-      {/* Error */}
-      {!loading && error && (
-        <GlassCard className="p-8 text-center border-none shadow-none">
-          <Activity className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-          <p className="text-destructive mb-4">{error}</p>
-          <button
-            onClick={fetchData}
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
-          >
-            Retry
-          </button>
+            <Button onClick={fetchData} disabled={loading} className="h-9 bg-blue-500 px-5 text-white hover:bg-blue-600">
+              <Search className="mr-2 h-4 w-4" />
+              Show Report
+            </Button>
+
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleReset}
+              disabled={loading}
+              className="h-9 bg-slate-500 px-5 text-white hover:bg-slate-600"
+            >
+              <RotateCcw className="mr-2 h-4 w-4" />
+              Reset
+            </Button>
+          </div>
         </GlassCard>
-      )}
 
-      {/* Empty */}
-      {!loading && !error && data.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-          <Percent className="h-12 w-12 mb-4 opacity-40" />
-          <p className="text-sm">No analysis data for the selected date range.</p>
-        </div>
-      )}
+        {loading && (
+          <div className="flex items-center justify-center py-20">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <span className="ml-3 text-muted-foreground">Loading average reed space report...</span>
+          </div>
+        )}
+
+        {!loading && error && (
+          <GlassCard className="p-8 text-center border-none shadow-none">
+            <Activity className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
+            <p className="mb-4 text-destructive">{error}</p>
+            <Button onClick={fetchData}>Retry</Button>
+          </GlassCard>
+        )}
+
+        {!loading && !error && percentages && (
+          <GlassCard className="rounded-2xl border border-slate-200/80 bg-white px-4 py-4 shadow-[0_6px_20px_rgba(59,130,246,0.08)]">
+            <div className="px-2">
+              <h3 className="text-[18px] font-semibold text-slate-800">Avg Reed Space Report</h3>
+              <div className="mt-3 border-t border-slate-200" />
+            </div>
+
+            <div className="mt-4 overflow-x-auto px-2">
+              <table className="w-full min-w-[760px] border-collapse">
+                <thead>
+                  <tr>
+                    <th className="border border-slate-600 bg-[#23272b] px-4 py-2 text-center text-sm font-semibold text-white">&lt; 65</th>
+                    <th className="border border-slate-600 bg-[#23272b] px-4 py-2 text-center text-sm font-semibold text-white">&gt; 65 To &lt; 67</th>
+                    <th className="border border-slate-600 bg-[#23272b] px-4 py-2 text-center text-sm font-semibold text-white">&gt; 67 To &lt; 75</th>
+                    <th className="border border-slate-600 bg-[#23272b] px-4 py-2 text-center text-sm font-semibold text-white">&gt; 75</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="bg-white">
+                    <td className="border border-slate-300 px-4 py-3 text-center text-[15px] font-bold text-slate-900">
+                      {formatPercent(percentages.lessThan65)}
+                    </td>
+                    <td className="border border-slate-300 px-4 py-3 text-center text-[15px] font-bold text-slate-900">
+                      {formatPercent(percentages.from65to67)}
+                    </td>
+                    <td className="border border-slate-300 px-4 py-3 text-center text-[15px] font-bold text-slate-900">
+                      {formatPercent(percentages.from67to75)}
+                    </td>
+                    <td className="border border-slate-300 px-4 py-3 text-center text-[15px] font-bold text-slate-900">
+                      {formatPercent(percentages.greaterThanOrEqual75)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="px-2 pb-1 pt-3 text-sm text-slate-500">
+              <span className="font-medium text-slate-700">{headingDate ? formatDisplayDate(fromDate) : ''}</span>
+              <span className="ml-3">
+                Showing <span className="font-semibold text-slate-900">{data.length}</span> grouped sort records
+              </span>
+            </div>
+          </GlassCard>
+        )}
+      </div>
     </ReportContainer>
   );
 }
