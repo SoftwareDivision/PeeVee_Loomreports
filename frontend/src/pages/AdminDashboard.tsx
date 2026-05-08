@@ -7,11 +7,9 @@
  */
 
 import { useState, useEffect } from "react";
-import {
-  PieChart, Pie, Cell, Tooltip,
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer,
-} from "recharts";
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import { Wallet, Users, Binoculars } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import * as adminService from "@/services/adminDashboardService";
@@ -48,23 +46,29 @@ function StatWidget({
   isLoading: boolean;
 }) {
   return (
-    <Card>
-      <CardContent className="pt-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm text-muted-foreground mb-1">{label}</p>
-            {isLoading ? (
-              <Skeleton className="h-8 w-20" />
-            ) : (
-              <h4 className="text-2xl font-bold">{value}</h4>
-            )}
+    <motion.div
+      whileHover={{ y: -5 }}
+      transition={{ type: "spring", stiffness: 300 }}
+    >
+      <Card className="border-none shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-all duration-300 overflow-hidden relative group">
+        <div className={`absolute top-0 right-0 w-24 h-24 -mr-8 -mt-8 rounded-full opacity-[0.03] transition-transform duration-500 group-hover:scale-110 ${colorClass.split(' ')[0]}`} />
+        <CardContent className="pt-6 pb-6">
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-slate-500 uppercase tracking-wider">{label}</p>
+              {isLoading ? (
+                <Skeleton className="h-9 w-24" />
+              ) : (
+                <h4 className="text-3xl font-bold text-slate-900 tracking-tight">{value}</h4>
+              )}
+            </div>
+            <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-sm ${colorClass}`}>
+              {icon}
+            </div>
           </div>
-          <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${colorClass}`}>
-            {icon}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }
 
@@ -82,95 +86,102 @@ function DonutCard({
   const total = data.reduce((sum, item) => sum + item.value, 0);
 
   return (
-    <Card className="h-full overflow-hidden border-slate-200/80 shadow-[0_14px_40px_rgba(15,23,42,0.06)]">
-      <CardHeader className="pb-2">
-        <div className="flex items-start justify-between gap-3">
+    <Card className="h-full border-none shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
+      <CardHeader className="pb-4 border-b border-slate-50">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <CardTitle className="text-base">{title}</CardTitle>
-            <p className="mt-1 text-xs text-slate-500">Live PPC composition</p>
+            <CardTitle className="text-lg font-bold text-slate-800">{title}</CardTitle>
+            <p className="text-xs text-slate-400 font-medium">Real-time Metrics</p>
           </div>
-          <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700">
+          <div className="rounded-xl bg-slate-100/80 px-3 py-1.5 text-xs font-bold text-slate-600 shadow-sm">
             Total {formatChartValue(total)}
           </div>
         </div>
       </CardHeader>
-      <CardContent className="pt-2">
+      <CardContent className="pt-6">
         {isLoading ? (
-          <div className="flex items-center justify-center h-[220px]">
-            <Skeleton className="h-40 w-40 rounded-full" />
+          <div className="flex flex-col items-center justify-center h-[300px] space-y-4">
+            <Skeleton className="h-48 w-48 rounded-full" />
+            <Skeleton className="h-4 w-3/4" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 items-center gap-3 xl:grid-cols-[1.05fr_0.95fr]">
-            <div className="relative h-[220px]">
+          <div className="space-y-6">
+            <div className="relative h-[240px] flex items-center justify-center">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <defs>
-                    <filter id={`donut-shadow-${title.replace(/\s+/g, "-")}`} x="-20%" y="-20%" width="140%" height="140%">
-                      <feDropShadow dx="0" dy="10" stdDeviation="10" floodColor="#0f172a" floodOpacity="0.10" />
-                    </filter>
-                  </defs>
                   <Pie
                     data={data}
                     cx="50%"
                     cy="50%"
-                    innerRadius={58}
-                    outerRadius={86}
+                    innerRadius={70}
+                    outerRadius={100}
                     dataKey="value"
-                    paddingAngle={2}
-                    stroke="#ffffff"
-                    strokeWidth={5}
+                    paddingAngle={4}
+                    stroke="none"
                     isAnimationActive
-                    filter={`url(#donut-shadow-${title.replace(/\s+/g, "-")})`}
                   >
                     {data.map((_, i) => (
-                      <Cell key={i} fill={colors[i % colors.length]} />
+                      <Cell key={i} fill={colors[i % colors.length]} className="outline-none" />
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(value: number) => formatChartValue(Number(value))}
                     contentStyle={{
-                      borderRadius: "14px",
-                      border: "1px solid #e2e8f0",
-                      boxShadow: "0 14px 30px rgba(15, 23, 42, 0.10)",
+                      borderRadius: "16px",
+                      border: "none",
+                      boxShadow: "0 10px 25px rgba(0,0,0,0.1)",
+                      padding: "10px 14px"
                     }}
+                    itemStyle={{ fontWeight: 600 }}
                   />
                 </PieChart>
               </ResponsiveContainer>
 
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="flex h-[88px] w-[88px] flex-col items-center justify-center rounded-full border border-slate-200/80 bg-white/95 shadow-[0_10px_30px_rgba(15,23,42,0.08)] backdrop-blur">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Total</span>
-                  <span className="mt-1 text-lg font-bold text-slate-900">{formatChartValue(total)}</span>
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <div className="text-center">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Total</p>
+                  <p className="text-2xl font-black text-slate-800 tracking-tight">{formatChartValue(total)}</p>
                 </div>
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:grid-cols-1">
               {data.map((item, index) => {
                 const percentage = total > 0 ? (item.value / total) * 100 : 0;
+                const color = colors[index % colors.length];
 
                 return (
-                  <div
+                  <motion.div
                     key={item.name}
-                    className="rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]"
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                    className="group rounded-2xl border border-slate-100 bg-white p-3 hover:border-slate-200 hover:shadow-md transition-all duration-300"
                   >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="h-3 w-3 shrink-0 rounded-full ring-4 ring-white"
-                          style={{ backgroundColor: colors[index % colors.length] }}
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div 
+                          className="h-3 w-3 rounded-full shadow-[0_0_8px_rgba(0,0,0,0.1)]"
+                          style={{ backgroundColor: color }}
                         />
-                        <span className="truncate text-sm font-medium text-slate-700">{item.name}</span>
+                        <span className="truncate text-xs font-bold text-slate-600 uppercase tracking-tight">{item.name}</span>
                       </div>
-                      <span className="shrink-0 text-sm font-bold text-slate-900">
+                      <span className="text-sm font-black text-slate-800">
                         {formatChartValue(item.value)}
                       </span>
                     </div>
-                    <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-                      <span>{percentage.toFixed(1)}% share</span>
-                      <span>{title.replace("AVG ", "")}</span>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <motion.div 
+                          initial={{ width: 0 }}
+                          animate={{ width: `${percentage}%` }}
+                          transition={{ duration: 1, ease: "easeOut" }}
+                          className="h-full rounded-full"
+                          style={{ backgroundColor: color }}
+                        />
+                      </div>
+                      <span className="text-[10px] font-bold text-slate-400 w-8 text-right">{percentage.toFixed(0)}%</span>
                     </div>
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>
@@ -298,64 +309,61 @@ export default function AdminDashboard() {
       </div>
 
       {/* ── Row 1: Top 3 stat widgets ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <StatWidget
           label="Advices"
           value={stats.advices}
-          icon={<Wallet className="w-5 h-5" />}
-          colorClass="bg-green-100 text-green-600"
+          icon={<Wallet className="w-6 h-6" />}
+          colorClass="bg-emerald-50 text-emerald-600 border-emerald-100"
           isLoading={isLoading}
         />
         <StatWidget
           label="Yarn Requirements"
           value={stats.yarnReqNo}
-          icon={<Users className="w-5 h-5" />}
-          colorClass="bg-yellow-100 text-yellow-600"
+          icon={<Users className="w-6 h-6" />}
+          colorClass="bg-amber-50 text-amber-600 border-amber-100"
           isLoading={isLoading}
         />
         <StatWidget
           label="Warp Program"
           value={stats.warpNo}
-          icon={<Binoculars className="w-5 h-5" />}
-          colorClass="bg-red-100 text-red-600"
+          icon={<Binoculars className="w-6 h-6" />}
+          colorClass="bg-rose-50 text-rose-600 border-rose-100"
           isLoading={isLoading}
         />
       </div>
 
       {/* ── Row 2: 3 Donut charts ── */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <DonutCard title="AVG GLM"   data={glmData}   colors={C_GLM}   isLoading={isLoading} />
         <DonutCard title="AVG GSM"   data={gsmData}   colors={C_GSM}   isLoading={isLoading} />
         <DonutCard title="AVG Count" data={countData} colors={C_COUNT} isLoading={isLoading} />
       </div>
 
       {/* ── Row 3: AVG Reed Space Percentage table ── */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">AVG Reed Space Percentage</CardTitle>
+      <Card className="border-none shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
+        <CardHeader className="pb-4 border-b border-slate-50 bg-slate-50/50">
+          <CardTitle className="text-base font-bold text-slate-800">AVG Reed Space Percentage</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           {isLoading ? (
-            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-24 w-full rounded-2xl" />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-center text-sm border border-border rounded-lg overflow-hidden">
+            <div className="overflow-x-auto rounded-2xl border border-slate-100">
+              <table className="w-full text-center text-sm">
                 <thead>
-                  <tr
-                    className="text-white"
-                    style={{ backgroundColor: "rgba(0, 143, 251, 0.85)" }}
-                  >
+                  <tr className="bg-slate-900 text-white">
                     {(reedSpace ?? []).map((r) => (
-                      <th key={r.range} className="px-6 py-3 font-medium">
+                      <th key={r.range} className="px-6 py-4 font-bold text-xs uppercase tracking-widest">
                         {r.range}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody>
-                  <tr className="border-t">
+                <tbody className="divide-y divide-slate-50">
+                  <tr className="bg-white hover:bg-slate-50 transition-colors">
                     {(reedSpace ?? []).map((r) => (
-                      <td key={r.range} className="px-6 py-4 font-bold">
+                      <td key={r.range} className="px-6 py-6 font-black text-lg text-slate-800">
                         {r.pct.toFixed(2)}%
                       </td>
                     ))}
@@ -367,15 +375,16 @@ export default function AdminDashboard() {
         </CardContent>
       </Card>
 
-      {/* ── Row 4: Daily Report + Yarn Requirement ── */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
 
+      {/* ── Row 4: Daily Report & Yarn Requirement ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        
         {/* Daily Report */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Daily Report</CardTitle>
+        <Card className="border-none shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col h-[520px]">
+          <CardHeader className="pb-4 border-b border-slate-50 bg-slate-50/50">
+            <CardTitle className="text-base font-bold text-slate-800">Daily Report Summary</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-6 flex-1 overflow-y-auto custom-scrollbar">
             {isLoading ? (
               <div className="space-y-4">
                 {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-6 w-full" />)}
@@ -384,23 +393,15 @@ export default function AdminDashboard() {
               <div className="text-sm space-y-0">
                 {(dailyReport ?? []).map((row, i) => {
                   if (!row) return null;
-                  
-                  if ("divider" in row) {
-                    return <hr key={i} className="my-2 border-border/30" />;
-                  }
+                  if ("divider" in row) return <hr key={i} className="my-2 border-border/30" />;
 
-                  // At this point, row must be the data row type
                   const dataRow = row as { label: string; value: string | number; label2?: string; value2?: string | number };
 
-                  // Handle single field rows (like Running Export Looms)
                   if (!dataRow.label2) {
                     return (
-                      <div
-                        key={i}
-                        className="grid grid-cols-4 py-2 border-b border-border/30 last:border-0"
-                      >
-                        <div className="col-span-1 text-sm text-muted-foreground">{dataRow.label}</div>
-                        <div className="col-span-3 text-sm font-normal text-foreground">{dataRow.value ?? "-"}</div>
+                      <div key={i} className="grid grid-cols-4 py-2 border-b border-border/30 last:border-0">
+                        <div className="col-span-1 text-xs font-bold text-slate-400 uppercase tracking-tight">{dataRow.label}</div>
+                        <div className="col-span-3 text-sm font-black text-slate-800">{dataRow.value ?? "-"}</div>
                       </div>
                     );
                   }
@@ -408,12 +409,12 @@ export default function AdminDashboard() {
                   return (
                     <div
                       key={i}
-                      className="grid grid-cols-4 gap-x-2 py-2 border-b border-border/30 last:border-0"
+                      className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-3 border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors px-2 rounded-lg"
                     >
-                      <div className="col-span-1 text-sm text-muted-foreground">{dataRow.label}</div>
-                      <div className="col-span-1 text-sm font-normal text-foreground">{dataRow.value ?? "-"}</div>
-                      <div className="col-span-1 text-sm text-muted-foreground">{dataRow.label2}</div>
-                      <div className="col-span-1 text-sm font-normal text-foreground">{dataRow.value2 ?? "-"}</div>
+                      <div className="text-xs font-bold text-slate-400 uppercase tracking-tight">{dataRow.label}</div>
+                      <div className="text-sm font-black text-slate-800">{dataRow.value ?? "-"}</div>
+                      <div className="text-xs font-bold text-slate-400 uppercase tracking-tight">{dataRow.label2}</div>
+                      <div className="text-sm font-black text-slate-800">{dataRow.value2 ?? "-"}</div>
                     </div>
                   );
                 })}
@@ -423,44 +424,43 @@ export default function AdminDashboard() {
         </Card>
 
         {/* Yarn Requirement */}
-        <Card className="flex flex-col">
-          <CardHeader className="pb-2 border-b">
-            <CardTitle className="text-base">Yarn Requirement</CardTitle>
+        <Card className="border-none shadow-[0_8px_30px_rgb(0,0_0,0.04)] overflow-hidden flex flex-col h-[520px]">
+          <CardHeader className="pb-4 border-b border-slate-50 bg-slate-50/50">
+            <CardTitle className="text-base font-bold text-slate-800">Yarn Requirement</CardTitle>
           </CardHeader>
-
-          {/* Alternating info/warning cards */}
-          <CardContent
-            className="pt-4 flex-1 overflow-y-auto space-y-3"
-            style={{ maxHeight: 280 }}
-          >
+          <CardContent className="pt-4 flex-1 overflow-y-auto space-y-3 custom-scrollbar">
             {isLoading ? (
               [1, 2, 3].map(i => <Skeleton key={i} className="h-16 w-full" />)
             ) : (
               (yarnReqList ?? []).map((item, i) => (
-                <div
+                <motion.div
                   key={i}
-                  className="flex items-center gap-4 rounded-xl px-4 py-3 border text-sm text-white"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.1 }}
+                  className="flex items-center gap-4 rounded-xl px-4 py-3 border text-sm text-white shadow-sm"
                   style={{ backgroundColor: i % 2 === 0 ? "#00BCD4" : "#FEB019" }}
                 >
                   <div className="flex-1">
-                    <p className="text-xs opacity-80">Yarn Count</p>
-                    <p className="font-semibold">{item?.count}</p>
+                    <p className="text-[10px] uppercase font-bold opacity-80">Yarn Count</p>
+                    <p className="font-black text-base">{item?.count}</p>
                   </div>
                   <div className="flex-1">
-                    <p className="text-xs opacity-80">Warp Material</p>
-                    <p className="font-semibold">{item?.material}</p>
+                    <p className="text-[10px] uppercase font-bold opacity-80">Warp Material</p>
+                    <p className="font-black truncate">{item?.material}</p>
                   </div>
-                  <div className="flex-1 text-right">
-                    <p className="text-xs opacity-80">Yarn Requirement</p>
-                    <p className="font-semibold">{item?.qty}</p>
+                  <div className="text-right">
+                    <p className="text-[10px] uppercase font-bold opacity-80">Req.</p>
+                    <p className="font-black text-base">{item?.qty}</p>
                   </div>
-                </div>
+                </motion.div>
               ))
             )}
+            {(!yarnReqList || yarnReqList.length === 0) && !isLoading && (
+              <div className="text-center py-10 text-slate-400 italic">No yarn requirements</div>
+            )}
           </CardContent>
-
         </Card>
-
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Factory,
   Activity,
@@ -91,20 +91,30 @@ function StatCard({
   title: string; value: string; subtitle?: string; icon: any; color: string; delay: number;
 }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay }}>
-      <GlassCard className="p-5 relative overflow-hidden group hover:shadow-lg transition-all duration-300">
-        <div className={`absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity ${color}`}>
-          <Icon className="w-20 h-20 transform rotate-12" />
-        </div>
-        <div className="relative z-10">
-          <div className="flex justify-between items-start mb-3">
-            <div className={`p-2.5 rounded-xl bg-background/50 backdrop-blur-sm ${color}`}>
-              <Icon className="w-5 h-5" />
+    <motion.div 
+      initial={{ opacity: 0, y: 20 }} 
+      animate={{ opacity: 1, y: 0 }} 
+      transition={{ duration: 0.5, delay }}
+      whileHover={{ y: -5 }}
+    >
+      <GlassCard className="p-6 relative overflow-hidden group hover:shadow-xl transition-all duration-300 border-none bg-white/70 backdrop-blur-md shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+        <div className={`absolute -top-4 -right-4 w-24 h-24 rounded-full opacity-[0.03] group-hover:opacity-[0.06] transition-opacity duration-500 ${color.replace('text-', 'bg-')}`} />
+        <div className="relative z-10 flex flex-col h-full">
+          <div className="flex items-center justify-between mb-4">
+            <div className={`p-3 rounded-2xl bg-white shadow-sm ${color}`}>
+              <Icon className="w-6 h-6" />
             </div>
+            {subtitle && (
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-2 py-1 rounded-md">
+                Live
+              </span>
+            )}
           </div>
-          <div className="text-xs font-medium text-primary/70 uppercase tracking-wider mb-1">{title}</div>
-          <div className="text-xl font-bold">{value}</div>
-          {subtitle && <div className="text-xs text-muted-foreground mt-1">{subtitle}</div>}
+          <div>
+            <div className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">{title}</div>
+            <div className="text-3xl font-black text-slate-900 tracking-tight">{value}</div>
+            {subtitle && <div className="text-[11px] text-slate-400 mt-2 font-medium line-clamp-1">{subtitle}</div>}
+          </div>
         </div>
       </GlassCard>
     </motion.div>
@@ -123,54 +133,66 @@ function SummaryTable({
   const [open, setOpen] = useState(true);
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay }}>
-      <GlassCard className="overflow-hidden">
+      <GlassCard className="overflow-hidden border-none shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white/80">
         <button
           onClick={() => setOpen(o => !o)}
-          className="w-full flex items-center justify-between px-5 py-4 hover:bg-muted/10 transition-colors"
+          className="w-full flex items-center justify-between px-6 py-5 hover:bg-slate-50 transition-colors border-b border-slate-50"
         >
-          <h3 className="text-sm font-semibold text-foreground uppercase tracking-wide">{title}</h3>
-          {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+          <h3 className="text-sm font-bold text-slate-800 uppercase tracking-widest">{title}</h3>
+          <div className="p-1.5 rounded-full bg-slate-100/50">
+            {open ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
+          </div>
         </button>
-        {open && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-muted/30 border-t border-b border-border">
-                  {columns.map(col => (
-                    <th
-                      key={col.key}
-                      className={`px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground ${col.align === 'right' ? 'text-right' : 'text-left'}`}
-                    >
-                      {col.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={columns.length} className="text-center py-8 text-muted-foreground text-xs">
-                      No data for selected period.
-                    </td>
-                  </tr>
-                ) : (
-                  rows.map((row, i) => (
-                    <tr key={i} className="border-b border-border/40 hover:bg-muted/10 transition-colors">
+        <AnimatePresence>
+          {open && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="overflow-hidden"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-slate-50/50">
                       {columns.map(col => (
-                        <td
+                        <th
                           key={col.key}
-                          className={`px-4 py-2.5 ${col.align === 'right' ? 'text-right font-medium' : ''}`}
+                          className={`px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-slate-400 ${col.align === 'right' ? 'text-right' : 'text-left'}`}
                         >
-                          {row[col.key]}
-                        </td>
+                          {col.label}
+                        </th>
                       ))}
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {rows.length === 0 ? (
+                      <tr>
+                        <td colSpan={columns.length} className="text-center py-12 text-slate-400 text-xs font-medium italic">
+                          No data for selected period.
+                        </td>
+                      </tr>
+                    ) : (
+                      rows.map((row, i) => (
+                        <tr key={i} className="hover:bg-slate-50/50 transition-colors">
+                          {columns.map(col => (
+                            <td
+                              key={col.key}
+                              className={`px-6 py-4 text-slate-700 ${col.align === 'right' ? 'text-right font-bold' : 'font-medium'}`}
+                            >
+                              {row[col.key]}
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </GlassCard>
     </motion.div>
   );
@@ -331,11 +353,11 @@ export default function Dashboard() {
       </div>
 
       {/* ── Row 1: Existing KPI Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Period Output"
           value={`${(stats.todayProduction ?? 0).toLocaleString()} m`}
-          subtitle={`Total production for ${getPeriodLabel()}`}
+          subtitle={`Production: ${getPeriodLabel()}`}
           icon={Factory}
           color="text-emerald-500"
           delay={0.1}
@@ -343,7 +365,7 @@ export default function Dashboard() {
         <StatCard
           title="Avg. Efficiency"
           value={`${(stats.todayEfficiency ?? 0).toFixed(2)}%`}
-          subtitle={`Across all ${stats.activeLooms} active looms`}
+          subtitle={`Performance Overview`}
           icon={Activity}
           color="text-blue-500"
           delay={0.2}
@@ -351,7 +373,7 @@ export default function Dashboard() {
         <StatCard
           title="Active Looms"
           value={`${stats.activeLooms ?? 0}`}
-          subtitle="Looms with production entries"
+          subtitle="Operational Capacity"
           icon={TrendingUp}
           color="text-indigo-500"
           delay={0.3}
@@ -359,19 +381,19 @@ export default function Dashboard() {
         <StatCard
           title="Total Detention"
           value={`${(stats.totalDetention ?? 0).toFixed(1)} hrs`}
-          subtitle="Cumulative stoppage time"
+          subtitle="Stoppage Monitoring"
           icon={Clock}
           color="text-amber-500"
           delay={0.4}
         />
       </div>
 
-      {/* ── Row 2: New KPI Cards — GLM / GSM / Count / EPI / PPI ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      {/* ── Row 2: New KPI Cards ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6">
         <StatCard
           title="Avg GLM"
           value={externalLoading ? '…' : avgGLM.toFixed(2)}
-          subtitle="Grams per Linear Meter"
+          subtitle="Linear Metric"
           icon={Leaf}
           color="text-teal-500"
           delay={0.5}
@@ -379,7 +401,7 @@ export default function Dashboard() {
         <StatCard
           title="Avg GSM"
           value={externalLoading ? '…' : avgGSM.toFixed(2)}
-          subtitle="Grams per Sq. Meter"
+          subtitle="Surface Metric"
           icon={Scale}
           color="text-green-500"
           delay={0.55}
@@ -387,7 +409,7 @@ export default function Dashboard() {
         <StatCard
           title="Avg Count"
           value={externalLoading ? '…' : avgCount.toFixed(2)}
-          subtitle="Average yarn count"
+          subtitle="Yarn Density"
           icon={Calculator}
           color="text-lime-500"
           delay={0.6}
@@ -395,7 +417,7 @@ export default function Dashboard() {
         <StatCard
           title="Avg EPI"
           value={`${(stats.avgEPI ?? 0).toFixed(1)}`}
-          subtitle="Ends per inch"
+          subtitle="Warp Density"
           icon={Ruler}
           color="text-cyan-500"
           delay={0.65}
@@ -403,7 +425,7 @@ export default function Dashboard() {
         <StatCard
           title="Avg PPI"
           value={`${(stats.avgPPI ?? 0).toFixed(1)}`}
-          subtitle="Picks per inch"
+          subtitle="Weft Density"
           icon={Layers}
           color="text-violet-500"
           delay={0.7}

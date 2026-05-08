@@ -2670,7 +2670,7 @@ namespace PeeVee.API.Controllers
                     foreach (var g in loomToDetails)
                     {
                         var first = g.First();
-                        var groupedLoomNos = g.OrderBy(x => x.Loom.LoomNo).Select(x => x.Loom.LoomNo).ToList();
+                        var groupedLoomNos = g.OrderBy(x => x!.Loom.LoomNo).Select(x => x!.Loom.LoomNo).ToList();
                         
                         result.Data.Add(new CountLoomDetailDto
                         {
@@ -2682,7 +2682,7 @@ namespace PeeVee.API.Controllers
                             Value3 = string.Join(", ", groupedLoomNos),
                             Value3Label = "Loom Nos",
                             // Use frontend-expected casing if needed or consistent camelCase
-                            WeftMaterial = first.Material,
+                            WeftMaterial = first!.Material,
                             WeftYarnType = first.YarnType,
                             WeftBlend = first.Blend
                         });

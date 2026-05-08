@@ -10,7 +10,7 @@ namespace PeeVee.API.Models.PPC
         public string? loom { get; set; }
         public double? rpm { get; set; }
         public double? efficiency { get; set; }
-        public DateOnly? productiondate { get; set; }
+        public DateTime? productiondate { get; set; }
         public string? shift { get; set; }
     }
 
@@ -18,7 +18,7 @@ namespace PeeVee.API.Models.PPC
     public class PpcDailyReport
     {
         public int      id               { get; set; }
-        public DateOnly? ddate           { get; set; }
+        public DateTime? ddate           { get; set; }
         public string?  avgepi          { get; set; }
         public string?  uptodateepi     { get; set; }
         public string?  avgppi          { get; set; }
@@ -39,7 +39,7 @@ namespace PeeVee.API.Models.PPC
         public string?  flrloom         { get; set; }
         public string?  jrlloom         { get; set; }
         public string?  njrloom         { get; set; }
-        public DateOnly? gendate        { get; set; }
+        public DateTime? gendate        { get; set; }
         public string?  rel             { get; set; }
     }
 
@@ -96,7 +96,7 @@ namespace PeeVee.API.Models.PPC
     {
         public int id { get; set; }
         public string? adviceno { get; set; }
-        public DateOnly? advicedate { get; set; }
+        public DateTime? advicedate { get; set; }
         public string? advicetype { get; set; }
         public string? sortno { get; set; }
         public string? customer_name { get; set; }
@@ -128,7 +128,7 @@ namespace PeeVee.API.Models.PPC
     {
         public int id { get; set; }
         public string? orderno { get; set; }
-        public DateOnly? orderdate { get; set; }
+        public DateTime? orderdate { get; set; }
         public string? partyname { get; set; }
         public string? sortno { get; set; }
         public string? quality { get; set; }
@@ -158,7 +158,7 @@ namespace PeeVee.API.Models.PPC
     {
         public int id { get; set; }
         public string? orderno { get; set; }
-        public DateOnly? orderdate { get; set; }
+        public DateTime? orderdate { get; set; }
         public string? partyname { get; set; }
         public string? sortno { get; set; }
         public string? orderqty { get; set; }
@@ -168,7 +168,7 @@ namespace PeeVee.API.Models.PPC
         public string? month { get; set; }
         public string? quarter { get; set; }
         public string? genyear { get; set; }
-        public string? mfgdt { get; set; }
+        public DateTime? mfgdt { get; set; }
         public string? mfgtime { get; set; }
     }
 
@@ -176,7 +176,7 @@ namespace PeeVee.API.Models.PPC
     public class PpcLoomProduction
     {
         public int id { get; set; }
-        public DateOnly? productiondate { get; set; }
+        public DateTime? productiondate { get; set; }
         public string? sort { get; set; }
         public string? loom { get; set; }
         public string? beam { get; set; }
@@ -186,7 +186,7 @@ namespace PeeVee.API.Models.PPC
         public string? month { get; set; }
         public string? quarter { get; set; }
         public string? genyear { get; set; }
-        public string? mfgdt { get; set; }
+        public DateTime? mfgdt { get; set; }
         public string? mfgtime { get; set; }
     }
 
@@ -195,7 +195,7 @@ namespace PeeVee.API.Models.PPC
     {
         public int id { get; set; }
         public string? adviceno { get; set; }
-        public DateOnly? advicedate { get; set; }
+        public DateTime? advicedate { get; set; }
         public string? advicetype { get; set; }
         public string? sortno { get; set; }
         public string? customer_name { get; set; }
@@ -226,7 +226,7 @@ namespace PeeVee.API.Models.PPC
     {
         public int id { get; set; }
         public string? adviceno { get; set; }
-        public DateOnly? advicedate { get; set; }
+        public DateTime? advicedate { get; set; }
         public string? advicetype { get; set; }
         public string? sortno { get; set; }
         public string? customer_name { get; set; }

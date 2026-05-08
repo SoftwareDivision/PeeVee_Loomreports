@@ -367,10 +367,10 @@ export function ReportFilterBar({
       {/* ── Filter Mode Selector ── */}
       {onFilterModeChange && (
         <Select value={filterMode} onValueChange={(v) => onFilterModeChange(v as FilterMode)}>
-          <SelectTrigger className="w-[130px] h-9">
+          <SelectTrigger className="w-full sm:w-[130px] h-10 border-none shadow-[0_4px_15px_rgb(0,0,0,0.03)] bg-white/70 backdrop-blur-sm rounded-xl">
             <SelectValue placeholder="Mode" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="rounded-xl border-none shadow-xl">
             <SelectItem value="current">Current</SelectItem>
             <SelectItem value="month">Monthwise</SelectItem>
             <SelectItem value="custom">Customize</SelectItem>
@@ -382,51 +382,52 @@ export function ReportFilterBar({
       {showDate && (
         <div className="flex items-center gap-2">
 
-          {/* CURRENT mode — native date input (supports direct typing) */}
+          {/* CURRENT mode — native date input */}
           {filterMode === 'current' && date && onDateChange && (
-            <div className="flex items-center gap-2 bg-card p-1 rounded-md border shadow-sm h-9">
+            <div className="flex items-center gap-2 bg-white/70 backdrop-blur-sm px-3 py-1 rounded-xl border-none shadow-[0_4px_15px_rgb(0,0,0,0.03)] h-10">
+              <CalendarIcon className="h-4 w-4 text-slate-400" />
               <input
                 type="date"
-                className="bg-transparent text-sm border-none focus:ring-0 p-1 outline-none h-full"
+                className="bg-transparent text-sm border-none focus:ring-0 p-1 outline-none h-full font-semibold text-slate-700"
                 value={format(date, 'yyyy-MM-dd')}
                 onChange={(e) => e.target.value && onDateChange(parseInputDate(e.target.value))}
               />
             </div>
           )}
 
-          {/* MONTH mode — click to open MonthYearPicker popover */}
+          {/* MONTH mode — MonthYearPicker */}
           {filterMode === 'month' && date && onDateChange && (
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="h-9 min-w-[160px] justify-between font-normal">
-                  <CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />
+                <Button variant="outline" className="h-10 min-w-[160px] justify-between font-bold border-none shadow-[0_4px_15px_rgb(0,0,0,0.03)] bg-white/70 backdrop-blur-sm rounded-xl text-slate-700 hover:bg-white transition-all">
+                  <CalendarIcon className="mr-2 h-4 w-4 text-slate-400" />
                   <span>{format(date, 'MMMM yyyy')}</span>
-                  <ChevronRight className="ml-2 h-3 w-3 text-muted-foreground" />
+                  <ChevronRight className="ml-2 h-3 w-3 text-slate-400" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
+              <PopoverContent className="w-auto p-0 border-none shadow-2xl rounded-2xl" align="start">
                 <MonthYearPicker value={date} onChange={(d) => onDateChange(d)} />
               </PopoverContent>
             </Popover>
           )}
 
-          {/* CUSTOM mode — range calendar with smart clickable header */}
+          {/* CUSTOM mode — range calendar */}
           {filterMode === 'custom' && onDateRangeChange && (
             <Popover>
               <PopoverTrigger asChild>
                 <Button
                   variant="outline"
                   className={cn(
-                    'w-[270px] justify-start text-left font-normal h-9',
-                    !dateRange && 'text-muted-foreground'
+                    'w-full sm:w-[280px] justify-start text-left font-bold h-10 border-none shadow-[0_4px_15px_rgb(0,0,0,0.03)] bg-white/70 backdrop-blur-sm rounded-xl text-slate-700 hover:bg-white transition-all',
+                    !dateRange && 'text-slate-400'
                   )}
                 >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  <CalendarIcon className="mr-2 h-4 w-4 text-slate-400" />
                   {dateRange?.from ? (
                     dateRange.to ? (
-                      <>
+                      <span className="truncate">
                         {format(dateRange.from, 'dd MMM yyyy')} – {format(dateRange.to, 'dd MMM yyyy')}
-                      </>
+                      </span>
                     ) : (
                       format(dateRange.from, 'dd MMM yyyy')
                     )
@@ -435,7 +436,7 @@ export function ReportFilterBar({
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0 overflow-visible" align="start">
+              <PopoverContent className="w-auto p-0 border-none shadow-2xl rounded-2xl overflow-visible" align="start">
                 <SmartRangeCalendar
                   selected={dateRange}
                   onSelect={onDateRangeChange}
@@ -449,10 +450,10 @@ export function ReportFilterBar({
       {/* ── Shift Selector (Single) ── */}
       {showShift && onShiftChange && !showMultiShift && (
         <Select value={shift || 'All'} onValueChange={onShiftChange}>
-          <SelectTrigger className="w-[100px] h-9">
+          <SelectTrigger className="w-full sm:w-[120px] h-10 border-none shadow-[0_4px_15px_rgb(0,0,0,0.03)] bg-white/70 backdrop-blur-sm rounded-xl font-bold text-slate-700">
             <SelectValue placeholder="Shift" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="rounded-xl border-none shadow-xl">
             <SelectItem value="All">All Shifts</SelectItem>
             <SelectItem value="A">Shift A</SelectItem>
             <SelectItem value="B">Shift B</SelectItem>
@@ -590,7 +591,12 @@ export function ReportFilterBar({
 
       {/* ── Refresh Button ── */}
       {onRefresh && (
-        <Button variant="outline" size="sm" onClick={onRefresh} disabled={loading} className="h-9 ml-auto sm:ml-0">
+        <Button 
+          variant="outline" 
+          onClick={onRefresh} 
+          disabled={loading} 
+          className="h-10 min-w-[110px] ml-auto sm:ml-0 border-none shadow-[0_4px_15px_rgb(0,0,0,0.03)] bg-primary text-primary-foreground hover:bg-primary/90 hover:scale-105 active:scale-95 transition-all rounded-xl font-bold"
+        >
           <RefreshCw className={cn('h-4 w-4 sm:mr-2', loading && 'animate-spin')} />
           <span className="hidden sm:inline">Refresh</span>
         </Button>
