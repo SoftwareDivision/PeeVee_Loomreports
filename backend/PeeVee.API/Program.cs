@@ -10,15 +10,10 @@ builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
-static bool IsAllowedDevOrigin(string? origin)
+static bool IsAllowedOrigin(string? origin, string[]? extraOrigins = null)
 {
-    if (string.IsNullOrWhiteSpace(origin) || !Uri.TryCreate(origin, UriKind.Absolute, out var uri))
-        return false;
-
-    return uri.Scheme is "http" or "https"
-        && (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
-            || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)
-            || uri.Host.Equals("::1", StringComparison.OrdinalIgnoreCase));
+    // Fully permissive: Allow any origin that is not null or whitespace
+    return !string.IsNullOrWhiteSpace(origin);
 }
 
 var configuredUrls = builder.Configuration["Urls"];
@@ -98,13 +93,15 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddDbContext<PeeVee.API.Data.PpcDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("PpcConnection")));
 
-// Add CORS for local frontend development.
+// Add CORS for local frontend development and configured origins.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowLocalDev",
         policy =>
         {
-            policy.SetIsOriginAllowed(IsAllowedDevOrigin)
+            policy.SetIsOriginAllowed(origin => IsAllowedOrigin(origin, allowedOrigins))
                 .AllowAnyMethod()
                 .AllowAnyHeader()
                 .AllowCredentials();
@@ -117,35 +114,35 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-// Ensure both preflight and normal responses carry CORS headers for local dev.
+// Ensure both preflight and normal responses carry CORS headers.
 app.Use(async (context, next) =>
 {
     var origin = context.Request.Headers.Origin.ToString();
-    if (IsAllowedDevOrigin(origin))
+    if (!string.IsNullOrWhiteSpace(origin))
     {
         context.Response.Headers.AccessControlAllowOrigin = origin;
         context.Response.Headers.AccessControlAllowCredentials = "true";
-        context.Response.Headers.AccessControlAllowHeaders = "Content-Type, Authorization, X-Requested-With, X-CSRF-Token";
+        context.Response.Headers.AccessControlAllowHeaders = "Content-Type, Authorization, X-Requested-With, X-CSRF-Token, Accept";
         context.Response.Headers.AccessControlAllowMethods = "GET, POST, PUT, DELETE, OPTIONS, PATCH";
         context.Response.Headers.Vary = "Origin";
+
+        if (context.Request.Method == "OPTIONS")
+        {
+            context.Response.Headers.AccessControlMaxAge = "3600";
+            context.Response.StatusCode = 204; // No Content
+            return;
+        }
 
         context.Response.OnStarting(() =>
         {
             context.Response.Headers.AccessControlAllowOrigin = origin;
             context.Response.Headers.AccessControlAllowCredentials = "true";
-            context.Response.Headers.AccessControlAllowHeaders = "Content-Type, Authorization, X-Requested-With, X-CSRF-Token";
+            context.Response.Headers.AccessControlAllowHeaders = "Content-Type, Authorization, X-Requested-With, X-CSRF-Token, Accept";
             context.Response.Headers.AccessControlAllowMethods = "GET, POST, PUT, DELETE, OPTIONS, PATCH";
-            context.Response.Headers.Vary = "Origin";
             return Task.CompletedTask;
         });
     }
 
-    if (context.Request.Method == "OPTIONS")
-    {
-        context.Response.StatusCode = 204; // No Content
-        return;
-    }
     await next();
 });
 
