@@ -55,7 +55,6 @@ import PlaceholderReport from "./pages/reports/PlaceholderReport";
 // PPC Data Pages
 import PpcReedMasterPage    from "./pages/reports/PpcReedMasterPage";
 import PpcYarnMasterPage    from "./pages/reports/PpcYarnMasterPage";
-import PpcDailyReportPage   from "./pages/reports/PpcDailyReportPage";
 import PpcLoomStatusPage    from "./pages/reports/PpcLoomStatusPage";
 import PpcAvgReedSpacePage from "./pages/reports/PpcAvgReedSpacePage";
 import PpcAdvicesPage from "./pages/reports/PpcAdvicesPage";
@@ -151,7 +150,6 @@ const App = () => (
                 <Route path="/reports/ppc-advices" element={<PpcAdvicesPage />} />
                 <Route path="/reports/ppc-yarn-requirement" element={<PpcYarnRequirementPage />} />
                 <Route path="/reports/ppc-weft-requirement" element={<PpcWeftRequirementPage />} />
-                <Route path="/reports/ppc-daily-report"  element={<PpcDailyReportPage />} />
                 <Route path="/reports/ppc-reed-master"   element={<PpcReedMasterPage />} />
                 <Route path="/reports/ppc-yarn-master"   element={<PpcYarnMasterPage />} />
                 <Route path="/reports/ppc-loom-status"   element={<PpcLoomStatusPage />} />
