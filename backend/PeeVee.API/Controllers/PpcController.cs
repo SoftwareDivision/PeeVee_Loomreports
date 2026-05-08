@@ -513,6 +513,74 @@ namespace PeeVee.API.Controllers
             }
         }
 
+        // ── Loom Status Grouped ──────────────────────────────────────────────
+        [HttpGet("loom-status-grouped")]
+        public IActionResult GetLoomStatusGrouped(
+            [FromQuery] DateOnly? from,
+            [FromQuery] DateOnly? to,
+            [FromQuery] string?   sort,
+            [FromQuery] string?   loom)
+        {
+            try
+            {
+                var fromDate = UtcDateStart(from?.ToDateTime(TimeOnly.MinValue) ?? DateTime.UtcNow);
+                var toDateExclusive = UtcDateEndExclusive(to?.ToDateTime(TimeOnly.MinValue) ?? fromDate);
+
+                var query = _ppc.LoomStatus
+                    .GroupJoin(
+                        _ppc.SortMaster,
+                        ls => ls.sort,
+                        sm => sm.sort_no,
+                        (ls, smGroup) => new { LoomStatus = ls, SortMasterGroup = smGroup }
+                    )
+                    .SelectMany(
+                        x => x.SortMasterGroup.DefaultIfEmpty(),
+                        (x, sm) => new { x.LoomStatus, SortMaster = sm }
+                    )
+                    .Where(x => x.LoomStatus.productiondate != null &&
+                                x.LoomStatus.productiondate.Value >= fromDate &&
+                                x.LoomStatus.productiondate.Value < toDateExclusive);
+
+                if (!string.IsNullOrWhiteSpace(sort))
+                    query = query.Where(x => x.LoomStatus.sort == sort);
+
+                if (!string.IsNullOrWhiteSpace(loom))
+                    query = query.Where(x => x.LoomStatus.loom == loom);
+
+                var groupedData = query
+                    .GroupBy(x => x.LoomStatus.sort)
+                    .Select(g => new
+                    {
+                        SortNo = g.Key,
+                        AllLooms = g.Select(x => x.LoomStatus.loom).Where(l => l != null).Distinct().ToList(),
+                        LoomCount = g.Select(x => x.LoomStatus.loom).Where(l => l != null).Distinct().Count(),
+                        AvgRPM = Math.Round(g.Average(x => x.LoomStatus.rpm ?? 0), 2),
+                        AvgEfficiency = Math.Round(g.Average(x => x.LoomStatus.efficiency ?? 0), 2),
+                        Desc = g.Select(x => x.SortMaster != null
+                            ? x.SortMaster.warp_count_1 + " " + x.SortMaster.warp_yarn_type_1 +
+                              (string.IsNullOrWhiteSpace(x.SortMaster.warp_count_2) ? "" : " + " + x.SortMaster.warp_count_2 + " " + x.SortMaster.warp_yarn_type_2) + " X " +
+                              x.SortMaster.weft_count_1 + " " + x.SortMaster.weft_yarn_type_1 +
+                              (string.IsNullOrWhiteSpace(x.SortMaster.weft_count_2) ? "" : " + " + x.SortMaster.weft_count_2 + " " + x.SortMaster.weft_yarn_type_2) +
+                              (string.IsNullOrWhiteSpace(x.SortMaster.weft_count_3) ? "" : " + " + x.SortMaster.weft_count_3 + " " + x.SortMaster.weft_yarn_type_3) +
+                              " / " + x.SortMaster.reedcount + " X " +
+                              ((string.IsNullOrWhiteSpace(x.SortMaster.picks_inch_1) ? 0 : double.Parse(x.SortMaster.picks_inch_1)) +
+                               (string.IsNullOrWhiteSpace(x.SortMaster.picks_inch_2) ? 0 : double.Parse(x.SortMaster.picks_inch_2)) +
+                               (string.IsNullOrWhiteSpace(x.SortMaster.picks_inch_3) ? 0 : double.Parse(x.SortMaster.picks_inch_3))) +
+                              " , " + x.SortMaster.weave + " " + x.SortMaster.direction
+                            : "No Data"
+                        ).FirstOrDefault()
+                    })
+                    .OrderBy(e => e.SortNo)
+                    .ToList();
+
+                return Ok(groupedData);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Message = ex.Message, Detail = ex.InnerException?.Message });
+            }
+        }
+
         // ── Advices ──────────────────────────────────────────────────────────
         [HttpGet("advices")]
         public IActionResult GetAdvices([FromQuery] string? type)

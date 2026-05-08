@@ -17,13 +17,13 @@ import { api } from '@/lib/api';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 
-interface LoomStatusData {
-  id: number;
-  sort: string;
-  loom: string;
-  rpm: number;
-  efficiency: number;
-  productiondate: string;
+interface LoomStatusGroupedData {
+  sortNo: string;
+  desc: string;
+  allLooms: string[];
+  loomCount: number;
+  avgRPM: number;
+  avgEfficiency: number;
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -38,31 +38,36 @@ const fmtDate = (iso: string) => {
 // ── Table columns ────────────────────────────────────────────────────────────
 
 interface Column {
-  key: keyof LoomStatusData | string;
+  key: keyof LoomStatusGroupedData | string;
   header: string;
   align?: 'left' | 'center' | 'right';
-  render?: (value: unknown, row: LoomStatusData) => React.ReactNode;
+  render?: (value: unknown, row: LoomStatusGroupedData) => React.ReactNode;
 }
 
 const COLUMNS: Column[] = [
+  { key: 'sortNo', header: 'Sort No', align: 'left' },
+  { key: 'desc', header: 'Quality', align: 'left' },
   {
-    key: 'productiondate',
-    header: 'Date',
-    render: (v) => fmtDate(String(v ?? '')),
+    key: 'allLooms',
+    header: 'All Looms',
+    align: 'left',
+    render: (v) => (v as string[])?.join(', '),
   },
-  { key: 'sort',       header: 'Sort No' },
-  { key: 'loom',       header: 'Loom No' },
+  { key: 'loomCount', header: 'Total', align: 'center' },
   {
-    key: 'rpm',
-    header: 'RPM',
-    align: 'right',
-    render: (v) => fmt(Number(v)),
-  },
-  {
-    key: 'efficiency',
-    header: 'Efficiency',
-    align: 'right',
-    render: (v) => `${fmt(Number(v))}%`,
+    key: 'avgRPM',
+    header: 'Avg RPM/Effi',
+    align: 'center',
+    render: (_, row) => (
+      <div className="flex w-full min-w-[120px] max-w-[200px] h-6 rounded overflow-hidden mx-auto">
+        <div className="bg-red-500/80 text-white flex-1 flex items-center justify-center text-xs font-medium border-r border-background/20" title="Avg RPM">
+          {fmt(row.avgRPM, 2)}
+        </div>
+        <div className="bg-green-500/80 text-white flex-1 flex items-center justify-center text-xs font-medium" title="Avg Efficiency">
+          {fmt(row.avgEfficiency, 2)}%
+        </div>
+      </div>
+    ),
   },
 ];
 
@@ -98,7 +103,7 @@ function StatCard({
 export default function PpcLoomStatusPage() {
   const yesterday = subDays(new Date(), 1);
 
-  const [data, setData]               = useState<LoomStatusData[]>([]);
+  const [data, setData]               = useState<LoomStatusGroupedData[]>([]);
   const [loading, setLoading]         = useState(true);
   const [error, setError]             = useState<string | null>(null);
   const [filterMode, setFilterMode]   = useState<FilterMode>('current');
@@ -130,7 +135,7 @@ export default function PpcLoomStatusPage() {
       const params = new URLSearchParams({ from: fromDate, to: toDate });
       if (sortSearch.trim()) params.set('sort', sortSearch.trim());
       if (loomSearch.trim()) params.set('loom', loomSearch.trim());
-      const res  = await api.get(`/api/ppc/loom-status?${params}`);
+      const res  = await api.get(`/api/ppc/loom-status-grouped?${params}`);
       if (!res.ok) throw new Error(`Server error: ${res.status}`);
       const json = await res.json();
       setData(Array.isArray(json) ? json : []);
@@ -149,46 +154,37 @@ export default function PpcLoomStatusPage() {
     let result = data;
     if (sortSearch.trim()) {
       const s = sortSearch.toLowerCase();
-      result = result.filter(r => (r.sort ?? '').toLowerCase().includes(s));
+      result = result.filter(r => (r.sortNo ?? '').toLowerCase().includes(s));
     }
     if (loomSearch.trim()) {
       const l = loomSearch.toLowerCase();
-      result = result.filter(r => (r.loom ?? '').toLowerCase().includes(l));
+      result = result.filter(r => r.allLooms?.some(loom => loom.toLowerCase().includes(l)));
     }
     return result;
   }, [data, sortSearch, loomSearch]);
 
-  const distinctLooms  = useMemo(() =>
-    new Set(filteredData.map(r => r.loom)).size, [filteredData]);
+  const distinctLooms = useMemo(() =>
+    filteredData.reduce((s, r) => s + (r.loomCount ?? 0), 0), [filteredData]);
 
   const avgRpm = useMemo(() => {
-    if (!filteredData.length) return 0;
-    return filteredData.reduce((s, r) => s + (r.rpm ?? 0), 0) / filteredData.length;
-  }, [filteredData]);
+    if (!distinctLooms) return 0;
+    return filteredData.reduce((s, r) => s + ((r.avgRPM ?? 0) * (r.loomCount ?? 0)), 0) / distinctLooms;
+  }, [filteredData, distinctLooms]);
 
   const avgEff = useMemo(() => {
-    if (!filteredData.length) return 0;
-    return filteredData.reduce((s, r) => s + (r.efficiency ?? 0), 0) / filteredData.length;
-  }, [filteredData]);
+    if (!distinctLooms) return 0;
+    return filteredData.reduce((s, r) => s + ((r.avgEfficiency ?? 0) * (r.loomCount ?? 0)), 0) / distinctLooms;
+  }, [filteredData, distinctLooms]);
 
   // ── Chart data: avg efficiency per sort ────────────────────────────────────
 
   const [showTop20, setShowTop20] = useState(true);
 
   const fullChartData = useMemo(() => {
-    const map: Record<string, { totalEff: number; count: number }> = {};
-    filteredData.forEach(r => {
-      const key = r.sort ?? 'Unknown';
-      if (!map[key]) map[key] = { totalEff: 0, count: 0 };
-      map[key].totalEff += r.efficiency ?? 0;
-      map[key].count    += 1;
-    });
-    return Object.entries(map)
-      .map(([sort, v]) => ({
-        sort,
-        avgEff: parseFloat((v.totalEff / v.count).toFixed(1)),
-      }))
-      .sort((a, b) => b.avgEff - a.avgEff);
+    return filteredData.map(r => ({
+      sort: r.sortNo ?? 'Unknown',
+      avgEff: r.avgEfficiency ?? 0,
+    })).sort((a, b) => b.avgEff - a.avgEff);
   }, [filteredData]);
 
   const chartData = useMemo(() => {
@@ -201,11 +197,11 @@ export default function PpcLoomStatusPage() {
     exportToExcel({
       data: filteredData as unknown as Record<string, unknown>[],
       columns: [
-        { key: 'productiondate', header: 'Date' },
-        { key: 'sort',           header: 'Sort No' },
-        { key: 'loom',           header: 'Loom No' },
-        { key: 'rpm',            header: 'RPM' },
-        { key: 'efficiency',     header: 'Efficiency' },
+        { key: 'sortNo',         header: 'Sort No' },
+        { key: 'desc',           header: 'Quality' },
+        { key: 'loomCount',      header: 'Total Looms' },
+        { key: 'avgRPM',         header: 'Avg RPM' },
+        { key: 'avgEfficiency',  header: 'Avg Efficiency' },
       ],
       filename: `ppc-loom-status-${fromDate}`,
       sheetName: 'Loom Status (PPC)',
@@ -300,7 +296,7 @@ export default function PpcLoomStatusPage() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       data={filteredData as any}
       columns={COLUMNS as any}
-      keyField="id"
+      keyField="sortNo"
     />
   );
 
@@ -358,12 +354,12 @@ export default function PpcLoomStatusPage() {
           <StatCard
             icon={Gauge}
             label="Avg RPM"
-            value={fmt(avgRpm, 1)}
+            value={fmt(avgRpm, 2)}
           />
           <StatCard
             icon={Activity}
             label="Avg Efficiency"
-            value={`${fmt(avgEff, 1)}%`}
+            value={`${fmt(avgEff, 2)}%`}
           />
         </div>
       )}
