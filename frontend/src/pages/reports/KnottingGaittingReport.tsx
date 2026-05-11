@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { DataTable } from '@/components/reports/DataTable';
-import { BarChart, Bar, ResponsiveContainer, Tooltip as RechartsTooltip, Legend, XAxis, YAxis, CartesianGrid } from 'recharts';
+import { BarChart, Bar, ResponsiveContainer, Tooltip as RechartsTooltip, Legend, XAxis, YAxis, CartesianGrid, PieChart, Pie, Cell } from 'recharts';
 import { useAuth } from '@/hooks/useAuth';
 import { ExcelImportModal } from '@/components/reports/ExcelImportModal';
 import { KnottingGaittingForm } from '@/components/reports/forms/KnottingGaittingForm';
@@ -37,18 +37,19 @@ interface KnottingGaittingData {
   isManualEntry: boolean;
 }
 
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
+const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f43f5e', '#14b8a6'];
 
 import { ReportProps } from '@/types/reports';
 
 const getCategoryPos = (cat: string) => {
-  const lower = cat.toLowerCase();
-  if (lower.includes('knotting')) return 0;
+  const lower = (cat || '').toLowerCase();
+  if (lower.includes('knotting') && !lower.includes('re')) return 0;
   if (lower.includes('gatting') || lower.includes('gaitting')) return 1;
   if (lower.includes('reed')) return 2;
-  if (lower.includes('electr') || lower.includes('elecr')) return 3;
-  if (lower.includes('maint') || lower === 'general') return 4;
-  return 5;
+  if (lower.includes('re') && lower.includes('knotting')) return 3;
+  if (lower.includes('electr') || lower.includes('elecr')) return 4;
+  if (lower.includes('maint') || lower === 'general') return 5;
+  return 6;
 };
 
 export default function KnottingGaittingReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
@@ -570,6 +571,80 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
       };
     })
   ), [groupedTableData, sortedCategories]);
+  
+  const summaryTableData = useMemo(() => {
+    // Categories that actually have data in the current filtered set
+    const categories = sortedCategories;
+
+    const rows = groupedTableData.map(section => {
+      const row: any = {
+        groupName: section.groupName,
+        totals: {}
+      };
+
+      let rowTotal = 0;
+      categories.forEach(cat => {
+        const hours = calculateTotalHours(section.records.filter(r => r.category === cat));
+        row.totals[cat] = hours;
+        rowTotal += hours;
+      });
+      row.rowTotal = rowTotal;
+      return row;
+    }).filter(r => r.rowTotal > 0 || (r.groupName !== 'Unassigned' && r.groupName !== 'Unassigned Looms'));
+
+    const colTotals: any = {};
+    let grandTotal = 0;
+    categories.forEach(cat => {
+      const total = rows.reduce((acc, row) => acc + (row.totals[cat] || 0), 0);
+      colTotals[cat] = total;
+      grandTotal += total;
+    });
+
+    return { rows, categories, colTotals, grandTotal };
+  }, [groupedTableData, sortedCategories]);
+
+  const loomSummaryData = useMemo(() => {
+    const categories = sortedCategories;
+    
+    // Group records by loom number
+    const loomMap = new Map<string, KnottingGaittingData[]>();
+    filteredData.forEach(r => {
+      const list = loomMap.get(r.loomNo) || [];
+      list.push(r);
+      loomMap.set(r.loomNo, list);
+    });
+
+    const rows = Array.from(loomMap.keys())
+      .sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }))
+      .map(loomNo => {
+        const loomRecords = loomMap.get(loomNo) || [];
+        const groupId = getGroupIdForLoom(loomNo);
+        const group = loomGroups.find(g => g.groupId === groupId);
+        
+        const row: any = {
+          loomNo,
+          groupName: group?.groupName || (groupId ? `G${groupId}` : 'N/A'),
+          totals: {}
+        };
+
+        let rowTotal = 0;
+        categories.forEach(cat => {
+          const hours = calculateTotalHours(loomRecords.filter(r => r.category === cat));
+          row.totals[cat] = hours;
+          rowTotal += hours;
+        });
+        row.rowTotal = rowTotal;
+        return row;
+      });
+
+    return { rows, categories };
+  }, [filteredData, loomGroups, sortedCategories]);
+
+  const topLoomsData = useMemo(() => {
+    return [...loomSummaryData.rows]
+      .sort((a, b) => b.rowTotal - a.rowTotal)
+      .slice(0, 15);
+  }, [loomSummaryData]);
 
 
   // Summary Stats
@@ -584,61 +659,210 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
       onExport={handleExport}
       onPrint={handlePrint}
       chartView={
-        <div className="h-[400px] flex items-center justify-center p-4 bg-card rounded-xl border border-border/50">
-          {filteredData.length > 0 && sortedCategories.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={groupChartData} margin={{ top: 20, right: 30, left: 20, bottom: 70 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="name"
-                  angle={-40}
-                  textAnchor="end"
-                  interval={0}
-                  height={70}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                  label={{
-                    value: 'Loom Groups',
-                    position: 'insideBottom',
-                    offset: -5,
-                    style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 }
-                  }}
-                />
-                <YAxis
-                  label={{
-                    value: 'Total Hours',
-                    angle: -90,
-                    position: 'insideLeft',
-                    offset: 10,
-                    style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 }
-                  }}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                  tickFormatter={(v) => `${v}h`}
-                />
-                <RechartsTooltip
-                  formatter={(value: number, name: string) => [`${Number(value).toFixed(2)} Hrs`, name]}
-                  contentStyle={{
-                    backgroundColor: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: 12,
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                  }}
-                />
-                <Legend verticalAlign="bottom" height={36} />
-                {sortedCategories.map((category, index) => (
-                  <Bar
-                    key={category}
-                    dataKey={category}
-                    stackId="hours"
-                    fill={COLORS[index % COLORS.length]}
-                    name={category}
+        <div className="space-y-8">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            {/* Group-wise Bar Chart */}
+            <div className="xl:col-span-2 h-[450px] flex flex-col p-4 bg-card rounded-xl border border-border/50 shadow-sm">
+              <div className="flex items-center justify-between mb-4 px-2">
+                <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Group-wise Activity (Hours)</h3>
+                <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">Stacked by Category</span>
+              </div>
+              {filteredData.length > 0 && sortedCategories.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={groupChartData} margin={{ top: 10, right: 10, left: 0, bottom: 60 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis
+                      dataKey="name"
+                      angle={-45}
+                      textAnchor="end"
+                      interval={0}
+                      height={60}
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
+                    />
+                    <YAxis
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
+                      tickFormatter={(v) => `${v}h`}
+                    />
+                    <RechartsTooltip
+                      formatter={(value: number, name: string) => [`${Number(value).toFixed(2)} Hrs`, name]}
+                      contentStyle={{
+                        backgroundColor: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: 12,
+                        fontSize: '12px'
+                      }}
+                    />
+                    <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ fontSize: '10px', paddingBottom: '20px' }} />
+                    {sortedCategories.map((category, index) => (
+                      <Bar
+                        key={category}
+                        dataKey={category}
+                        stackId="hours"
+                        fill={COLORS[index % COLORS.length]}
+                        name={category}
+                        radius={[2, 2, 0, 0]}
+                      />
+                    ))}
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground italic">
+                  <PieChartIcon className="h-10 w-10 mb-2 opacity-20" />
+                  <span>No data available</span>
+                </div>
+              )}
+            </div>
+
+            {/* Category Distribution Pie Chart */}
+            <div className="h-[450px] flex flex-col p-4 bg-card rounded-xl border border-border/50 shadow-sm">
+              <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-4 px-2">Category Distribution</h3>
+              {categorySummaryData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={categorySummaryData}
+                      cx="50%"
+                      cy="45%"
+                      innerRadius={70}
+                      outerRadius={100}
+                      paddingAngle={5}
+                      dataKey="value"
+                      label={({ name, percent }) => `${(percent * 100).toFixed(0)}%`}
+                    >
+                      {categorySummaryData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <RechartsTooltip 
+                      formatter={(v: number) => [`${v.toFixed(2)} Hrs`, 'Total']}
+                      contentStyle={{
+                        backgroundColor: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: 12,
+                        fontSize: '12px'
+                      }}
+                    />
+                    <Legend verticalAlign="bottom" align="center" iconType="circle" wrapperStyle={{ fontSize: '10px' }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground italic">
+                  <span>No categories found</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Top Looms Activity Chart */}
+          {topLoomsData.length > 0 && (
+            <div className="h-[350px] flex flex-col p-4 bg-card rounded-xl border border-border/50 shadow-sm">
+              <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-4 px-2">Top 15 Looms (Total Hours)</h3>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={topLoomsData} margin={{ top: 10, right: 20, left: 0, bottom: 40 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                  <XAxis dataKey="loomNo" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} label={{ value: 'Loom Number', position: 'insideBottom', offset: -20, fontSize: 10 }} />
+                  <YAxis tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} tickFormatter={(v) => `${v}h`} />
+                  <RechartsTooltip 
+                    formatter={(v: number) => [`${v.toFixed(2)} Hrs`, 'Total Hours']}
+                    contentStyle={{
+                      backgroundColor: 'hsl(var(--card))',
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: 12,
+                      fontSize: '12px'
+                    }}
                   />
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="text-muted-foreground flex flex-col items-center">
-              <PieChartIcon className="h-12 w-12 mb-2 opacity-20" />
-              <span>No data to display in chart</span>
+                  <Bar dataKey="rowTotal" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="Total Hours" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {filteredData.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 px-2">
+                <div className="h-4 w-1.5 bg-primary rounded-full" />
+                <h3 className="text-lg font-bold">Group Activity Summary</h3>
+              </div>
+            <div className="overflow-hidden rounded-xl border border-border shadow-md bg-card">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-muted/40 border-b border-border">
+                      <th className="p-3 text-left font-bold border-r border-border bg-muted/20">Group</th>
+                      {summaryTableData.categories.map(cat => (
+                        <th key={cat} className="p-3 text-center font-bold border-r border-border">{cat}</th>
+                      ))}
+                      <th className="p-3 text-center font-bold bg-yellow-400 text-black">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summaryTableData.rows.map((row, idx) => (
+                      <tr key={row.groupName} className={`border-b border-border hover:bg-muted/30 transition-colors ${idx % 2 === 0 ? 'bg-background' : 'bg-muted/10'}`}>
+                        <td className="p-3 font-semibold border-r border-border bg-muted/5">{row.groupName}</td>
+                        {summaryTableData.categories.map(cat => (
+                          <td key={cat} className="p-3 text-center border-r border-border font-mono">
+                            {row.totals[cat] > 0 ? row.totals[cat].toFixed(2) : '-'}
+                          </td>
+                        ))}
+                        <td className="p-3 text-center font-bold bg-yellow-100 text-black font-mono">
+                          {row.rowTotal.toFixed(2)}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="bg-yellow-400 text-black font-bold border-t-2 border-yellow-600">
+                      <td className="p-3 border-r border-yellow-600">Total</td>
+                      {summaryTableData.categories.map(cat => (
+                        <td key={cat} className="p-3 text-center border-r border-yellow-600 font-mono">
+                          {summaryTableData.colTotals[cat].toFixed(2)}
+                        </td>
+                      ))}
+                      <td className="p-3 text-center font-mono">{summaryTableData.grandTotal.toFixed(2)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          )}
+
+          {filteredData.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 px-2 mt-4">
+                <div className="h-4 w-1.5 bg-blue-500 rounded-full" />
+                <h3 className="text-lg font-bold">Loom-wise Activity Summary</h3>
+              </div>
+              <div className="overflow-hidden rounded-xl border border-border shadow-md bg-card">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm border-collapse">
+                    <thead>
+                      <tr className="bg-muted/40 border-b border-border">
+                        <th className="p-3 text-left font-bold border-r border-border bg-muted/20">Group</th>
+                        <th className="p-3 text-center font-bold border-r border-border">Loom No.</th>
+                        {loomSummaryData.categories.map(cat => (
+                          <th key={cat} className="p-3 text-center font-bold border-r border-border">{cat}</th>
+                        ))}
+                        <th className="p-3 text-center font-bold bg-yellow-400 text-black">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {loomSummaryData.rows.map((row, idx) => (
+                        <tr key={row.loomNo} className={`border-b border-border hover:bg-muted/30 transition-colors ${idx % 2 === 0 ? 'bg-background' : 'bg-muted/10'}`}>
+                          <td className="p-3 font-semibold border-r border-border bg-muted/5">{row.groupName}</td>
+                          <td className="p-3 text-center border-r border-border font-medium">{row.loomNo}</td>
+                          {loomSummaryData.categories.map(cat => (
+                            <td key={cat} className="p-3 text-center border-r border-border font-mono">
+                              {row.totals[cat] > 0 ? row.totals[cat].toFixed(2) : '-'}
+                            </td>
+                          ))}
+                          <td className="p-3 text-center font-bold bg-yellow-100 text-black font-mono">
+                            {row.rowTotal.toFixed(2)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
         </div>
