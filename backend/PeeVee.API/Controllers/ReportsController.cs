@@ -204,6 +204,8 @@ namespace PeeVee.API.Controllers
             {
                 var targetDate = endDate ?? date ?? DateOnly.FromDateTime(DateTime.UtcNow);
                 var startOfMonth = startDate ?? new DateOnly(targetDate.Year, targetDate.Month, 1);
+                var last7DaysStart = targetDate.AddDays(-6);
+                var queryStart = startOfMonth < last7DaysStart ? startOfMonth : last7DaysStart;
                 
                 var groups = await _context.LoomGroups.ToListAsync();
                 var sorts = await _context.SortMaster.ToListAsync();
@@ -212,7 +214,7 @@ namespace PeeVee.API.Controllers
                                     .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
                 var todayProdData = await _productionRepo.ListAsync(new ProductionFilterSpecification(targetDate, null));
-                var mtdProdData = await _productionRepo.ListAsync(new ProductionFilterSpecification(startOfMonth, targetDate, null));
+                var mtdProdData = await _productionRepo.ListAsync(new ProductionFilterSpecification(queryStart, targetDate, null));
 
                 var result = new GroupWiseReportDto();
 
@@ -492,6 +494,67 @@ namespace PeeVee.API.Controllers
                     AvgRPM = new MetricPairDto { Today = GetPavg(runT, p => p.RPM), UpToDate = GetPavg(runM, p => p.RPM) },
                     TotalPick = new MetricPairDto { Today = (decimal)Math.Round((double)tPickT, 2), UpToDate = (decimal)Math.Round((double)tPickM, 2) }
                 };
+
+                // ── 7-Day Comparison (Daily Trend) ──────────────────────────────────────────
+                var last7Days = Enumerable.Range(0, 7).Select(i => targetDate.AddDays(-i)).OrderBy(d => d).ToList();
+                foreach (var day in last7Days)
+                {
+                    var dayData = mtdProdData.Where(p => p.ProductionDate == day && int.TryParse(p.LoomNo, out int lNo) && allGroupLoomNos.Contains(lNo)).ToList();
+                    if (!dayData.Any()) continue;
+
+                    var dayProd = dayData.Sum(p => p.ProductionMeters ?? 0);
+                    var dayRun = dayData.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
+                    var dayAvgRPM = dayRun.Any(p => (p.RPM ?? 0) > 0) ? (decimal)Math.Round(dayRun.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)p.RPM!.Value), 1) : 0m;
+                    var dayAvgPick = dayRun.Any(p => (p.PPI ?? 0) > 0) ? (decimal)Math.Round(dayRun.Where(p => (p.PPI ?? 0) > 0).Average(p => (double)p.PPI!.Value), 2) : 0m;
+                    var dayAvgEPI = dayRun.Any(p => (p.EPI ?? 0) > 0) ? (decimal)Math.Round(dayRun.Where(p => (p.EPI ?? 0) > 0).Average(p => (double)p.EPI!.Value), 2) : 0m;
+                    
+                    decimal dayTotalPick = 0;
+                    if (totalPickFormula != null)
+                        dayTotalPick = (decimal)_formulaService.Evaluate(totalPickFormula.Expression, new Dictionary<string, double> { { "Production", (double)dayProd }, { "AvgPick", (double)dayAvgPick } });
+
+                    // Shift-wise for the trend
+                    var sA = dayData.Where(p => p.ShiftName == "A").ToList();
+                    var sB = dayData.Where(p => p.ShiftName == "B").ToList();
+                    var sC = dayData.Where(p => p.ShiftName == "C").ToList();
+
+                    var compDto = new GroupWiseComparisonDto
+                    {
+                        Date = day.ToString("dd MMM"),
+                        TotalProduction = Math.Round(dayProd, 1),
+                        AvgRPM = dayAvgRPM,
+                        AvgPick = dayAvgPick,
+                        AvgEPI = dayAvgEPI,
+                        TotalPick = Math.Round(dayTotalPick, 0),
+                        ShiftAProd = Math.Round(sA.Sum(p => p.ProductionMeters ?? 0), 1),
+                        ShiftBProd = Math.Round(sB.Sum(p => p.ProductionMeters ?? 0), 1),
+                        ShiftCProd = Math.Round(sC.Sum(p => p.ProductionMeters ?? 0), 1),
+                    };
+
+                    // To calculate daily efficiency correctly, we need the weighted sum of group efficiencies for THAT day
+                    // However, for a simple plant trend, we can use (Actual / Calculated) if we have daily calcProd
+                    double dayCalcProd = 0;
+                    if (calcProdFormula != null)
+                    {
+                        // Grouping by group to match efficiency formula logic
+                        foreach (var grp in groups)
+                        {
+                            var gNos = ParseLoomRanges(grp.LoomRanges);
+                            var gData = dayData.Where(p => int.TryParse(p.LoomNo, out int ln) && gNos.Contains(ln)).ToList();
+                            if (!gData.Any()) continue;
+                            
+                            var gRPM = gData.Average(p => (double)(p.RPM ?? 0));
+                            var gPPI = gData.Any(p => (p.PPI ?? 0) > 0) ? gData.Where(p => (p.PPI ?? 0) > 0).Average(p => (double)p.PPI!.Value) : 0;
+                            
+                            if (gRPM > 0 && gPPI > 1.25)
+                                dayCalcProd += _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double> { { "AvgRPM", gRPM }, { "LoomCount", gData.Count }, { "AvgPPI", gPPI } });
+                        }
+                    }
+
+                    if (effFormula != null && dayCalcProd > 0)
+                        compDto.AvgEfficiency = Math.Round((decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double> { { "Production", (double)dayProd }, { "CalculatedProduction", dayCalcProd } }), 2);
+
+                    result.DailyComparison.Add(compDto);
+                }
 
                 var detentionFormula = await _formulaService.GetEffectiveFormulaAsync("MajorDetentionCalculation", targetDate);
                 var majDetMtd = await _context.MajorDetentionEntries.Where(d => d.Date >= startOfMonth && d.Date <= targetDate).ToListAsync();
@@ -2544,6 +2607,73 @@ namespace PeeVee.API.Controllers
                         Production = Math.Round(g.Sum(p => p.ProductionMeters ?? 0), 0),
                         Efficiency = g.Any(p => p.Efficiency > 0) ? Math.Round(g.Where(p => p.Efficiency > 0).Average(p => p.Efficiency ?? 0), 1) : 0
                     }).ToList();
+                
+                // ── Date-wise Comparison (Last 7 Days) ──
+                var trendFormulaNames = new[] { "CalculatedProduction", "Efficiency", "TotalPick" };
+                var trendFormulaMap = await _formulaService.GetEffectiveFormulasAsync(trendFormulaNames, today);
+                var trendCalcProdFormula = trendFormulaMap["CalculatedProduction"];
+                var trendEffFormula = trendFormulaMap["Efficiency"];
+                var trendTotalPickFormula = trendFormulaMap.ContainsKey("TotalPick") ? trendFormulaMap["TotalPick"] : null;
+
+                var groups = await _context.LoomGroups.AsNoTracking().ToListAsync();
+                var last7Days = Enumerable.Range(0, 7).Select(i => today.AddDays(-i)).OrderBy(d => d).ToList();
+
+                foreach (var day in last7Days)
+                {
+                    var dayProdData = allProdData.Where(p => p.ProductionDate == day && targetLoomNos.Contains(p.LoomNo)).ToList();
+                    if (!dayProdData.Any())
+                    {
+                        result.DailyComparison.Add(new GroupWiseComparisonDto { Date = day.ToString("dd MMM") });
+                        continue;
+                    }
+
+                    var dayProd = dayProdData.Sum(p => p.ProductionMeters ?? 0);
+                    var dayRun = dayProdData.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
+                    
+                    var dayAvgRPM = dayRun.Any(p => (p.RPM ?? 0) > 0) ? (decimal)Math.Round(dayRun.Where(p => (p.RPM ?? 0) > 0).Average(p => (double)p.RPM!.Value), 0) : 0m;
+                    var dayAvgPick = dayRun.Any(p => (p.PPI ?? 0) > 0) ? (decimal)Math.Round(dayRun.Where(p => (p.PPI ?? 0) > 0).Average(p => (double)p.PPI!.Value), 2) : 0m;
+                    var dayAvgEPI = dayRun.Any(p => (p.EPI ?? 0) > 0) ? (decimal)Math.Round(dayRun.Where(p => (p.EPI ?? 0) > 0).Average(p => (double)p.EPI!.Value), 2) : 0m;
+
+                    double dayCalcProd = 0;
+                    if (trendCalcProdFormula != null)
+                    {
+                        foreach (var grp in groups)
+                        {
+                            var gLoomNos = ParseLoomRanges(grp.LoomRanges);
+                            var gData = dayProdData.Where(p => int.TryParse(p.LoomNo, out int ln) && gLoomNos.Contains(ln)).ToList();
+                            if (!gData.Any()) continue;
+                            
+                            var gRPM = gData.Average(p => (double)(p.RPM ?? 0));
+                            var gPPI = gData.Any(p => (p.PPI ?? 0) > 0) ? gData.Where(p => (p.PPI ?? 0) > 0).Average(p => (double)p.PPI!.Value) : 0;
+                            
+                            if (gRPM > 0 && gPPI > 1.25)
+                                dayCalcProd += _formulaService.Evaluate(trendCalcProdFormula.Expression, new Dictionary<string, double> { { "AvgRPM", gRPM }, { "LoomCount", gData.Count }, { "AvgPPI", gPPI } });
+                        }
+                    }
+
+                    decimal dayTotalPick = 0;
+                    if (trendTotalPickFormula != null)
+                        dayTotalPick = (decimal)_formulaService.Evaluate(trendTotalPickFormula.Expression, new Dictionary<string, double> { { "Production", (double)dayProd }, { "AvgPick", (double)dayAvgPick } });
+                    else
+                        dayTotalPick = dayProd * 39.37m * dayAvgPick;
+
+                    decimal dayEff = 0;
+                    if (trendEffFormula != null && dayCalcProd > 0)
+                        dayEff = (decimal)_formulaService.Evaluate(trendEffFormula.Expression, new Dictionary<string, double> { { "Production", (double)dayProd }, { "CalculatedProduction", dayCalcProd } });
+                    else
+                        dayEff = dayProdData.Any(p => (p.Efficiency ?? 0) > 0) ? dayProdData.Where(p => (p.Efficiency ?? 0) > 0).Average(p => p.Efficiency ?? 0) : 0;
+
+                    result.DailyComparison.Add(new GroupWiseComparisonDto
+                    {
+                        Date = day.ToString("dd MMM"),
+                        TotalProduction = Math.Round(dayProd, 1),
+                        AvgRPM = dayAvgRPM,
+                        AvgPick = dayAvgPick,
+                        AvgEPI = dayAvgEPI,
+                        TotalPick = Math.Round(dayTotalPick, 0),
+                        AvgEfficiency = Math.Round(dayEff, 2)
+                    });
+                }
 
                 // Overall Metrics
                 result.Overall.Add(new OverallMetricDto { Metric = "Today Total Production", Value = result.Production.FirstOrDefault(p => p.Shed == "TOTAL")?.Today ?? result.Production.Sum(p => p.Today), Unit = "Meters" });

@@ -13,7 +13,7 @@ import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
-import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
+import { format, subDays, startOfMonth, endOfMonth, parse } from 'date-fns';
 import { getUtcNow } from '@/utils/dateUtils';
 import { DateRange } from 'react-day-picker';
 import { handlePrintReport } from '@/utils/printUtils';
@@ -33,6 +33,25 @@ interface SummaryReport {
   last7DaysTrend: DailyTrend[];
   twoDayComparison: TwoDayComparison;
   shiftWiseData: ShiftData[];
+  loomComparison: {
+    loomNo: string;
+    date: string;
+    avgPick: number;
+    avgEPI: number;
+    avgRPM: number;
+    totalPick: number;
+    totalProduction: number;
+    avgEfficiency: number;
+  }[];
+  dailyComparison: {
+    date: string;
+    totalProduction: number;
+    avgEfficiency: number;
+    avgRPM: number;
+    avgPick: number;
+    avgEPI: number;
+    totalPick: number;
+  }[];
 }
 
 export default function SummaryReportsPage() {
@@ -49,7 +68,7 @@ export default function SummaryReportsPage() {
   });
 
   // Sync activeTab with URL
-  const tabs = ['production', 'rpm', 'efficiency', 'epi-ppi', 'ktg-gtg', 'overall'];
+  const tabs = ['production', 'rpm', 'efficiency', 'epi-ppi', 'ktg-gtg', 'overall', 'comparison'];
   const [activeTab, setActiveTab] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const tab = params.get('view');
@@ -206,6 +225,27 @@ export default function SummaryReportsPage() {
     return items.filter(item => item.shed.toLowerCase().includes(lower));
   };
 
+  // Process comparison data for daily breakdown
+  // Process comparison data for daily breakdown
+  const processedComparisonData = useMemo(() => {
+    const comparisonData = data?.dailyComparison || [];
+    
+    // Sort chronologically just in case, using parse from date-fns
+    const chartData = [...comparisonData].sort((a, b) => {
+      const dateA = parse(a.date, 'dd MMM', new Date());
+      const dateB = parse(b.date, 'dd MMM', new Date());
+      return dateA.getTime() - dateB.getTime();
+    });
+
+    return { 
+      chartData, 
+      dates: chartData.map(d => d.date)
+    };
+  }, [data?.dailyComparison]);
+
+  const { chartData, dates } = processedComparisonData;
+  const colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#f43f5e'];
+
   return (
     <ReportContainer
       title="Summary Reports"
@@ -289,13 +329,14 @@ export default function SummaryReportsPage() {
           <GlassCard className="p-3 sm:p-4 lg:p-6">
             <Tabs value={activeTab} onValueChange={handleTabChange}>
               <div className="overflow-x-auto pb-2 scrollbar-none print:hidden">
-                <TabsList className="flex w-max min-w-full md:grid md:w-full md:grid-cols-3 lg:grid-cols-6 mb-4">
+                <TabsList className="flex w-max min-w-full md:grid md:w-full md:grid-cols-3 lg:grid-cols-7 mb-4">
                   <TabsTrigger value="production">Production</TabsTrigger>
                   <TabsTrigger value="rpm">RPM</TabsTrigger>
                   <TabsTrigger value="efficiency">Efficiency</TabsTrigger>
                   <TabsTrigger value="epi-ppi">EPI/PPI</TabsTrigger>
                   <TabsTrigger value="ktg-gtg">KTG/GTG</TabsTrigger>
                   <TabsTrigger value="overall">Overall</TabsTrigger>
+                  <TabsTrigger value="comparison">Comparison (7D)</TabsTrigger>
                 </TabsList>
               </div>
 
@@ -455,6 +496,141 @@ export default function SummaryReportsPage() {
 
               <TabsContent value="overall" className="space-y-4">
                 <DataTable data={data.overall} columns={overallCols} keyField="metric" />
+              </TabsContent>
+
+              <TabsContent value="comparison" className="space-y-12">
+                 <div className="flex flex-col gap-2 mb-6">
+                    <h2 className="text-xl font-bold text-primary">Plant Performance Comparison (Last 7 Days)</h2>
+                    <p className="text-sm text-muted-foreground">Graphical representation of daily plant-wide performance trends over the last week.</p>
+                 </div>
+
+                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    {/* 1. Avg Pick */}
+                    <GlassCard className="p-6 space-y-4">
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className="h-4 w-1.5 bg-blue-500 rounded-full" />
+                        <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">Average Pick (Trend)</h3>
+                      </div>
+                      <div className="h-[320px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={chartData}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted)/0.2)' }} />
+                            <Bar dataKey="avgPick" fill="#3b82f6" radius={[4, 4, 0, 0]} name="Avg Pick">
+                               <LabelList dataKey="avgPick" position="top" fontSize={10} fill="hsl(var(--foreground))" />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </GlassCard>
+
+                    {/* 2. Avg EPI */}
+                    <GlassCard className="p-6 space-y-4">
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className="h-4 w-1.5 bg-emerald-500 rounded-full" />
+                        <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">Average EPI (Trend)</h3>
+                      </div>
+                      <div className="h-[320px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={chartData}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted)/0.2)' }} />
+                            <Bar dataKey="avgEPI" fill="#10b981" radius={[4, 4, 0, 0]} name="Avg EPI">
+                               <LabelList dataKey="avgEPI" position="top" fontSize={10} fill="hsl(var(--foreground))" />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </GlassCard>
+
+                    {/* 3. Avg RPM */}
+                    <GlassCard className="p-6 space-y-4">
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className="h-4 w-1.5 bg-amber-500 rounded-full" />
+                        <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">Average RPM (Trend)</h3>
+                      </div>
+                      <div className="h-[320px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={chartData}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted)/0.2)' }} />
+                            <Bar dataKey="avgRPM" fill="#f59e0b" radius={[4, 4, 0, 0]} name="Avg RPM">
+                               <LabelList dataKey="avgRPM" position="top" fontSize={10} fill="hsl(var(--foreground))" />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </GlassCard>
+
+                    {/* 4. Total Production */}
+                    <GlassCard className="p-6 space-y-4">
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className="h-4 w-1.5 bg-indigo-500 rounded-full" />
+                        <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">Total Production (Mtrs)</h3>
+                      </div>
+                      <div className="h-[320px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={chartData}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted)/0.2)' }} />
+                            <Bar dataKey="totalProduction" fill="#6366f1" radius={[4, 4, 0, 0]} name="Production">
+                               <LabelList dataKey="totalProduction" position="top" fontSize={10} fill="hsl(var(--foreground))" />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </GlassCard>
+
+                    {/* 5. Total Pick */}
+                    <GlassCard className="p-6 space-y-4">
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className="h-4 w-1.5 bg-purple-500 rounded-full" />
+                        <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">Total Pick (Trend)</h3>
+                      </div>
+                      <div className="h-[320px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={chartData}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted)/0.2)' }} />
+                            <Bar dataKey="totalPick" fill="#a855f7" radius={[4, 4, 0, 0]} name="Total Pick">
+                               <LabelList dataKey="totalPick" position="top" fontSize={10} fill="hsl(var(--foreground))" formatter={(v: number) => v > 1000 ? (v/1000).toFixed(0)+'k' : v} />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </GlassCard>
+
+                    {/* 6. Daily Efficiency */}
+                    <GlassCard className="p-6 space-y-4">
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className="h-4 w-1.5 bg-rose-500 rounded-full" />
+                        <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">Daily Efficiency (%)</h3>
+                      </div>
+                      <div className="h-[320px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={chartData}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <YAxis domain={[0, 100]} stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
+                            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted)/0.2)' }} />
+                            <Bar dataKey="avgEfficiency" fill="#f43f5e" radius={[4, 4, 0, 0]} name="Efficiency">
+                               <LabelList dataKey="avgEfficiency" position="top" fontSize={10} fill="hsl(var(--foreground))" formatter={(v: number) => `${v}%`} />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </GlassCard>
+                 </div>
               </TabsContent>
             </Tabs>
           </GlassCard>

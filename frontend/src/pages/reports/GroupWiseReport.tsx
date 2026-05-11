@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
-import { RefreshCw, Plus, Pencil } from 'lucide-react';
+import { RefreshCw, Plus, Pencil, Calculator } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
@@ -8,7 +8,7 @@ import { ReportContainer } from '@/components/reports/ReportContainer';
 import { ReportFilterBar, FilterMode } from '@/components/reports/ReportFilterBar';
 import { exportToExcel, exportGroupWiseReportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
-import { ComposedChart, Bar, BarChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList, Area, AreaChart, PieChart, Pie, Cell, RadialBarChart, RadialBar, PolarAngleAxis, Text } from 'recharts';
+import { ComposedChart, Bar, BarChart, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList, Area, AreaChart, PieChart, Pie, Cell, RadialBarChart, RadialBar, PolarAngleAxis, Text } from 'recharts';
 import { GlassCard } from '@/components/ui/glass-card';
 import { LoomGroupForm } from '@/components/reports/forms/LoomGroupForm';
 import { LoomGroupTableDialog } from '@/components/reports/forms/LoomGroupTableDialog';
@@ -64,11 +64,28 @@ interface DetentionMetric {
   excludeFromTotal: boolean;
 }
 
+interface GroupWiseComparisonDto {
+  date: string;
+  totalProduction: number;
+  avgEfficiency: number;
+  avgRPM: number;
+  avgPick: number;
+  avgEPI: number;
+  totalPick: number;
+  shiftAProd: number;
+  shiftBProd: number;
+  shiftCProd: number;
+  shiftAEff: number;
+  shiftBEff: number;
+  shiftCEff: number;
+}
+
 interface GroupWiseReportData {
   groups: GroupProductionDto[];
   shiftSummary: ShiftSummary[];
   plantAvg: PlantAvg;
   majorDetentions: DetentionMetric[];
+  dailyComparison: GroupWiseComparisonDto[];
   remarks?: string;
   plantUnitToday?: number;
   plantUnitUpToDate?: number;
@@ -264,12 +281,12 @@ export default function GroupWiseReport({ date: propDate, shift: propShift, isPr
   };
 
   const chartView = data?.groups && data.groups.length > 0 ? (
-    <div className="space-y-6 mb-8 w-full no-print">
+    <div className="space-y-12 mb-8 w-full no-print">
       {/* 1. Header KPIs for Charts */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-2">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 px-2">
         <StatCard 
           title="Total Meters Today" 
-          value={(data?.shiftSummary.reduce((acc, s) => acc + s.production.today, 0) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 
+          value={(data?.shiftSummary.reduce((acc, s) => acc + s.production.today, 0) || 0).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} 
           icon={BarChart2} 
         />
         <StatCard 
@@ -277,273 +294,403 @@ export default function GroupWiseReport({ date: propDate, shift: propShift, isPr
           value={`${(data?.shiftSummary.reduce((acc, s) => acc + s.efficiency.today, 0) / (data?.shiftSummary.length || 1) || 0).toFixed(2)}%`} 
           icon={TrendingUp} 
         />
+        <StatCard 
+          title="Total Pick (Today)" 
+          value={(data?.plantAvg.totalPick.today || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} 
+          icon={Calculator} 
+        />
+        <StatCard 
+          title="Avg RPM (Today)" 
+          value={(data?.plantAvg.avgRPM.today || 0).toFixed(0)} 
+          icon={TrendingUp} 
+        />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Card 1: Shift Production Share (Bar Chart) */}
-        <GlassCard className="p-6 flex flex-col min-h-[420px]">
-          <h3 className="text-lg font-semibold mb-6 text-center">Shift Production Contribution</h3>
-          <div className="flex-1 flex flex-col">
-            <div className="w-full h-[280px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={data.shiftSummary.map(s => ({ 
-                    name: `Shift ${s.shift}`, 
-                    Production: s.production.today,
-                    fill: SHIFT_COLORS[s.shift as keyof typeof SHIFT_COLORS]
-                  }))}
-                  margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis 
-                    dataKey="name" 
-                    axisLine={false} 
-                    tickLine={false} 
-                    fontSize={12} 
-                    stroke="hsl(var(--muted-foreground))"
-                    label={{ value: 'Working Shifts', position: 'insideBottom', offset: -15, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
-                  />
-                  <YAxis 
-                    axisLine={false} 
-                    tickLine={false} 
-                    fontSize={12} 
-                    stroke="hsl(var(--muted-foreground))"
-                    label={{ value: 'Production (Mtrs)', angle: -90, position: 'insideLeft', offset: 10, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
-                  />
-                  <Tooltip 
-                    cursor={{ fill: 'hsl(var(--muted)/0.15)' }}
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
-                  />
-                  <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
-                  <Bar 
-                    dataKey="Production" 
-                    radius={[4, 4, 0, 0]} 
-                    barSize={60}
+      {/* 2. Seven-Day Trends Section */}
+      {data.dailyComparison && data.dailyComparison.length > 0 && (
+        <div className="space-y-8 animate-in fade-in duration-700">
+           <div className="flex flex-col gap-1 px-4 border-l-4 border-primary">
+              <h2 className="text-xl font-bold tracking-tight">Performance Trend (Last 7 Days)</h2>
+              <p className="text-sm text-muted-foreground italic">Comparing daily plant performance across shifts and key metrics.</p>
+           </div>
+
+           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Production Trend */}
+              <GlassCard className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                   <h3 className="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2">
+                     <TrendingUp className="h-4 w-4" /> 7-Day Production (Shift-wise)
+                   </h3>
+                </div>
+                <div className="h-[320px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={data.dailyComparison}>
+                      <defs>
+                        <linearGradient id="colorA" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor={SHIFT_COLORS.A} stopOpacity={0.3}/>
+                          <stop offset="95%" stopColor={SHIFT_COLORS.A} stopOpacity={0}/>
+                        </linearGradient>
+                        <linearGradient id="colorB" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor={SHIFT_COLORS.B} stopOpacity={0.3}/>
+                          <stop offset="95%" stopColor={SHIFT_COLORS.B} stopOpacity={0}/>
+                        </linearGradient>
+                        <linearGradient id="colorC" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor={SHIFT_COLORS.C} stopOpacity={0.3}/>
+                          <stop offset="95%" stopColor={SHIFT_COLORS.C} stopOpacity={0}/>
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                      <XAxis dataKey="date" axisLine={false} tickLine={false} fontSize={10} stroke="hsl(var(--muted-foreground))" />
+                      <YAxis axisLine={false} tickLine={false} fontSize={10} stroke="hsl(var(--muted-foreground))" />
+                      <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))', fontSize: '12px' }} />
+                      <Legend verticalAlign="top" height={36} iconType="circle" />
+                      <Area type="monotone" dataKey="shiftAProd" name="Shift A" stackId="1" stroke={SHIFT_COLORS.A} fill="url(#colorA)" />
+                      <Area type="monotone" dataKey="shiftBProd" name="Shift B" stackId="1" stroke={SHIFT_COLORS.B} fill="url(#colorB)" />
+                      <Area type="monotone" dataKey="shiftCProd" name="Shift C" stackId="1" stroke={SHIFT_COLORS.C} fill="url(#colorC)" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </GlassCard>
+
+              {/* Efficiency Trend */}
+              <GlassCard className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                   <h3 className="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2">
+                     <TrendingUp className="h-4 w-4" /> 7-Day Efficiency Trend (%)
+                   </h3>
+                </div>
+                <div className="h-[320px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={data.dailyComparison}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                      <XAxis dataKey="date" axisLine={false} tickLine={false} fontSize={10} stroke="hsl(var(--muted-foreground))" />
+                      <YAxis domain={[0, 110]} axisLine={false} tickLine={false} fontSize={10} stroke="hsl(var(--muted-foreground))" />
+                      <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }} />
+                      <Line type="monotone" dataKey="avgEfficiency" name="Avg Efficiency" stroke="hsl(var(--primary))" strokeWidth={3} dot={{ r: 4, fill: "hsl(var(--primary))", strokeWidth: 2, stroke: "#fff" }} activeDot={{ r: 6 }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </GlassCard>
+
+              {/* RPM & technical Trend */}
+              <GlassCard className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                   <h3 className="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2">
+                     <Settings className="h-4 w-4" /> 7-Day Avg RPM Trend
+                   </h3>
+                </div>
+                <div className="h-[320px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.dailyComparison}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                      <XAxis dataKey="date" axisLine={false} tickLine={false} fontSize={10} stroke="hsl(var(--muted-foreground))" />
+                      <YAxis axisLine={false} tickLine={false} fontSize={10} stroke="hsl(var(--muted-foreground))" />
+                      <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }} />
+                      <Bar dataKey="avgRPM" name="Avg RPM" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} barSize={40}>
+                         <LabelList dataKey="avgRPM" position="top" fontSize={10} fill="hsl(var(--foreground))" />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </GlassCard>
+
+              {/* Total Pick Trend */}
+              <GlassCard className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                   <h3 className="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2">
+                     <Calculator className="h-4 w-4" /> 7-Day Total Pick Trend
+                   </h3>
+                </div>
+                <div className="h-[320px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={data.dailyComparison}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                      <XAxis dataKey="date" axisLine={false} tickLine={false} fontSize={10} stroke="hsl(var(--muted-foreground))" />
+                      <YAxis axisLine={false} tickLine={false} fontSize={10} stroke="hsl(var(--muted-foreground))" />
+                      <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }} />
+                      <Bar dataKey="totalPick" name="Total Pick" fill="hsl(var(--chart-5))" radius={[4, 4, 0, 0]} barSize={40} />
+                      <Line type="monotone" dataKey="totalProduction" name="Production Mtr" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+              </GlassCard>
+           </div>
+        </div>
+      )}
+
+      {/* 3. Existing Group-wise Dashboards */}
+      <div className="space-y-8">
+        <div className="flex flex-col gap-1 px-4 border-l-4 border-emerald-500">
+           <h2 className="text-xl font-bold tracking-tight">Today's Group Contribution</h2>
+           <p className="text-sm text-muted-foreground italic">Breakdown of performance across established loom groups.</p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Card 1: Shift Production Share (Bar Chart) */}
+          <GlassCard className="p-6 flex flex-col min-h-[420px]">
+            <h3 className="text-lg font-semibold mb-6 text-center">Shift Production Contribution</h3>
+            <div className="flex-1 flex flex-col">
+              <div className="w-full h-[280px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={data.shiftSummary.map(s => ({ 
+                      name: `Shift ${s.shift}`, 
+                      Production: s.production.today,
+                      fill: SHIFT_COLORS[s.shift as keyof typeof SHIFT_COLORS]
+                    }))}
+                    margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
                   >
-                    {data.shiftSummary.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={SHIFT_COLORS[entry.shift as keyof typeof SHIFT_COLORS]} />
-                    ))}
-                    <LabelList 
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis 
+                      dataKey="name" 
+                      axisLine={false} 
+                      tickLine={false} 
+                      fontSize={12} 
+                      stroke="hsl(var(--muted-foreground))"
+                      label={{ value: 'Working Shifts', position: 'insideBottom', offset: -15, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
+                    />
+                    <YAxis 
+                      axisLine={false} 
+                      tickLine={false} 
+                      fontSize={12} 
+                      stroke="hsl(var(--muted-foreground))"
+                      label={{ value: 'Production (Mtrs)', angle: -90, position: 'insideLeft', offset: 10, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
+                    />
+                    <Tooltip 
+                      cursor={{ fill: 'hsl(var(--muted)/0.15)' }}
+                      contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
+                    />
+                    <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
+                    <Bar 
                       dataKey="Production" 
-                      position="top" 
-                      formatter={(v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })} 
-                      fontSize={11} 
-                      fill="hsl(var(--foreground))"
-                    />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+                      radius={[4, 4, 0, 0]} 
+                      barSize={60}
+                    >
+                      {data.shiftSummary.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={SHIFT_COLORS[entry.shift as keyof typeof SHIFT_COLORS]} />
+                      ))}
+                      <LabelList 
+                        dataKey="Production" 
+                        position="top" 
+                        formatter={(v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })} 
+                        fontSize={11} 
+                        fill="hsl(var(--foreground))"
+                      />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-border/30">
+                {data.shiftSummary.map((s, i) => (
+                  <div key={i} className="text-center">
+                    <div className="text-[10px] font-semibold text-muted-foreground uppercase mb-1">SHIFT {s.shift}</div>
+                    <div className="text-sm font-bold text-foreground">{(s.production.today / (data?.shiftSummary.reduce((acc, x) => acc + x.production.today, 0) || 1) * 100).toFixed(1)}%</div>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-border/30">
-              {data.shiftSummary.map((s, i) => (
-                <div key={i} className="text-center">
-                  <div className="text-[10px] font-semibold text-muted-foreground uppercase mb-1">SHIFT {s.shift}</div>
-                  <div className="text-sm font-bold text-foreground">{(s.production.today / (data?.shiftSummary.reduce((acc, x) => acc + x.production.today, 0) || 1) * 100).toFixed(1)}%</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </GlassCard>
+          </GlassCard>
 
-        {/* Card 2: Shift Efficiency status (Bar Chart) */}
-        <GlassCard className="p-6 flex flex-col min-h-[420px]">
-          <h3 className="text-lg font-semibold mb-6 text-center">Shift Efficiency Benchmark</h3>
-          <div className="flex-1 flex flex-col">
-            <div className="w-full h-[280px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={data.shiftSummary.map(s => ({ 
-                    name: `Shift ${s.shift}`, 
-                    Efficiency: s.efficiency.today,
-                    fill: SHIFT_COLORS[s.shift as keyof typeof SHIFT_COLORS]
-                  }))}
-                  margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis 
-                    dataKey="name" 
-                    axisLine={false} 
-                    tickLine={false} 
-                    fontSize={12} 
-                    stroke="hsl(var(--muted-foreground))"
-                    label={{ value: 'Working Shifts', position: 'insideBottom', offset: -15, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
-                  />
-                  <YAxis 
-                    domain={[0, 100]}
-                    axisLine={false} 
-                    tickLine={false} 
-                    fontSize={12} 
-                    stroke="hsl(var(--muted-foreground))"
-                    label={{ value: 'Efficiency (%)', angle: -90, position: 'insideLeft', offset: 10, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
-                  />
-                  <Tooltip 
-                    cursor={{ fill: 'hsl(var(--muted)/0.15)' }}
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
-                  />
-                  <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
-                  <Bar 
-                    dataKey="Efficiency" 
-                    radius={[4, 4, 0, 0]} 
-                    barSize={60}
+          {/* Card 2: Shift Efficiency status (Bar Chart) */}
+          <GlassCard className="p-6 flex flex-col min-h-[420px]">
+            <h3 className="text-lg font-semibold mb-6 text-center">Shift Efficiency Benchmark</h3>
+            <div className="flex-1 flex flex-col">
+              <div className="w-full h-[280px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={data.shiftSummary.map(s => ({ 
+                      name: `Shift ${s.shift}`, 
+                      Efficiency: s.efficiency.today,
+                      fill: SHIFT_COLORS[s.shift as keyof typeof SHIFT_COLORS]
+                    }))}
+                    margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
                   >
-                    {data.shiftSummary.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={SHIFT_COLORS[entry.shift as keyof typeof SHIFT_COLORS]} />
-                    ))}
-                    <LabelList 
-                      dataKey="Efficiency" 
-                      position="top" 
-                      formatter={(v: number) => `${v.toFixed(1)}%`} 
-                      fontSize={11} 
-                      fill="hsl(var(--foreground))"
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis 
+                      dataKey="name" 
+                      axisLine={false} 
+                      tickLine={false} 
+                      fontSize={12} 
+                      stroke="hsl(var(--muted-foreground))"
+                      label={{ value: 'Working Shifts', position: 'insideBottom', offset: -15, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
                     />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+                    <YAxis 
+                      domain={[0, 100]}
+                      axisLine={false} 
+                      tickLine={false} 
+                      fontSize={12} 
+                      stroke="hsl(var(--muted-foreground))"
+                      label={{ value: 'Efficiency (%)', angle: -90, position: 'insideLeft', offset: 10, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
+                    />
+                    <Tooltip 
+                      cursor={{ fill: 'hsl(var(--muted)/0.15)' }}
+                      contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
+                    />
+                    <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
+                    <Bar 
+                      dataKey="Efficiency" 
+                      radius={[4, 4, 0, 0]} 
+                      barSize={60}
+                    >
+                      {data.shiftSummary.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={SHIFT_COLORS[entry.shift as keyof typeof SHIFT_COLORS]} />
+                      ))}
+                      <LabelList 
+                        dataKey="Efficiency" 
+                        position="top" 
+                        formatter={(v: number) => `${v.toFixed(1)}%`} 
+                        fontSize={11} 
+                        fill="hsl(var(--foreground))"
+                      />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-4 pt-4 border-t border-border/30 flex justify-center gap-6">
+                {data.shiftSummary.map((s, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: SHIFT_COLORS[s.shift as keyof typeof SHIFT_COLORS] }} />
+                    <span className="text-xs font-semibold text-muted-foreground">SHIFT {s.shift}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="mt-4 pt-4 border-t border-border/30 flex justify-center gap-6">
-              {data.shiftSummary.map((s, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: SHIFT_COLORS[s.shift as keyof typeof SHIFT_COLORS] }} />
-                  <span className="text-xs font-semibold text-muted-foreground">SHIFT {s.shift}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </GlassCard>
+          </GlassCard>
 
-        {/* Card 3: Group Productivity (Scrollable Bar Chart) */}
-        <GlassCard className="p-6 flex flex-col min-h-[480px] lg:col-span-2">
-          <h3 className="text-lg font-semibold mb-6 text-center">Group-wise Productivity Dashboard</h3>
-          <div className="flex-1 overflow-x-auto scrollbar-thin scrollbar-thumb-primary/20 scrollbar-track-transparent">
-            <div style={{ width: calculatedChartWidth, height: 380 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={data.groups.map(g => ({
-                    name: g.groupName,
-                    'Shift A': g.shiftA.production,
-                    'Shift B': g.shiftB.production,
-                    'Shift C': g.shiftC.production,
-                    total: g.shiftA.production + g.shiftB.production + g.shiftC.production
-                  }))}
-                  margin={{ top: 30, right: 30, left: 30, bottom: 55 }}
-                  barSize={45}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis 
-                    dataKey="name" 
-                    axisLine={false} 
-                    tickLine={false} 
-                    interval={0}
-                    dy={10}
-                    tick={(props) => (
-                      <Text
-                        {...props}
-                        width={80}
-                        textAnchor="middle"
-                        verticalAnchor="start"
-                        fontSize={11}
-                        fill="hsl(var(--muted-foreground))"
-                      >
-                        {props.payload.value}
-                      </Text>
-                    )}
-                    label={{ value: 'Loom Groups', position: 'insideBottom', offset: -40, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
-                  />
-                  <YAxis 
-                    axisLine={false} 
-                    tickLine={false} 
-                    fontSize={12} 
-                    stroke="hsl(var(--muted-foreground))"
-                    label={{ value: 'Production (Mtrs)', angle: -90, position: 'insideLeft', offset: -5, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
-                  />
-                  <Tooltip 
-                     cursor={{ fill: 'hsl(var(--muted)/0.15)' }}
-                     contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
-                  />
-                  <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
-                  <Bar dataKey="Shift A" stackId="a" fill={SHIFT_COLORS.A} radius={[0, 0, 0, 0]}>
-                    <LabelList dataKey="Shift A" position="center" fill="#fff" fontSize={10} formatter={(v: number) => v > 50 ? v.toFixed(0) : ''} />
-                  </Bar>
-                  <Bar dataKey="Shift B" stackId="a" fill={SHIFT_COLORS.B} radius={[0, 0, 0, 0]}>
-                    <LabelList dataKey="Shift B" position="center" fill="#fff" fontSize={10} formatter={(v: number) => v > 50 ? v.toFixed(0) : ''} />
-                  </Bar>
-                  <Bar dataKey="Shift C" stackId="a" fill={SHIFT_COLORS.C} radius={[4, 4, 0, 0]}>
-                    <LabelList dataKey="Shift C" position="center" fill="#fff" fontSize={10} formatter={(v: number) => v > 50 ? v.toFixed(0) : ''} />
-                    <LabelList dataKey="total" position="top" fill="hsl(var(--foreground))" fontSize={12} dy={-10} formatter={(v: number) => v.toFixed(0)} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+          {/* Card 3: Group Productivity (Scrollable Bar Chart) */}
+          <GlassCard className="p-6 flex flex-col min-h-[480px] lg:col-span-2">
+            <h3 className="text-lg font-semibold mb-6 text-center">Group-wise Productivity Dashboard</h3>
+            <div className="flex-1 overflow-x-auto scrollbar-thin scrollbar-thumb-primary/20 scrollbar-track-transparent">
+              <div style={{ width: calculatedChartWidth, height: 380 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={data.groups.map(g => ({
+                      name: g.groupName,
+                      'Shift A': g.shiftA.production,
+                      'Shift B': g.shiftB.production,
+                      'Shift C': g.shiftC.production,
+                      total: g.shiftA.production + g.shiftB.production + g.shiftC.production
+                    }))}
+                    margin={{ top: 30, right: 30, left: 30, bottom: 55 }}
+                    barSize={45}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis 
+                      dataKey="name" 
+                      axisLine={false} 
+                      tickLine={false} 
+                      interval={0}
+                      dy={10}
+                      tick={(props) => (
+                        <Text
+                          {...props}
+                          width={80}
+                          textAnchor="middle"
+                          verticalAnchor="start"
+                          fontSize={11}
+                          fill="hsl(var(--muted-foreground))"
+                        >
+                          {props.payload.value}
+                        </Text>
+                      )}
+                      label={{ value: 'Loom Groups', position: 'insideBottom', offset: -40, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
+                    />
+                    <YAxis 
+                      axisLine={false} 
+                      tickLine={false} 
+                      fontSize={12} 
+                      stroke="hsl(var(--muted-foreground))"
+                      label={{ value: 'Production (Mtrs)', angle: -90, position: 'insideLeft', offset: -5, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
+                    />
+                    <Tooltip 
+                       cursor={{ fill: 'hsl(var(--muted)/0.15)' }}
+                       contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
+                    />
+                    <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
+                    <Bar dataKey="Shift A" stackId="a" fill={SHIFT_COLORS.A} radius={[0, 0, 0, 0]}>
+                      <LabelList dataKey="Shift A" position="center" fill="#fff" fontSize={10} formatter={(v: number) => v > 50 ? v.toFixed(0) : ''} />
+                    </Bar>
+                    <Bar dataKey="Shift B" stackId="a" fill={SHIFT_COLORS.B} radius={[0, 0, 0, 0]}>
+                      <LabelList dataKey="Shift B" position="center" fill="#fff" fontSize={10} formatter={(v: number) => v > 50 ? v.toFixed(0) : ''} />
+                    </Bar>
+                    <Bar dataKey="Shift C" stackId="a" fill={SHIFT_COLORS.C} radius={[4, 4, 0, 0]}>
+                      <LabelList dataKey="Shift C" position="center" fill="#fff" fontSize={10} formatter={(v: number) => v > 50 ? v.toFixed(0) : ''} />
+                      <LabelList dataKey="total" position="top" fill="hsl(var(--foreground))" fontSize={12} dy={-10} formatter={(v: number) => v.toFixed(0)} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
-          </div>
-        </GlassCard>
+          </GlassCard>
 
-        {/* Card 4: Efficiency Profiling (Scrollable Area Chart) */}
-        <GlassCard className="p-6 flex flex-col min-h-[480px] lg:col-span-2">
-          <h3 className="text-lg font-semibold mb-6 text-center">Loom Group Efficiency Profile</h3>
-          <div className="flex-1 overflow-x-auto scrollbar-thin scrollbar-thumb-violet-500/20 scrollbar-track-transparent">
-            <div style={{ width: calculatedChartWidth, height: 380 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={data.groups.map(g => ({
-                    name: g.groupName,
-                    Efficiency: (g.shiftA.efficiency + g.shiftB.efficiency + g.shiftC.efficiency) / 3
-                  }))}
-                  margin={{ top: 20, right: 30, left: 30, bottom: 55 }}
-                >
-                  <defs>
-                    <linearGradient id="colorEff" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.4}/>
-                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis 
-                    dataKey="name" 
-                    axisLine={false} 
-                    tickLine={false} 
-                    interval={0}
-                    dy={10}
-                    tick={(props) => (
-                      <Text
-                        {...props}
-                        width={80}
-                        textAnchor="middle"
-                        verticalAnchor="start"
-                        fontSize={11}
-                        fill="hsl(var(--muted-foreground))"
-                      >
-                        {props.payload.value}
-                      </Text>
-                    )}
-                    label={{ value: 'Loom Groups', position: 'insideBottom', offset: -40, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
-                  />
-                  <YAxis 
-                    domain={[0, 110]} 
-                    axisLine={false} 
-                    tickLine={false} 
-                    fontSize={12}
-                    stroke="hsl(var(--muted-foreground))"
-                    label={{ value: 'Average Efficiency (%)', angle: -90, position: 'insideLeft', offset: -5, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
-                  />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
-                  />
-                  <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
-                  <Area 
-                    type="monotone" 
-                    dataKey="Efficiency" 
-                    stroke="hsl(var(--primary))" 
-                    strokeWidth={3}
-                    fillOpacity={1} 
-                    fill="url(#colorEff)" 
-                    dot={{ r: 4, fill: "hsl(var(--primary))", strokeWidth: 2, stroke: "#fff" }}
-                    activeDot={{ r: 6, strokeWidth: 2, stroke: "#fff" }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+          {/* Card 4: Efficiency Profiling (Scrollable Area Chart) */}
+          <GlassCard className="p-6 flex flex-col min-h-[480px] lg:col-span-2">
+            <h3 className="text-lg font-semibold mb-6 text-center">Loom Group Efficiency Profile</h3>
+            <div className="flex-1 overflow-x-auto scrollbar-thin scrollbar-thumb-violet-500/20 scrollbar-track-transparent">
+              <div style={{ width: calculatedChartWidth, height: 380 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={data.groups.map(g => ({
+                      name: g.groupName,
+                      Efficiency: (g.shiftA.efficiency + g.shiftB.efficiency + g.shiftC.efficiency) / 3
+                    }))}
+                    margin={{ top: 20, right: 30, left: 30, bottom: 55 }}
+                  >
+                    <defs>
+                      <linearGradient id="colorEff" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.4}/>
+                        <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis 
+                      dataKey="name" 
+                      axisLine={false} 
+                      tickLine={false} 
+                      interval={0}
+                      dy={10}
+                      tick={(props) => (
+                        <Text
+                          {...props}
+                          width={80}
+                          textAnchor="middle"
+                          verticalAnchor="start"
+                          fontSize={11}
+                          fill="hsl(var(--muted-foreground))"
+                        >
+                          {props.payload.value}
+                        </Text>
+                      )}
+                      label={{ value: 'Loom Groups', position: 'insideBottom', offset: -40, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
+                    />
+                    <YAxis 
+                      domain={[0, 110]} 
+                      axisLine={false} 
+                      tickLine={false} 
+                      fontSize={12}
+                      stroke="hsl(var(--muted-foreground))"
+                      label={{ value: 'Average Efficiency (%)', angle: -90, position: 'insideLeft', offset: -5, fontSize: 10, fontWeight: 600, fill: 'hsl(var(--muted-foreground))' }}
+                    />
+                    <Tooltip 
+                      contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
+                    />
+                    <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
+                    <Area 
+                      type="monotone" 
+                      dataKey="Efficiency" 
+                      stroke="hsl(var(--primary))" 
+                      strokeWidth={3}
+                      fillOpacity={1} 
+                      fill="url(#colorEff)" 
+                      dot={{ r: 4, fill: "hsl(var(--primary))", strokeWidth: 2, stroke: "#fff" }}
+                      activeDot={{ r: 6, strokeWidth: 2, stroke: "#fff" }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
             </div>
-          </div>
-        </GlassCard>
+          </GlassCard>
+        </div>
       </div>
     </div>
   ) : null;

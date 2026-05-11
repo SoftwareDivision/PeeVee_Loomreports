@@ -84,6 +84,8 @@ namespace PeeVee.API.DTOs
         public List<DailyProductionTrendDto> Last7DaysTrend { get; set; } = new();
         public ComparisonDataDto TwoDayComparison { get; set; } = new();
         public List<ShiftProductionDto> ShiftWiseData { get; set; } = new();
+        public List<LoomComparisonDto> LoomComparison { get; set; } = new();
+        public List<GroupWiseComparisonDto> DailyComparison { get; set; } = new();
     }
 
     public class DailyProductionTrendDto
@@ -108,6 +110,18 @@ namespace PeeVee.API.DTOs
         public string Shift { get; set; } = "";
         public decimal Production { get; set; }
         public decimal Efficiency { get; set; }
+    }
+
+    public class LoomComparisonDto
+    {
+        public string LoomNo { get; set; } = "";
+        public string Date { get; set; } = ""; // Added for daily breakdown
+        public decimal AvgPick { get; set; }
+        public decimal AvgEPI { get; set; }
+        public decimal AvgRPM { get; set; }
+        public decimal TotalPick { get; set; }
+        public decimal TotalProduction { get; set; }
+        public decimal AvgEfficiency { get; set; }
     }
 
     public class ShedRpmDto

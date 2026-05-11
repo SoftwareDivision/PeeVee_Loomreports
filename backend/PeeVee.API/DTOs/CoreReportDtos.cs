@@ -7,6 +7,7 @@ namespace PeeVee.API.DTOs
         public List<ShiftSummaryDto> ShiftSummary { get; set; } = new();
         public PlantAvgDto PlantAvg { get; set; } = new();
         public List<DetentionSummaryMetricDto> MajorDetentions { get; set; } = new();
+        public List<GroupWiseComparisonDto> DailyComparison { get; set; } = new();
 
         // Additional Info
         public string Remarks { get; set; } = string.Empty;
@@ -106,6 +107,23 @@ namespace PeeVee.API.DTOs
         public string Today { get; set; } = "00:00"; // Assuming time format from image
         public string UpToDate { get; set; } = "00:00";
         public bool ExcludeFromTotal { get; set; }
+    }
+    
+    public class GroupWiseComparisonDto
+    {
+        public string Date { get; set; } = "";
+        public decimal TotalProduction { get; set; }
+        public decimal AvgEfficiency { get; set; }
+        public decimal AvgRPM { get; set; }
+        public decimal AvgPick { get; set; }
+        public decimal AvgEPI { get; set; }
+        public decimal TotalPick { get; set; }
+        public decimal ShiftAProd { get; set; }
+        public decimal ShiftBProd { get; set; }
+        public decimal ShiftCProd { get; set; }
+        public decimal ShiftAEff { get; set; }
+        public decimal ShiftBEff { get; set; }
+        public decimal ShiftCEff { get; set; }
     }
 
     // ── E-Shed & Jacquard Report ──
