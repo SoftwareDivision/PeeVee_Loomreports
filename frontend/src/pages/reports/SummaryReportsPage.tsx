@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Loader2, Filter } from 'lucide-react';
 import { exportToExcel } from '@/utils/excelExport';
@@ -67,19 +68,28 @@ export default function SummaryReportsPage() {
     to: endOfMonth(getUtcNow())
   });
 
-  // Sync activeTab with URL
+  const [searchParams, setSearchParams] = useSearchParams();
   const tabs = ['production', 'rpm', 'efficiency', 'epi-ppi', 'ktg-gtg', 'overall', 'comparison'];
+  
   const [activeTab, setActiveTab] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    const tab = params.get('view');
+    const tab = searchParams.get('tab') || searchParams.get('view');
     return tabs.includes(tab || '') ? tab! : 'production';
   });
 
+  // Sync state if URL changes externally
+  useEffect(() => {
+    const tab = searchParams.get('tab') || searchParams.get('view');
+    if (tab && tabs.includes(tab) && tab !== activeTab) {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
+
   const handleTabChange = (val: string) => {
     setActiveTab(val);
-    const params = new URLSearchParams(window.location.search);
-    params.set('view', val);
-    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+    setSearchParams(prev => {
+      prev.set('tab', val);
+      return prev;
+    });
   };
 
   const fetchData = async () => {

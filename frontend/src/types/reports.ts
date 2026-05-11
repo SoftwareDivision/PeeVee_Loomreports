@@ -74,6 +74,7 @@ export const SUMMARY_REPORTS: ReportDefinition[] = [
   { id: 'shed-epi-ppi', title: 'Shed Wise EPI/PPI/Reed Count', shortTitle: 'Shed EPI/PPI', href: '/reports/summary?tab=epi-ppi', icon: 'BarChart3', category: 'summary', requiredPermission: 'view:summary' },
   { id: 'shed-efficiency', title: 'Shed Wise Efficiency', shortTitle: 'Shed Eff', href: '/reports/summary?tab=efficiency', icon: 'Activity', category: 'summary', requiredPermission: 'view:summary' },
   { id: 'shed-ktg-gtg', title: 'Shed Wise Ktg/Gtg/Reed Change', shortTitle: 'Shed Ktg', href: '/reports/summary?tab=ktg-gtg', icon: 'RefreshCw', category: 'summary', requiredPermission: 'view:summary' },
+  { id: 'plant-comparison', title: '7-Day Performance Comparison', shortTitle: 'Comparison', href: '/reports/summary?tab=comparison', icon: 'BarChart2', category: 'summary', requiredPermission: 'view:summary' },
   { id: 'overall', title: 'Overall Report', shortTitle: 'Overall', href: '/reports/summary?tab=overall', icon: 'LayoutDashboard', category: 'summary', requiredPermission: 'view:summary' },
 ];
 
