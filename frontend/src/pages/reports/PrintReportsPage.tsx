@@ -192,27 +192,7 @@ export default function PrintReportsPage() {
 
         {/* ── Report Sections ── */}
         <div className="print-reports-grid">
-          {/* ── SINGLE Formal Company Header for the whole bundle ── */}
-          {selectedReports.length > 0 && (
-            <div className="hidden print:block print-company-header mb-6 relative">
-              {isoNumber && (
-                <div style={{ position: 'absolute', right: 0, top: 0, fontSize: '9pt', fontWeight: 'bold', border: '1px solid #000', padding: '1px 6px', zIndex: 10 }}>
-                  {isoNumber}
-                </div>
-              )}
-              <div className="print-company-name">Pee Vee Textiles Ltd. JAMB</div>
-              <div className="print-division">Weaving Division</div>
-              <div className="print-report-title">
-                {selectedReports.length === 1 
-                  ? selectedReports[0].title 
-                  : "Daily Production Reports"}
-              </div>
-              <div className="print-date-line">
-                Date: {format(globalDate, 'MMM d, yyyy')}
-                {globalShift && globalShift !== 'All' ? ` | Shift: ${globalShift}` : ''}
-              </div>
-            </div>
-          )}
+          {/* Company header is now rendered per-report inside each wrapper */}
 
           {selectedIds.length === 0 && (
             <div className="no-print p-16 text-center border-2 border-dashed rounded-2xl bg-card/30 flex flex-col items-center">
@@ -230,16 +210,31 @@ export default function PrintReportsPage() {
               if (!ReportComponent) return null;
               
               return (
-                <div
+              <div
                   key={`${report.id}-${refreshKey}`}
                   className="print-hub-report"
                   data-report-id={report.id}
                 >
-                  <ReportComponent 
-                    date={globalDate} 
-                    shift={globalShift} 
-                    isPrintHub={true}
-                  />
+                  {/* ── Per-report company header (print only) ── */}
+                  <div className="hidden print:block print-report-header">
+                    {isoNumber && <div className="print-iso">{isoNumber}</div>}
+                    <div className="print-company-name">Pee Vee Textiles Ltd. JAMB</div>
+                    <div className="print-division">Weaving Division</div>
+                    <div className="print-report-title">{report.title}</div>
+                    <div className="print-date-line">
+                      Date: {format(globalDate, 'MMM d, yyyy')}
+                      {globalShift && globalShift !== 'All' ? ` | Shift: ${globalShift}` : ''}
+                    </div>
+                  </div>
+
+                  {/* ── Inner wrapper — zoom-to-fit scales this to one page ── */}
+                  <div className="print-hub-report-inner">
+                    <ReportComponent 
+                      date={globalDate} 
+                      shift={globalShift} 
+                      isPrintHub={true}
+                    />
+                  </div>
                 </div>
               );
             })}

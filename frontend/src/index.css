@@ -299,8 +299,8 @@
 
 /* ===== PRINT STYLES ===== */
 @page {
-  margin: 5mm;
-  size: auto;
+  margin: 6mm 4mm;
+  size: legal landscape; /* Legal (8.5×14in) landscape — matches client printer */
 }
 
 @media print {
@@ -323,7 +323,7 @@
 
   * {
     overflow: visible !important;
-    transform: none !important;
+    /* NOTE: transform:none removed — it was blocking zoom-to-fit scaling on .print-hub-report-inner */
     transition: none !important;
   }
 
@@ -773,14 +773,32 @@
   display: none !important;
 }
 
-/* HUB PRINT SETTINGS */
+/* HUB PRINT SETTINGS — 1 report per page, legal landscape */
 @media print {
+
+  /* ── Shared company header hidden; each report has its own ── */
+  .print-company-header {
+    display: none !important;
+  }
+
   .print-reports-grid {
     display: block !important;
     width: 100% !important;
   }
 
-  /* Reset hub cards for physical paper */
+  /* Remove space-y-6 gaps — each report is already on its own page */
+  .print-reports-grid .space-y-6 {
+    display: block !important;
+  }
+  .print-reports-grid .space-y-6 > * + * {
+    margin-top: 0 !important;
+  }
+
+  /* ─────────────────────────────────────────────────────────────
+     EACH .print-hub-report = ONE PAGE
+     The wrapper itself is just an organisational block — the
+     page break fires BETWEEN wrappers, not inside them.
+  ───────────────────────────────────────────────────────────── */
   .print-hub-report {
     display: block !important;
     width: 100% !important;
@@ -791,16 +809,281 @@
     background: transparent !important;
     page-break-after: always !important;
     break-after: page !important;
+    /* Do NOT use break-inside:avoid — that's what caused overflow on big reports */
+    page-break-inside: auto !important;
+    break-inside: auto !important;
   }
 
-  /* Force tables to show on paper */
+  /* Last report: no trailing blank page */
+  .print-hub-report:last-child {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  /* ── Per-report company header ── */
+  .print-hub-report .print-report-header {
+    display: block !important;
+    text-align: center;
+    border: 1px solid #000;
+    padding: 2px 6px;
+    margin-bottom: 3px !important;
+    background: white !important;
+    position: relative;
+  }
+
+  .print-hub-report .print-report-header .print-iso {
+    position: absolute;
+    right: 0;
+    top: 0;
+    font-size: 9pt;
+    font-weight: bold;
+    border-left: 1px solid #000;
+    border-bottom: 1px solid #000;
+    padding: 1px 5px;
+  }
+
+  .print-hub-report .print-report-header .print-company-name {
+    font-size: 11pt;
+    font-weight: bold;
+    margin-bottom: 0px;
+    color: #000 !important;
+  }
+
+  .print-hub-report .print-report-header .print-division {
+    font-size: 9pt;
+    font-weight: bold;
+    margin-bottom: 0px;
+    color: #000 !important;
+  }
+
+  .print-hub-report .print-report-header .print-report-title {
+    font-size: 10pt;
+    font-weight: bold;
+    margin-bottom: 0px;
+    color: #000 !important;
+  }
+
+  .print-hub-report .print-report-header .print-date-line {
+    font-size: 8pt;
+    color: #000 !important;
+    text-align: right;
+    border-top: 1px solid #ccc;
+    margin-top: 1px;
+    padding-top: 1px;
+  }
+
+  /* ── Compact inner report padding ── */
+  .print-hub-report > * {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* ── Hide chart/comparison sections that bleed into extra pages ── */
+  .print-hub-report .recharts-wrapper,
+  .print-hub-report .recharts-responsive-container,
+  .print-hub-report canvas,
+  .print-hub-report [class*="Chart"],
+  .print-hub-report [class*="chart"],
+  .print-hub-report [class*="Comparison"],
+  .print-hub-report [class*="comparison"],
+  .print-hub-report [class*="Dashboard"],
+  .print-hub-report [class*="dashboard"],
+  .print-hub-report .chart-view,
+  .print-hub-report .chart-container,
+  /* Any section whose heading text contains "Comparison" — belt-and-suspenders */
+  .print-hub-report [class*="comparison-section"],
+  .print-hub-report [class*="ComparisonSection"],
+  .print-hub-report [class*="SortWiseComparison"],
+  .print-hub-report [class*="GroupWiseComparison"],
+  /* Recharts wrappers at any nesting level */
+  .print-hub-report svg.recharts-surface,
+  /* Tab panels that aren't the table view */
+  .print-hub-report [role="tabpanel"]:not([data-report-table]) {
+    display: none !important;
+  }
+
+  /* ── Tables: auto layout so columns size to their content ── */
+  .print-hub-report table {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: auto !important;
+    border-collapse: collapse !important;
+  }
+
+  /* ── Text density — compact for legal landscape ── */
+  .print-hub-report,
+  .print-hub-report table,
+  .print-hub-report th,
+  .print-hub-report td,
+  .print-hub-report p,
+  .print-hub-report span,
+  .print-hub-report div {
+    font-size: 7.5pt !important;
+    line-height: 1.1 !important;
+  }
+
+  .print-hub-report th,
+  .print-hub-report td {
+    padding: 1px 2px !important;
+    border: 0.5pt solid #000 !important;
+    vertical-align: middle !important;
+    white-space: nowrap !important;
+    /* NO overflow:hidden / text-overflow — was silently clipping last column */
+  }
+
+  /* ── Section headings inside reports ── */
+  .print-hub-report h1,
+  .print-hub-report h2,
+  .print-hub-report h3,
+  .print-hub-report h4 {
+    font-size: 8pt !important;
+    margin: 1px 0 !important;
+    padding: 0 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+  }
+
+  /* ── Force print-only table blocks to show ── */
   .print-hub-report .hidden.print\:block {
     display: block !important;
   }
 
-  /* Hide Hub action buttons in printout */
+  /* ── Hide buttons and tab controls ── */
   .print-hub-report button,
-  .print-hub-report [role="tablist"] {
+  .print-hub-report [role="tablist"],
+  .print-hub-report [data-orientation="horizontal"] {
     display: none !important;
+  }
+
+  /* ── Prevent any single row from breaking across pages ── */
+  .print-hub-report tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* ── thead repeats on each page if a report's table spans pages ── */
+  .print-hub-report thead {
+    display: table-header-group !important;
+  }
+}
+/*
+ * ── PER-REPORT ZOOM-TO-FIT ─────────────────────────────────────
+ *
+ *  Each report gets its own zoom calibrated to its content density.
+ *  Legal landscape usable area: ~345mm wide × ~202mm tall.
+ *
+ *  zoom < 1  → shrink (dense/tall reports like Group Wise)
+ *  zoom = 1  → no change (reports that naturally fit)
+ *
+ *  The inner wrapper width is counter-expanded (100% / zoom) so
+ *  tables still stretch to fill the full paper width after scaling.
+ *
+ *  To tune: open print preview, check which reports are too
+ *  small/large and adjust the zoom value for that report ID.
+ * ────────────────────────────────────────────────────────────── */
+@media print {
+
+  /*
+   * ── ZOOM STRATEGY ─────────────────────────────────────────────
+   * Legal landscape: 355.6mm wide × 215.9mm tall, minus 6mm+6mm
+   * margins = ~343mm × ~204mm usable.
+   *
+   * The inner wrapper is set to exactly the usable paper width in
+   * its pre-zoom coordinate space (343mm / zoom), so after zoom
+   * it always fills exactly the printable width — no clipping,
+   * no blank right margin.
+   *
+   * zoom drives the vertical fit: use smaller values for taller
+   * reports (more groups/rows).
+   * ─────────────────────────────────────────────────────────── */
+
+  /*
+   * ── ZOOM-TO-FIT STRATEGY ───────────────────────────────────────
+   * Legal landscape usable area: ~343mm wide × ~200mm tall (after 6mm margins).
+   *
+   * Each .print-hub-report-inner is:
+   *   1. Scaled DOWN via zoom (shrinks content to fit in height)
+   *   2. Width counter-expanded (343mm / zoom) so the table still fills
+   *      the full paper width after scaling — no blank right margin.
+   *
+   * The .print-hub-report wrapper is forced to exactly one page height
+   * via max-height, ensuring nothing bleeds onto a second page.
+   *
+   * Tune zoom per report: smaller = more compression (taller reports).
+   * After changing, open Chrome print preview at Legal / Landscape and
+   * verify each report fits in its single page.
+   * ──────────────────────────────────────────────────────────────── */
+
+  /* Default inner wrapper — clear any inherited overflow */
+  .print-hub-report-inner {
+    display: block !important;
+    overflow: visible !important;
+    transform-origin: top left !important;
+  }
+
+  /* Constrain each report wrapper to exactly one legal-landscape page */
+  .print-hub-report {
+    max-height: 200mm !important;
+    overflow: hidden !important;
+  }
+
+  /* ── MULTI-PAGE EXEMPTIONS ──
+     Reports that are naturally very long (many groups/rows) and 
+     should be allowed to span multiple pages in the hub bundle. */
+  [data-report-id="shift-wise-rpm"].print-hub-report {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* ── GROUP WISE ── tallest report: up to 9 groups + summary panel */
+  [data-report-id="group-wise"] .print-hub-report-inner {
+    zoom: 0.62 !important;
+    width: calc(343mm / 0.62) !important;
+    max-width: calc(343mm / 0.62) !important;
+  }
+
+  /* ── MACHINE WISE ── many rows per machine */
+  [data-report-id="machine-wise"] .print-hub-report-inner {
+    zoom: 0.72 !important;
+    width: calc(343mm / 0.72) !important;
+    max-width: calc(343mm / 0.72) !important;
+  }
+
+  /* ── MONTHLY LOOM ── wide + tall */
+  [data-report-id="monthly-loom"] .print-hub-report-inner {
+    zoom: 0.72 !important;
+    width: calc(343mm / 0.72) !important;
+    max-width: calc(343mm / 0.72) !important;
+  }
+
+  /* ── SORT PRODUCTION ── medium density */
+  [data-report-id="sort-production"] .print-hub-report-inner {
+    zoom: 0.80 !important;
+    width: calc(343mm / 0.80) !important;
+    max-width: calc(343mm / 0.80) !important;
+  }
+
+  /* ── SORT WISE PRODUCTION ── medium density */
+  [data-report-id="sort-wise-production"] .print-hub-report-inner {
+    zoom: 0.80 !important;
+    width: calc(343mm / 0.80) !important;
+    max-width: calc(343mm / 0.80) !important;
+  }
+
+  /* ── DETENTIONS ── medium density */
+  [data-report-id="detentions"] .print-hub-report-inner {
+    zoom: 0.82 !important;
+    width: calc(343mm / 0.82) !important;
+    max-width: calc(343mm / 0.82) !important;
+  }
+
+  /* ── LIGHTER REPORTS: e-shed, knotting, shift-wise-rpm, shift-wise ── */
+  [data-report-id="e-shed-jacquard"] .print-hub-report-inner,
+  [data-report-id="knotting-gaitting"] .print-hub-report-inner,
+  [data-report-id="shift-wise-rpm"] .print-hub-report-inner,
+  [data-report-id="shift-wise"] .print-hub-report-inner {
+    zoom: 0.88 !important;
+    width: calc(343mm / 0.88) !important;
+    max-width: calc(343mm / 0.88) !important;
   }
 }

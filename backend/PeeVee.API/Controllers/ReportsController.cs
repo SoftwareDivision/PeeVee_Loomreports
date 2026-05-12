@@ -1902,6 +1902,20 @@ namespace PeeVee.API.Controllers
                 }
 
                 // ── Group by Sort ──
+                // Get MTD production for UpToDate column
+                var mtdStartDate = new DateOnly(targetDateEnd.Year, targetDateEnd.Month, 1);
+                var mtdProdData = await _context.DailyProduction.AsNoTracking()
+                    .Where(p => p.ProductionDate >= mtdStartDate && p.ProductionDate <= targetDateEnd)
+                    .ToListAsync();
+                
+                // Filter MTD by the same looms
+                mtdProdData = mtdProdData.Where(p => filteredLoomNos.Contains(p.LoomNo)).ToList();
+                
+                var mtdSortSummary = mtdProdData
+                    .Where(r => !string.IsNullOrEmpty(r.SortNo))
+                    .GroupBy(r => (string)r.SortNo)
+                    .ToDictionary(g => g.Key, g => Math.Round((decimal)g.Sum(r => (double)(r.ProductionMeters ?? 0)), 1));
+
                 var sortSummary = processedRecords
                     .Where(r => !string.IsNullOrEmpty(r.SortNo))
                     .GroupBy(r => (string)r.SortNo)
@@ -1910,7 +1924,7 @@ namespace PeeVee.API.Controllers
                         SortName = g.Key,
                         AvgSpeed = g.Any(r => r.RPM > 0) ? Math.Round((decimal)g.Where(r => r.RPM > 0).Average(r => (double)r.RPM), 0) : 0,
                         TodayMeters = Math.Round((decimal)g.Sum(r => (double)r.Production), 1),
-                        UpToDateMeters = 0, // In this new logic, we show range total as TodayMeters
+                        UpToDateMeters = mtdSortSummary.ContainsKey(g.Key) ? mtdSortSummary[g.Key] : 0,
                         LoomCount = g.Select(r => r.LoomNo).Distinct().Count(),
                         AvgMeter = g.Select(r => r.LoomNo).Distinct().Count() > 0 
                             ? Math.Round((decimal)g.Sum(r => (double)r.Production) / g.Select(r => r.LoomNo).Distinct().Count(), 1) : 0,
@@ -1951,6 +1965,7 @@ namespace PeeVee.API.Controllers
                 {
                     Data = sortSummary,
                     TotalTodayMeters = sortSummary.Sum(s => s.TodayMeters),
+                    TotalUpToDateMeters = sortSummary.Sum(s => s.UpToDateMeters),
                     GroupWiseComparison = groupWise,
                     ShedWiseComparison = shedWise
                 });

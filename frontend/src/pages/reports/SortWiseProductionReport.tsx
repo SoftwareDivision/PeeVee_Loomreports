@@ -39,6 +39,7 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
   const [shedComparison, setShedComparison] = useState<SortWiseComparisonData[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalTodayMeters, setTotalTodayMeters] = useState<number>(0);
+  const [totalUpToDateMeters, setTotalUpToDateMeters] = useState<number>(0);
   const [apiMessage, setApiMessage] = useState<string | null>(null);
   
   const [date, setDate] = useState<Date>(propDate || subDays(getUtcNow(), 1));
@@ -107,6 +108,7 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
         setGroupComparison(json.groupWiseComparison || []);
         setShedComparison(json.shedWiseComparison || []);
         setTotalTodayMeters(json.totalTodayMeters || 0);
+        setTotalUpToDateMeters(json.totalUpToDateMeters || 0);
         setApiMessage(json.message || null);
       } else {
         const errorText = await res.text();
@@ -119,6 +121,7 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
       setGroupComparison([]);
       setShedComparison([]);
       setTotalTodayMeters(0);
+      setTotalUpToDateMeters(0);
     } finally {
       setLoading(false);
     }
@@ -137,6 +140,17 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
     );
   }, [data, searchTerm]);
 
+  // Split data for 4-column print layout
+  const printChunks = useMemo(() => {
+    const chunkCount = 4;
+    const itemsPerChunk = Math.ceil(filteredData.length / chunkCount);
+    const chunks = [];
+    for (let i = 0; i < chunkCount; i++) {
+      chunks.push(filteredData.slice(i * itemsPerChunk, (i + 1) * itemsPerChunk));
+    }
+    return chunks;
+  }, [filteredData]);
+
   const handleExport = () => {
     if (!filteredData.length) return;
     exportToExcel({
@@ -146,6 +160,7 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
         { key: 'avgSpeed', header: 'Avg Speed (RPM)' },
         { key: 'loomCount', header: 'Loom Count' },
         { key: 'todayMeters', header: 'Total Meters' },
+        { key: 'upToDateMeters', header: 'Upto-date Meter' },
         { key: 'avgMeter', header: 'Avg Meter' },
         { key: 'avgEfficiency', header: 'Avg Efficiency (%)' },
       ],
@@ -159,13 +174,14 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
   });
 
   const columns = [
-    { key: 'srNo' as const, header: 'Sr No.', align: 'center' as const, render: (_:any, __:any, index:number) => index + 1 },
+    { key: 'srNo' as const, header: 'Sr No.', align: 'center' as const, render: (_:any, __:any, index:number) => index + 1, className: 'print:hidden' },
     { key: 'sortName' as const, header: 'Sort Name', sortable: true },
-    { key: 'avgSpeed' as const, header: 'Avg Speed (RPM)', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
-    { key: 'loomCount' as const, header: 'Loom Count', align: 'center' as const },
-    { key: 'todayMeters' as const, header: 'Total Meters', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
-    { key: 'avgMeter' as const, header: 'Avg Meter', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
-    { key: 'avgEfficiency' as const, header: 'Avg Eff %', align: 'right' as const, render: (v: unknown) => Number(v || 0).toFixed(2) + '%' },
+    { key: 'avgSpeed' as const, header: 'Avg. Speed', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
+    { key: 'loomCount' as const, header: 'Loom Count', align: 'center' as const, className: 'print:hidden' },
+    { key: 'todayMeters' as const, header: "Today's Meter", align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
+    { key: 'upToDateMeters' as const, header: 'Uptodate Meter', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString() },
+    { key: 'avgMeter' as const, header: 'Avg Meter', align: 'right' as const, render: (v: unknown) => Number(v || 0).toLocaleString(), className: 'print:hidden' },
+    { key: 'avgEfficiency' as const, header: 'Avg Eff %', align: 'right' as const, render: (v: unknown) => Number(v || 0).toFixed(2) + '%', className: 'print:hidden' },
   ];
 
   const comparisonCols = [
@@ -275,25 +291,59 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
                 @page { size: landscape !important; margin: 0.3cm !important; }
                 .print-text { font-size: 8pt !important; }
                 .print-table { border-collapse: collapse; width: 100%; border: 0.4pt solid black; }
-                .print-table th, .print-table td { border: 0.4pt solid black; padding: 4px 6px !important; line-height: 1.2; }
+                .print-table th, .print-table td { border: 0.4pt solid black; padding: 1px 3px !important; line-height: 1.1; font-size: 7.5pt !important; }
+                .print-hide { display: none !important; }
+                .print-grid-4 { display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 4px !important; align-items: start !important; }
               }
             `}} />
           </div>
 
           <div className="space-y-4">
-            <h3 className="text-lg font-bold flex items-center gap-2 print:text-sm">
+            <h3 className="text-lg font-bold flex items-center gap-2 print:text-sm print:mb-2">
               <BarChart3 className="h-5 w-5 text-primary" />
               Sort-wise Production
             </h3>
-            <DataTable
-              data={filteredData}
-              columns={columns}
-              keyField="sortName"
-              message={apiMessage}
-            />
+            
+            {/* Main view for screen */}
+            <div className="print:hidden">
+              <DataTable
+                data={filteredData}
+                columns={columns}
+                keyField="sortName"
+                message={apiMessage}
+              />
+            </div>
+
+            {/* Side-by-side view for print */}
+            <div className="hidden print:block">
+              <div className="print-grid-4">
+                {printChunks.map((chunk, idx) => (
+                  <table key={idx} className="print-table">
+                    <thead>
+                      <tr>
+                        <th className="text-left">Sort Name</th>
+                        <th className="text-right">Avg. Speed</th>
+                        <th className="text-right">Today's</th>
+                        <th className="text-right">Uptodate</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {chunk.map((item, i) => (
+                        <tr key={i}>
+                          <td className="text-left font-medium">{item.sortName}</td>
+                          <td className="text-right">{Number(item.avgSpeed || 0).toLocaleString()}</td>
+                          <td className="text-right">{Number(item.todayMeters || 0).toLocaleString()}</td>
+                          <td className="text-right">{Number(item.upToDateMeters || 0).toLocaleString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ))}
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 print:grid-cols-2 print:gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 print-hide">
             <div className="space-y-4">
               <h3 className="text-lg font-bold flex items-center gap-2 print:text-sm">
                 <LayoutGrid className="h-5 w-5 text-primary" />
@@ -320,9 +370,15 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
           </div>
 
           <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border print:hidden">
-            <div className="flex justify-between items-center font-bold text-lg">
-              <span>Grand Total Production:</span>
-              <span className="text-primary">{totalTodayMeters.toLocaleString()} mtrs</span>
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-4 font-bold text-lg">
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground text-sm uppercase tracking-wider">Total Production:</span>
+                <span className="text-primary">{totalTodayMeters.toLocaleString()} mtrs</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground text-sm uppercase tracking-wider">Upto-date Total:</span>
+                <span className="text-primary">{totalUpToDateMeters.toLocaleString()} mtrs</span>
+              </div>
             </div>
           </div>
         </div>
