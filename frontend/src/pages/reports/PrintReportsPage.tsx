@@ -205,7 +205,7 @@ export default function PrintReportsPage() {
           )}
 
           <div className="space-y-6">
-            {selectedReports.map(report => {
+            {selectedReports.map((report, index) => {
               const ReportComponent = REPORT_COMPONENT_MAP[report.id];
               if (!ReportComponent) return null;
               
@@ -216,16 +216,23 @@ export default function PrintReportsPage() {
                   data-report-id={report.id}
                 >
                   {/* ── Per-report company header (print only) ── */}
-                  <div className="hidden print:block print-report-header">
-                    {isoNumber && <div className="print-iso">{isoNumber}</div>}
-                    <div className="print-company-name">Pee Vee Textiles Ltd. JAMB</div>
-                    <div className="print-division">Weaving Division</div>
-                    <div className="print-report-title">{report.title}</div>
-                    <div className="print-date-line">
-                      Date: {format(globalDate, 'MMM d, yyyy')}
-                      {globalShift && globalShift !== 'All' ? ` | Shift: ${globalShift}` : ''}
+                  {/* Modified: Only show full header for the first report; simple title for others */}
+                  {index === 0 ? (
+                    <div className="hidden print:block print-report-header">
+                      {isoNumber && <div className="print-iso">{isoNumber}</div>}
+                      <div className="print-company-name">Pee Vee Textiles Ltd. JAMB</div>
+                      <div className="print-division">Weaving Division</div>
+                      <div className="print-report-title">Daily Production Reports</div>
+                      <div className="print-date-line">
+                        Date: {format(globalDate, 'MMM d, yyyy')}
+                        {globalShift && globalShift !== 'All' ? ` | Shift: ${globalShift}` : ''}
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="hidden print:block text-center border-b border-black mb-2 py-1 bg-gray-50">
+                      <span className="text-sm font-bold uppercase tracking-wider">{report.title}</span>
+                    </div>
+                  )}
 
                   {/* ── Inner wrapper — zoom-to-fit scales this to one page ── */}
                   <div className="print-hub-report-inner">
