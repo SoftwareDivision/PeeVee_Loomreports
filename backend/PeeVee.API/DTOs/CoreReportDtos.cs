@@ -8,12 +8,23 @@ namespace PeeVee.API.DTOs
         public PlantAvgDto PlantAvg { get; set; } = new();
         public List<DetentionSummaryMetricDto> MajorDetentions { get; set; } = new();
         public List<GroupWiseComparisonDto> DailyComparison { get; set; } = new();
+        public List<SortLoomMetricDto> SortLoomDetails { get; set; } = new();
 
         // Additional Info
         public string Remarks { get; set; } = string.Empty;
         public decimal PlantUnitToday { get; set; }
         public decimal PlantUnitUpToDate { get; set; }
         public string IsoNumber { get; set; } = string.Empty;
+    }
+
+    public class SortLoomMetricDto
+    {
+        public string SortName { get; set; } = string.Empty;
+        public string LoomNo { get; set; } = string.Empty;
+        public string LoomType { get; set; } = string.Empty;
+        public decimal RPM { get; set; }
+        public decimal Meter { get; set; }
+        public decimal Efficiency { get; set; }
     }
 
     public class MetricPairDto
@@ -69,6 +80,7 @@ namespace PeeVee.API.DTOs
         public decimal AvgSpeed { get; set; } // RPM
         public decimal TodayMeters { get; set; }
         public decimal UpToDateMeters { get; set; }
+        public decimal AvgEfficiency { get; set; }
     }
 
     public class ShiftMetricsDto

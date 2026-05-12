@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment } from 'react';
 import * as XLSX from 'xlsx';
 import { useSearchParams } from 'react-router-dom';
 import { ReportProps } from '@/types/reports';
@@ -56,6 +56,16 @@ interface SortProductionItem {
   avgSpeed: number;
   todayMeters: number;
   upToDateMeters: number;
+  avgEfficiency: number;
+}
+
+interface SortLoomMetric {
+  sortName: string;
+  loomNo: string;
+  loomType: string;
+  rpm: number;
+  meter: number;
+  efficiency: number;
 }
 
 interface LoomDetailItem {
@@ -108,6 +118,7 @@ interface GroupWiseReportData {
   shiftSummary: ShiftSummary[];
   plantAvg: PlantAvg;
   majorDetentions: DetentionMetric[];
+  sortLoomDetails: SortLoomMetric[];
   remarks?: string;
   plantUnitToday?: number;
   plantUnitUpToDate?: number;
@@ -198,6 +209,12 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
   const [plantEditing, setPlantEditing] = useState(false);
   const [plantTodayDraft, setPlantTodayDraft] = useState<number>(0);
   const [plantUpToDateDraft, setPlantUpToDateDraft] = useState<number>(0);
+
+  const [comparisonSorts, setComparisonSorts] = useState<string[]>([]);
+  const [comparisonGroups, setComparisonGroups] = useState<string[]>([]);
+  const [comparisonSearch, setComparisonSearch] = useState('');
+  const [comparisonPage, setComparisonPage] = useState(1);
+  const [comparisonPageSize, setComparisonPageSize] = useState(20);
 
   useEffect(() => {
     const fetchFilterOptions = async () => {
@@ -1053,6 +1070,227 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
               </GlassCard>
             ))}
           </div>
+        )}
+
+        {!selectedGroupName && data && (
+          <GlassCard className="p-6 border-slate-300 dark:border-slate-700 shadow-lg overflow-hidden">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+              <div>
+                <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                  Comparison Between Loom Types
+                </h3>
+                <p className="text-sm text-muted-foreground mt-1">Analyze performance of the same sorts across different loom categories</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-9 min-w-[140px] justify-between">
+                      <span>{comparisonSorts.length === 0 ? "All Sorts" : `${comparisonSorts.length} Sorts`}</span>
+                      <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[200px] p-2" align="end">
+                    <input
+                      placeholder="Search sorts..."
+                      className="w-full mb-2 px-2 py-1 text-sm border rounded"
+                      value={comparisonSearch}
+                      onChange={e => setComparisonSearch(e.target.value)}
+                    />
+                    <div className="mb-2 flex items-center justify-between px-1">
+                      <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setComparisonSorts([])}>Clear All</Button>
+                    </div>
+                    <ScrollArea className="h-[200px]">
+                      <div className="space-y-1">
+                        {Array.from(new Set(data.groups.flatMap(g => g.sortProduction.map(s => s.sortName))))
+                          .filter(s => s.toLowerCase().includes(comparisonSearch.toLowerCase()))
+                          .sort()
+                          .map(sortName => (
+                            <label key={sortName} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent">
+                              <Checkbox
+                                checked={comparisonSorts.includes(sortName)}
+                                onCheckedChange={(checked) => {
+                                  setComparisonSorts(current => checked ? [...current, sortName] : current.filter(s => s !== sortName));
+                                }}
+                              />
+                              <span>{sortName}</span>
+                            </label>
+                          ))}
+                      </div>
+                    </ScrollArea>
+                  </PopoverContent>
+                </Popover>
+
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-9 min-w-[140px] justify-between">
+                      <span>{comparisonGroups.length === 0 ? "All Types" : `${comparisonGroups.length} Types`}</span>
+                      <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[200px] p-2" align="end">
+                    <div className="mb-2 flex items-center justify-between px-1">
+                      <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setComparisonGroups([])}>Clear All</Button>
+                    </div>
+                    <ScrollArea className="h-[150px]">
+                      <div className="space-y-1">
+                        {data.groups.map(g => (
+                          <label key={g.groupName} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent">
+                            <Checkbox
+                              checked={comparisonGroups.includes(g.groupName)}
+                              onCheckedChange={(checked) => {
+                                setComparisonGroups(current => checked ? [...current, g.groupName] : current.filter(s => s !== g.groupName));
+                              }}
+                            />
+                            <span>{g.groupName}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </PopoverContent>
+                </Popover>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 dark:bg-slate-900 border-b border-slate-300 dark:border-slate-800">
+                    <th rowSpan={2} className="p-3 text-left font-bold uppercase tracking-wider border-r border-slate-300 dark:border-slate-800 sticky left-0 bg-slate-100 dark:bg-slate-900 z-20">Sort Name</th>
+                    <th rowSpan={2} className="p-3 text-left font-bold uppercase tracking-wider border-r border-slate-300 dark:border-slate-800 sticky left-[120px] bg-slate-100 dark:bg-slate-900 z-20">Loom No</th>
+                    {data.groups.filter(g => comparisonGroups.length === 0 || comparisonGroups.includes(g.groupName)).map(g => (
+                      <th key={g.groupName} colSpan={3} className="p-2 text-center border-r border-slate-300 dark:border-slate-800 uppercase font-bold tracking-tight bg-blue-500/5 text-blue-700 dark:text-blue-400">
+                        {g.groupName}
+                      </th>
+                    ))}
+                  </tr>
+                  <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+                    {data.groups.filter(g => comparisonGroups.length === 0 || comparisonGroups.includes(g.groupName)).map(g => (
+                      <Fragment key={`${g.groupName}-sub`}>
+                        <th className="p-1.5 text-center text-[10px] font-bold text-muted-foreground uppercase border-r border-slate-100 dark:border-slate-800 w-16">RPM</th>
+                        <th className="p-1.5 text-center text-[10px] font-bold text-muted-foreground uppercase border-r border-slate-100 dark:border-slate-800 w-16">Meter</th>
+                        <th className="p-1.5 text-center text-[10px] font-bold text-muted-foreground uppercase border-r border-slate-300 dark:border-slate-800 w-16">Eff.</th>
+                      </Fragment>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {(() => {
+                    const fullDetails = data.sortLoomDetails
+                      .filter(d => comparisonSorts.length === 0 || comparisonSorts.includes(d.sortName))
+                      .filter(d => comparisonGroups.length === 0 || comparisonGroups.includes(d.loomType))
+                      .sort((a, b) => a.sortName.localeCompare(b.sortName) || a.loomNo.localeCompare(b.loomNo, undefined, { numeric: true }));
+
+                    const activeGroups = data.groups.filter(g => comparisonGroups.length === 0 || comparisonGroups.includes(g.groupName));
+                    const totalItems = fullDetails.length;
+                    const totalPages = Math.ceil(totalItems / comparisonPageSize);
+                    
+                    // Reset page if out of bounds
+                    if (comparisonPage > totalPages && totalPages > 0) {
+                      setComparisonPage(1);
+                    }
+
+                    const startIndex = (comparisonPage - 1) * comparisonPageSize;
+                    const paginatedDetails = fullDetails.slice(startIndex, startIndex + comparisonPageSize);
+
+                    if (fullDetails.length === 0) {
+                      return (
+                        <tr>
+                          <td colSpan={2 + (activeGroups.length * 3)} className="p-8 text-center text-muted-foreground italic">
+                            No loom data found for the selected sorts and types.
+                          </td>
+                        </tr>
+                      );
+                    }
+
+                    return (
+                      <>
+                        {paginatedDetails.map((detail, idx) => (
+                          <tr key={`${detail.sortName}-${detail.loomNo}-${idx}`} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/50 transition-colors group">
+                            <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-bold text-blue-600 dark:text-blue-400 sticky left-0 bg-white dark:bg-slate-950 z-10 group-hover:bg-slate-50/50">{detail.sortName}</td>
+                            <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-bold sticky left-[120px] bg-white dark:bg-slate-950 z-10 group-hover:bg-slate-50/50">{detail.loomNo}</td>
+                            {activeGroups.map(group => {
+                              const isMatch = detail.loomType === group.groupName;
+                              return (
+                                <Fragment key={group.groupName}>
+                                  <td className={`p-2 text-center font-mono border-r border-slate-100 dark:border-slate-800 ${!isMatch ? 'bg-slate-50/30 text-transparent' : ''}`}>
+                                    {isMatch ? detail.rpm : '-'}
+                                  </td>
+                                  <td className={`p-2 text-right font-mono font-bold border-r border-slate-100 dark:border-slate-800 ${!isMatch ? 'bg-slate-50/30 text-transparent' : 'text-emerald-600'}`}>
+                                    {isMatch ? detail.meter.toFixed(1) : '-'}
+                                  </td>
+                                  <td className={`p-2 text-right font-mono font-bold border-r border-slate-300 dark:border-slate-800 ${!isMatch ? 'bg-slate-50/30 text-transparent' : 'text-blue-600'}`}>
+                                    {isMatch ? detail.efficiency.toFixed(1) + '%' : '-'}
+                                  </td>
+                                </Fragment>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </>
+                    );
+                  })()}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+               <div className="flex items-center gap-4 text-[10px] text-muted-foreground uppercase font-bold tracking-widest">
+                  <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-emerald-500"></div> Production</div>
+                  <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-blue-500"></div> Efficiency</div>
+               </div>
+
+               {(() => {
+                 const fullDetails = data.sortLoomDetails
+                   .filter(d => comparisonSorts.length === 0 || comparisonSorts.includes(d.sortName))
+                   .filter(d => comparisonGroups.length === 0 || comparisonGroups.includes(d.loomType));
+                 
+                 const totalItems = fullDetails.length;
+                 const totalPages = Math.ceil(totalItems / comparisonPageSize);
+                 
+                 if (totalItems === 0) return null;
+
+                 return (
+                   <div className="flex items-center gap-2">
+                     <div className="flex items-center gap-2 mr-4">
+                       <span className="text-[10px] font-bold text-muted-foreground uppercase">Rows:</span>
+                       <select 
+                         value={comparisonPageSize} 
+                         onChange={(e) => {
+                           setComparisonPageSize(Number(e.target.value));
+                           setComparisonPage(1);
+                         }}
+                         className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-blue-500"
+                       >
+                         {[10, 20, 50, 100].map(size => (
+                           <option key={size} value={size}>{size}</option>
+                         ))}
+                       </select>
+                     </div>
+                     <Button 
+                       variant="outline" 
+                       size="sm" 
+                       className="h-8 w-8 p-0" 
+                       onClick={() => setComparisonPage(p => Math.max(1, p - 1))}
+                       disabled={comparisonPage === 1}
+                     >
+                       <ArrowLeft className="h-4 w-4" />
+                     </Button>
+                     <div className="text-[10px] font-bold bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700">
+                       PAGE {comparisonPage} OF {totalPages || 1}
+                     </div>
+                     <Button 
+                       variant="outline" 
+                       size="sm" 
+                       className="h-8 w-8 p-0" 
+                       onClick={() => setComparisonPage(p => Math.min(totalPages, p + 1))}
+                       disabled={comparisonPage >= totalPages}
+                     >
+                       <ArrowRight className="h-4 w-4" />
+                     </Button>
+                   </div>
+                 );
+               })()}
+            </div>
+          </GlassCard>
         )}
 
         {selectedGroupName && (

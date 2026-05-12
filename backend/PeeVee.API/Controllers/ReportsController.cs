@@ -901,9 +901,11 @@ namespace PeeVee.API.Controllers
 
 
             // Create "Groups" based on Loom Types
+            var loomGroupNameMap = new Dictionary<string, string>();
             foreach (var type in loomTypes)
             {
                 var typeLoomNos = looms.Where(l => (l.LoomType ?? "Other") == type).Select(l => l.LoomNo).ToList();
+                foreach (var lNo in typeLoomNos) loomGroupNameMap[lNo] = type;
                 
                 // For LoomType mapping, we don't need groupIdsForType anymore in E-Shed
                 // We will directly query the LoomType string in the loop
@@ -1213,14 +1215,47 @@ namespace PeeVee.API.Controllers
                     var sMtdData = groupMtd.Where(p => p.SortNo == sortNo).ToList();
                     
                     var combined = sTodayData.Concat(sMtdData).ToList();
-                    var avgSpeed = combined.Any(p => (p.ProductionMeters ?? 0) > 0) ? combined.Where(p => (p.ProductionMeters ?? 0) > 0).Average(p => (decimal)(p.RPM ?? 0)) : 0;
+                    var runningCombined = combined.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
+                    var avgSpeed = runningCombined.Any() ? runningCombined.Average(p => (decimal)(p.RPM ?? 0)) : 0;
+
+                    // Calculate Efficiency for this sort in this group (today)
+                    decimal sortEff = 0m;
+                    var sTodayRunning = sTodayData.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
+                    if (sTodayRunning.Any())
+                    {
+                        var sortActualProd = sTodayRunning.Sum(p => p.ProductionMeters ?? 0);
+                        var sortAvgRpm = (double)sTodayRunning.Average(p => p.RPM ?? 0);
+                        if (sortTotalsCache.TryGetValue(sortNo!, out var sm))
+                        {
+                            var pick = sm.Pick;
+                            if (sortAvgRpm > 0 && pick > 1.25 && calcProdFormula != null)
+                            {
+                                var calcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
+                                {
+                                    { "AvgRPM", sortAvgRpm },
+                                    { "LoomCount", sTodayRunning.Count },
+                                    { "AvgPPI", pick }
+                                });
+                                
+                                if (calcProd > 0 && effFormula != null)
+                                {
+                                    sortEff = (decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
+                                    {
+                                        { "Production", (double)sortActualProd },
+                                        { "CalculatedProduction", calcProd }
+                                    });
+                                }
+                            }
+                        }
+                    }
 
                     groupSortProduction.Add(new SortProductionItemDto
                     {
                         SortName = sortNo!,
                         AvgSpeed = Math.Round(avgSpeed, 0),
                         TodayMeters = Math.Round(sTodayData.Sum(p => p.ProductionMeters ?? 0), 1),
-                        UpToDateMeters = Math.Round(sMtdData.Sum(p => p.ProductionMeters ?? 0), 1)
+                        UpToDateMeters = Math.Round(sMtdData.Sum(p => p.ProductionMeters ?? 0), 1),
+                        AvgEfficiency = Math.Round(sortEff, 2)
                     });
                 }
 
@@ -1364,6 +1399,56 @@ namespace PeeVee.API.Controllers
                     }
                 });
             }
+
+            // â”€â”€ Sort-wise Loom Details for Comparison Card â”€â”€
+            var sortLoomDetails = new List<SortLoomMetricDto>();
+            var todaySortLoomGroups = todayProdData.GroupBy(p => new { p.SortNo, p.LoomNo });
+            foreach (var g in todaySortLoomGroups)
+            {
+                var sortNo = g.Key.SortNo;
+                var lNo = g.Key.LoomNo;
+                var groupName = loomGroupNameMap.TryGetValue(lNo, out var gn) ? gn : "Unknown";
+                
+                var items = g.ToList();
+                var actualProd = items.Sum(p => p.ProductionMeters ?? 0);
+                var runningItems = items.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
+                var avgRpm = runningItems.Any() ? (double)runningItems.Average(p => p.RPM ?? 0) : 0.0;
+                
+                decimal eff = 0m;
+                if (avgRpm > 0 && !string.IsNullOrEmpty(sortNo) && sortTotalsCache.TryGetValue(sortNo, out var sm))
+                {
+                    var pick = sm.Pick;
+                    if (pick > 1.25 && calcProdFormula != null)
+                    {
+                         var calcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
+                         {
+                             { "AvgRPM", avgRpm },
+                             { "LoomCount", 1.0 }, // Single loom
+                             { "AvgPPI", pick }
+                         });
+                         
+                         if (calcProd > 0 && effFormula != null)
+                         {
+                             eff = (decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
+                             {
+                                 { "Production", (double)actualProd },
+                                 { "CalculatedProduction", calcProd }
+                             });
+                         }
+                    }
+                }
+                
+                sortLoomDetails.Add(new SortLoomMetricDto
+                {
+                    SortName = sortNo ?? "",
+                    LoomNo = lNo,
+                    LoomType = groupName,
+                    RPM = Math.Round((decimal)avgRpm, 0),
+                    Meter = Math.Round(actualProd, 1),
+                    Efficiency = Math.Round(eff, 2)
+                });
+            }
+            result.SortLoomDetails = sortLoomDetails;
 
             // Plant Averages (Global) - Filter by ProductionMeters > 0
             var todayRunningData = todayProdData.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
