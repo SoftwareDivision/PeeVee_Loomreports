@@ -287,4 +287,45 @@ namespace PeeVee.API.DTOs
         public decimal Production { get; set; }
         public decimal Efficiency { get; set; }
     }
+
+    // ─────────────────────────────────────────────
+    //  Hard Waste Reports
+    // ─────────────────────────────────────────────
+    public class HardWasteReportDto
+    {
+        public List<HardWasteDailyRowDto> DailyData { get; set; } = new();
+        public List<HardWasteCategorySummaryDto> CategorySummaries { get; set; } = new();
+        public List<HardWasteUnitSummaryDto> UnitSummaries { get; set; } = new();
+        public decimal GrandTotal { get; set; }
+        public decimal MtdTotal { get; set; }
+        public decimal AvgDaily { get; set; }
+        public string? Message { get; set; }
+    }
+
+    public class HardWasteDailyRowDto
+    {
+        public string Date { get; set; } = "";
+        public Dictionary<string, decimal> UnitWeights { get; set; } = new();
+        public decimal LoomTotal { get; set; }
+        public decimal LeasingTotal { get; set; }
+        public decimal DrawingTotal { get; set; }
+        public decimal LDTotal { get; set; }
+        public decimal GrandTotal { get; set; }
+        public decimal PlasticWaste { get; set; }
+    }
+
+    public class HardWasteCategorySummaryDto
+    {
+        public string Category { get; set; } = "";
+        public decimal TotalWeight { get; set; }
+        public decimal Percentage { get; set; }
+    }
+
+    public class HardWasteUnitSummaryDto
+    {
+        public string UnitName { get; set; } = "";
+        public string Category { get; set; } = "";
+        public decimal TotalWeight { get; set; }
+        public decimal MtdWeight { get; set; }
+    }
 }

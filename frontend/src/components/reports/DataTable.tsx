@@ -10,6 +10,7 @@ interface Column<T> {
   sortable?: boolean;
   render?: (value: unknown, row: T, index: number) => React.ReactNode;
   highlight?: (value: unknown, row: T) => 'highest' | 'lowest' | null;
+  className?: string;
 }
 
 interface DataTableProps<T> {
@@ -88,7 +89,8 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
                     col.align === 'right' && 'text-right',
                     col.align === 'center' && 'text-center',
                     col.align !== 'right' && col.align !== 'center' && 'text-left',
-                    col.sortable && 'cursor-pointer select-none hover:text-primary transition-colors'
+                    col.sortable && 'cursor-pointer select-none hover:text-primary transition-colors',
+                    col.className
                   )}
                   onClick={col.sortable ? () => handleSort(String(col.key)) : undefined}
                 >
@@ -129,7 +131,8 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
                           col.align === 'right' && 'text-right',
                           col.align === 'center' && 'text-center',
                           highlight === 'highest' && 'bg-success/10 text-success font-semibold',
-                          highlight === 'lowest' && 'bg-destructive/10 text-destructive font-semibold'
+                          highlight === 'lowest' && 'bg-destructive/10 text-destructive font-semibold',
+                          col.className
                         )}
                       >
                         {col.render ? col.render(value, row, idx) : String(value ?? '')}
@@ -170,7 +173,8 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
                     'border border-black bg-gray-100 font-bold',
                     col.align === 'right' && 'text-right',
                     col.align === 'center' && 'text-center',
-                    col.align !== 'right' && col.align !== 'center' && 'text-left'
+                    col.align !== 'right' && col.align !== 'center' && 'text-left',
+                    col.className
                   )}
                 >
                   {col.header}
@@ -191,7 +195,8 @@ export function DataTable<T>({ data, columns, keyField, pageSize: defaultPageSiz
                           'border border-black',
                           col.align === 'right' && 'text-right',
                           col.align === 'center' && 'text-center',
-                          col.align !== 'right' && col.align !== 'center' && 'text-left'
+                          col.align !== 'right' && col.align !== 'center' && 'text-left',
+                          col.className
                         )}
                       >
                         {col.render ? col.render(value, row, idx) : String(value ?? '')}

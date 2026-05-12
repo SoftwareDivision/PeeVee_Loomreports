@@ -17,7 +17,7 @@ namespace PeeVee.API.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.0")
+                .HasAnnotation("ProductVersion", "9.0.1")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -40,7 +40,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AppPages", (string)null);
+                    b.ToTable("AppPages");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.DailyProduction", b =>
@@ -110,7 +110,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("ProductionDate", "LoomNo", "ShiftName");
 
-                    b.ToTable("DailyProduction", (string)null);
+                    b.ToTable("DailyProduction");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.DetentionData", b =>
@@ -171,7 +171,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("DetentionData", (string)null);
+                    b.ToTable("DetentionData");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.DetentionReason", b =>
@@ -198,7 +198,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("DetentionReasons", (string)null);
+                    b.ToTable("DetentionReasons");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.FormulaMaster", b =>
@@ -234,7 +234,42 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("FormulaMaster", (string)null);
+                    b.ToTable("FormulaMaster");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.Domain.HardWasteEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UnitName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("Weight")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("Date", "UnitName")
+                        .IsUnique();
+
+                    b.ToTable("HardWasteEntries");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.ImportHistory", b =>
@@ -255,7 +290,24 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ImportHistories", (string)null);
+                    b.ToTable("ImportHistories");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.Domain.IsoNumberMaster", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("IsoNumber")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("IsoNumberMasters");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.KnottingGaittingData", b =>
@@ -298,7 +350,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("KnottingGaittingData", (string)null);
+                    b.ToTable("KnottingGaittingData");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.LoomGroups", b =>
@@ -325,7 +377,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("GroupId");
 
-                    b.ToTable("LoomGroups", (string)null);
+                    b.ToTable("LoomGroups");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.LoomMaster", b =>
@@ -364,7 +416,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("WvgShed");
 
-                    b.ToTable("LoomMaster", (string)null);
+                    b.ToTable("LoomMaster");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.LoomStatus", b =>
@@ -417,7 +469,7 @@ namespace PeeVee.API.Migrations
                     b.HasIndex("ProductionDate", "LoomNo")
                         .IsUnique();
 
-                    b.ToTable("LoomStatus", (string)null);
+                    b.ToTable("LoomStatus");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.MachineProductionData", b =>
@@ -459,7 +511,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("MachineProductionData", (string)null);
+                    b.ToTable("MachineProductionData");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.MajorDetentionEntry", b =>
@@ -500,7 +552,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("GroupId");
 
-                    b.ToTable("MajorDetentionEntries", (string)null);
+                    b.ToTable("MajorDetentionEntries");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.ReportAdditionalInfo", b =>
@@ -530,7 +582,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ReportAdditionalInfo", (string)null);
+                    b.ToTable("ReportAdditionalInfo");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.RolePermissions", b =>
@@ -562,7 +614,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("RolePermissions", (string)null);
+                    b.ToTable("RolePermissions");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.Roles", b =>
@@ -583,7 +635,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Roles", (string)null);
+                    b.ToTable("Roles");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.ShiftMaster", b =>
@@ -615,7 +667,149 @@ namespace PeeVee.API.Migrations
                     b.HasIndex("ShiftName")
                         .IsUnique();
 
-                    b.ToTable("ShiftMaster", (string)null);
+                    b.ToTable("ShiftMaster");
+                });
+
+            modelBuilder.Entity("PeeVee.API.Models.Domain.SortAssignmentSnapshot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Direction")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("EndsInch1")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("EndsInch2")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("HsnCode")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LoomNo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("NoOfEndsDent")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("PicksInch1")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("PicksInch2")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("PicksInch3")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("ProductionDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ReedCount")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReedSpace")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Remarks")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ShiftName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("SortNo")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("UnsizedGlm")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("UnsizedGsm")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("WarpBlendPer1")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WarpBlendPer2")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WarpCount1")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WarpCount2")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WarpMaterial1")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WarpMaterial2")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WarpYarnType1")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WarpYarnType2")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Weave")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftBlendPer1")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftBlendPer2")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftBlendPer3")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftCount1")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftCount2")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftCount3")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftMaterial1")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftMaterial2")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftMaterial3")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftYarnType1")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftYarnType2")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WeftYarnType3")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductionDate", "LoomNo", "ShiftName")
+                        .IsUnique();
+
+                    b.ToTable("SortAssignmentSnapshots");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.SortMaster", b =>
@@ -744,7 +938,7 @@ namespace PeeVee.API.Migrations
                     b.HasIndex("SortNo")
                         .IsUnique();
 
-                    b.ToTable("SortMaster", (string)null);
+                    b.ToTable("SortMaster");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.TestingGroupWiseReport", b =>
@@ -807,7 +1001,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("TestingGroupWiseReports", (string)null);
+                    b.ToTable("TestingGroupWiseReports");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.UserLog", b =>
@@ -845,7 +1039,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("UserLogs", (string)null);
+                    b.ToTable("UserLogs");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.Users", b =>
@@ -885,7 +1079,7 @@ namespace PeeVee.API.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("PeeVee.API.Models.Domain.LoomStatus", b =>

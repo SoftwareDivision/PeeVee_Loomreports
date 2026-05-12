@@ -264,6 +264,23 @@ using (var scope = app.Services.CreateScope())
                     );
                 END
             ");
+
+            // Manual creation of HardWasteEntries table
+            await context.Database.ExecuteSqlRawAsync(@"
+                IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[HardWasteEntries]') AND type in (N'U'))
+                BEGIN
+                    CREATE TABLE [HardWasteEntries] (
+                        [Id] int NOT NULL IDENTITY,
+                        [Date] datetime2 NOT NULL,
+                        [Category] nvarchar(50) NOT NULL,
+                        [UnitName] nvarchar(50) NOT NULL,
+                        [Weight] decimal(18,2) NOT NULL,
+                        CONSTRAINT [PK_HardWasteEntries] PRIMARY KEY ([Id])
+                    );
+                    CREATE INDEX [IX_HardWasteEntries_Date] ON [HardWasteEntries] ([Date]);
+                    CREATE UNIQUE INDEX [IX_HardWasteEntries_Date_UnitName] ON [HardWasteEntries] ([Date], [UnitName]);
+                END
+            ");
         } catch (Exception ex) { 
             Console.WriteLine("Manual schema fix warning: " + ex.Message);
         }

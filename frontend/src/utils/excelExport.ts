@@ -27,7 +27,12 @@ interface ExportOptions {
 export function exportToExcel({ data, columns, filename, sheetName = 'Report', groupBy }: ExportOptions): void {
     if (!data.length) return;
 
-    let rows: Record<string, unknown>[];
+    // Helper to resolve nested keys like "unitWeights.W-1"
+    const getNestedValue = (obj: any, path: string) => {
+        return path.split('.').reduce((acc, part) => acc && acc[part], obj);
+    };
+
+    let rows: Record<string, unknown>[] = [];
 
     if (groupBy) {
         // Group data and insert group header rows
@@ -38,7 +43,6 @@ export function exportToExcel({ data, columns, filename, sheetName = 'Report', g
             groups.get(groupKey)!.push(row);
         });
 
-        rows = [];
         groups.forEach((groupRows, groupName) => {
             // Insert a group header row (first column has group name, rest empty)
             const headerRow: Record<string, unknown> = {};
@@ -51,7 +55,7 @@ export function exportToExcel({ data, columns, filename, sheetName = 'Report', g
             groupRows.forEach(row => {
                 const mapped: Record<string, unknown> = {};
                 columns.forEach(col => {
-                    mapped[col.header] = row[col.key] ?? '';
+                    mapped[col.header] = getNestedValue(row, col.key) ?? '';
                 });
                 rows.push(mapped);
             });
@@ -61,7 +65,7 @@ export function exportToExcel({ data, columns, filename, sheetName = 'Report', g
         rows = data.map(row => {
             const mapped: Record<string, unknown> = {};
             columns.forEach(col => {
-                mapped[col.header] = row[col.key] ?? '';
+                mapped[col.header] = getNestedValue(row, col.key) ?? '';
             });
             return mapped;
         });

@@ -433,12 +433,29 @@ export async function parseGenericExcelFile(file: File, expectedColumns: string[
               if (val.includes('/') || (val.includes('-') && val.split('-')[0].length !== 4)) {
                 const parts = val.split(/[/-]/);
                 if (parts.length === 3) {
-                  if (parts[2].length === 4) {
-                    // DD/MM/YYYY -> YYYY-MM-DD
-                    val = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-                  } else if (parts[0].length === 4) {
-                    // Already YYYY-MM-DD or YYYY-DD-MM (unlikely)
-                    val = `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+                  const monthMap: Record<string, string> = {
+                    'jan': '01', 'feb': '02', 'mar': '03', 'apr': '04', 'may': '05', 'jun': '06',
+                    'jul': '07', 'aug': '08', 'sep': '09', 'oct': '10', 'nov': '11', 'dec': '12'
+                  };
+
+                  let dd = parts[0].padStart(2, '0');
+                  let mm = parts[1].toLowerCase();
+                  let yyyy = parts[2];
+
+                  // Handle text month (Apr -> 04)
+                  if (monthMap[mm]) {
+                    mm = monthMap[mm];
+                  } else {
+                    mm = mm.padStart(2, '0');
+                  }
+
+                  if (yyyy.length === 2) yyyy = `20${yyyy}`;
+                  
+                  // Check if format is actually YYYY-MM-DD (e.g. 2026-04-01)
+                  if (parts[0].length === 4) {
+                     val = `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+                  } else {
+                     val = `${yyyy}-${mm}-${dd}`;
                   }
                 }
               }

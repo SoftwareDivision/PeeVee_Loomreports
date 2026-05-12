@@ -81,23 +81,23 @@ export function ReportContainer({
         {/* Content */}
         {children}
 
-        {chartView && tableView ? (
+        {(chartView || tableView) && (
           <>
             {/* Web View with Tabs */}
             <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6 print:hidden">
               <TabsList className="mb-4">
-                <TabsTrigger value="chart">Chart View</TabsTrigger>
-                <TabsTrigger value="table">Table View</TabsTrigger>
+                {chartView && <TabsTrigger value="chart">Chart View</TabsTrigger>}
+                {tableView && <TabsTrigger value="table">Table View</TabsTrigger>}
               </TabsList>
-              <TabsContent value="chart">{chartView}</TabsContent>
-              <TabsContent value="table">{tableView}</TabsContent>
+              {chartView && <TabsContent value="chart">{chartView}</TabsContent>}
+              {tableView && <TabsContent value="table">{tableView}</TabsContent>}
             </Tabs>
-            {/* Print View - Show Table Only */}
+            {/* Print View - Show Table if available, otherwise Charts */}
             <div className="hidden print:block print:mt-0 print:overflow-visible">
-              {tableView}
+              {tableView || chartView}
             </div>
           </>
-        ) : null}
+        )}
       </GlassCard>
     </motion.div>
   );

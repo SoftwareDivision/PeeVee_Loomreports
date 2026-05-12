@@ -65,7 +65,7 @@ export function validateCSVColumns(headers: string[]): { valid: boolean; missing
 /**
  * Parse CSV file and extract production data
  */
-export async function parseCSVFile(file: File): Promise<ExcelImportResult> {
+export async function parseCSVFile(file: File, expectedColumns?: string[]): Promise<ExcelImportResult> {
     const errors: { row: number; message: string }[] = [];
     const preview: ProductionLog[] = [];
 
@@ -102,7 +102,15 @@ export async function parseCSVFile(file: File): Promise<ExcelImportResult> {
 
         // Validate headers
         const headers = rows[0];
-        const columnValidation = validateCSVColumns(headers);
+        let columnValidation: { valid: boolean; missing: string[] };
+
+        if (expectedColumns && expectedColumns.length > 0) {
+            const normalizedHeaders = headers.map(h => h.toLowerCase().trim());
+            const missing = expectedColumns.filter(col => !normalizedHeaders.includes(col.toLowerCase()));
+            columnValidation = { valid: missing.length === 0, missing };
+        } else {
+            columnValidation = validateCSVColumns(headers);
+        }
 
         if (!columnValidation.valid) {
             return {

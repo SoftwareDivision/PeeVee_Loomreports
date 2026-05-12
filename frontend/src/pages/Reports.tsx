@@ -35,6 +35,7 @@ import {
     PinOff,
     Lock,
     ArrowLeft,
+    Trash2,
 } from "lucide-react";
 
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -58,7 +59,7 @@ const iconMap: Record<string, any> = {
     Calculator, Ruler, Scale, Maximize2, ListOrdered, TrendingUp, Layers,
     Settings2, Minimize2, AlignHorizontalDistributeCenter, Hash, FileCode,
     FileSpreadsheet, Grid3x3, Frame, ToggleLeft, Tag, BarChart2, BarChart3,
-    Activity, RefreshCw
+    Activity, RefreshCw, Trash2
 };
 
 const getIcon = (iconName: string) => iconMap[iconName] || Package;

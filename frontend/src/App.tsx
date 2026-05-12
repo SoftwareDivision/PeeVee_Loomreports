@@ -36,6 +36,7 @@ import AverageReportsPage from "./pages/reports/AverageReportsPage";
 import ReedSpaceReportsPage from "./pages/reports/ReedSpaceReportsPage";
 import SummaryReportsPage from "./pages/reports/SummaryReportsPage";
 import ShedWiseSummaryReport from "./pages/reports/ShedWiseSummaryReport";
+import HardWasteReport from "./pages/reports/HardWasteReport";
 
 // Count & Loom, Technical, Loom Details
 import CountReportsPage from "./pages/reports/CountReportsPage";
@@ -145,6 +146,9 @@ const App = () => (
 
                 {/* Shed-wise Summary Report */}
                 <Route path="/reports/shed-wise-summary" element={<ShedWiseSummaryReport />} />
+
+                {/* Hard Waste Report */}
+                <Route path="/reports/hard-waste" element={<HardWasteReport />} />
 
                 {/* PPC Data Routes */}
                 <Route path="/reports/ppc-advices" element={<PpcAdvicesPage />} />

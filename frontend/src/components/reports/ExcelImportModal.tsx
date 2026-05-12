@@ -63,11 +63,15 @@ export function ExcelImportModal({
         try {
             let importResult;
 
-            if (isCSV) {
-                importResult = await parseCSVFile(file);
-            } else if (expectedColumns && expectedColumns.length > 0) {
+            if (expectedColumns && expectedColumns.length > 0) {
+                // If expected columns are specified (like for Hard Waste), 
+                // we use the generic parser which handles both Excel and CSV via XLSX library.
                 importResult = await parseGenericExcelFile(file, expectedColumns);
+            } else if (isCSV) {
+                // Standard TMS CSV import
+                importResult = await parseCSVFile(file);
             } else {
+                // Standard TMS Excel import
                 importResult = await parseExcelFile(file);
             }
 

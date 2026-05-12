@@ -33,6 +33,7 @@ export const CORE_REPORTS: ReportDefinition[] = [
   { id: 'shift-wise', title: 'Shift Production Report', shortTitle: 'Shift Prod', href: '/reports/shift-wise', icon: 'Clock', category: 'core', requiredPermission: 'view:shift-wise' },
   { id: 'testing-group-wise', title: 'Testing Group-Wise Report', shortTitle: 'Test Group-Wise Report', href: '/reports/testing-group-wise', icon: 'Calculator', category: 'core', requiredPermission: 'view:group-wise' },
   { id: 'testing-eshed-jacquard', title: 'Testing E-Shed & Jacquard Report', shortTitle: 'Test E-Shed/Jacq Report', href: '/reports/testing-eshed-jacquard', icon: 'Calculator', category: 'core', requiredPermission: 'view:e-shed-jacquard' },
+  { id: 'hard-waste', title: 'Hard Waste Report', shortTitle: 'Hard Waste', href: '/reports/hard-waste', icon: 'Trash2', category: 'core', requiredPermission: 'view:summary' },
 ];
 
 // Average Reports (8-16) - Combined into one page with tabs
