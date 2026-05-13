@@ -1,13 +1,16 @@
 import { useState, useEffect, useMemo } from 'react';
+import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTable } from '@/components/reports/DataTable';
-import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { ReportFilterBar, type FilterMode } from '@/components/reports/ReportFilterBar';
 import { getCountLoomReport, type CountLoomData } from '@/services/countLoomService';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import { getUtcNow } from '@/utils/dateUtils';
+import { DateRange } from 'react-day-picker';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts';
 
 const TABS = [
@@ -23,15 +26,37 @@ export default function TechnicalAverageReportsPage() {
     const [activeTab, setActiveTab] = useState('avg-epi');
     const [searchTerm, setSearchTerm] = useState('');
 
-    useEffect(() => { fetchData(); }, []);
+    // Filter States
+    const [filterMode, setFilterMode] = useState<FilterMode>('current');
+    const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({
+        from: startOfMonth(getUtcNow()),
+        to: endOfMonth(getUtcNow())
+    });
+
+    useEffect(() => { fetchData(); }, [date, filterMode, dateRange]);
 
     const fetchData = async () => {
         setLoading(true);
         setError(null);
         try {
+            let startDate: Date | undefined;
+            let endDate: Date | undefined;
+
+            if (filterMode === 'current') {
+                startDate = date;
+                endDate = date;
+            } else if (filterMode === 'month') {
+                startDate = startOfMonth(date);
+                endDate = endOfMonth(date);
+            } else if (filterMode === 'custom' && dateRange?.from) {
+                startDate = dateRange.from;
+                endDate = dateRange.to || dateRange.from;
+            }
+
             const results = await Promise.all(
                 TABS.map(async (tab) => {
-                    const result = await getCountLoomReport(tab.key);
+                    const result = await getCountLoomReport(tab.key, startDate, endDate);
                     return { key: tab.key, result };
                 })
             );
@@ -81,9 +106,20 @@ export default function TechnicalAverageReportsPage() {
 
     const handlePrint = () => {
         const tabLabel = TABS.find(t => t.key === activeTab)?.label || activeTab;
+        let dateLabel = '';
+        if (filterMode === 'current') {
+            dateLabel = format(date, 'dd.MM.yyyy');
+        } else if (filterMode === 'month') {
+            dateLabel = format(date, 'MMMM yyyy');
+        } else if (filterMode === 'custom' && dateRange?.from) {
+            dateLabel = `${format(dateRange.from, 'dd.MM.yyyy')} - ${format(dateRange.to || dateRange.from, 'dd.MM.yyyy')}`;
+        } else {
+            dateLabel = format(new Date(), 'dd.MM.yyyy');
+        }
+
         handlePrintReport({
             title: 'Technical Averages',
-            dateLabel: `View: ${tabLabel}`,
+            dateLabel: `${tabLabel} (${dateLabel})`,
         });
     };
 
@@ -109,7 +145,13 @@ export default function TechnicalAverageReportsPage() {
             </motion.div>
 
             <ReportFilterBar
-                showDate={false}
+                showDate={true}
+                filterMode={filterMode}
+                onFilterModeChange={setFilterMode}
+                date={date}
+                onDateChange={setDate}
+                dateRange={dateRange}
+                onDateRangeChange={setDateRange}
                 showSearch={true}
                 searchTerm={searchTerm}
                 onSearchChange={setSearchTerm}

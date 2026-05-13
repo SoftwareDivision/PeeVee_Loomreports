@@ -1,16 +1,18 @@
 import { useState, useEffect, useMemo } from 'react';
-import { format } from 'date-fns';
+import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTable } from '@/components/reports/DataTable';
-import { ReportFilterBar } from '@/components/reports/ReportFilterBar';
+import { ReportFilterBar, type FilterMode } from '@/components/reports/ReportFilterBar';
 import { ReportContainer } from '@/components/reports/ReportContainer';
 import { getCountLoomReport, type CountLoomData } from '@/services/countLoomService';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
+import { getUtcNow } from '@/utils/dateUtils';
+import { DateRange } from 'react-day-picker';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts';
 
 const TABS = [
@@ -30,6 +32,14 @@ export default function TechnicalReports() {
     const [error, setError] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
 
+    // Filter States
+    const [filterMode, setFilterMode] = useState<FilterMode>('current');
+    const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({
+        from: startOfMonth(getUtcNow()),
+        to: endOfMonth(getUtcNow())
+    });
+
     // Sync activeTab with URL
     const activeTab = useMemo(() => {
         const path = location.pathname.split('/').pop();
@@ -40,15 +50,29 @@ export default function TechnicalReports() {
         navigate(`/reports/${value}`);
     };
 
-    useEffect(() => { fetchData(); }, []);
+    useEffect(() => { fetchData(); }, [date, filterMode, dateRange]);
 
     const fetchData = async () => {
         setLoading(true);
         setError(null);
         try {
+            let startDate: Date | undefined;
+            let endDate: Date | undefined;
+
+            if (filterMode === 'current') {
+                startDate = date;
+                endDate = date;
+            } else if (filterMode === 'month') {
+                startDate = startOfMonth(date);
+                endDate = endOfMonth(date);
+            } else if (filterMode === 'custom' && dateRange?.from) {
+                startDate = dateRange.from;
+                endDate = dateRange.to || dateRange.from;
+            }
+
             const results = await Promise.all(
                 TABS.map(async (tab) => {
-                    const result = await getCountLoomReport(tab.key);
+                    const result = await getCountLoomReport(tab.key, startDate, endDate);
                     return { key: tab.key, result };
                 })
             );
@@ -100,9 +124,20 @@ export default function TechnicalReports() {
 
     const handlePrint = () => {
         const tabLabel = TABS.find(t => t.key === activeTab)?.label || activeTab;
+        let dateLabel = '';
+        if (filterMode === 'current') {
+            dateLabel = format(date, 'dd.MM.yyyy');
+        } else if (filterMode === 'month') {
+            dateLabel = format(date, 'MMMM yyyy');
+        } else if (filterMode === 'custom' && dateRange?.from) {
+            dateLabel = `${format(dateRange.from, 'dd.MM.yyyy')} - ${format(dateRange.to || dateRange.from, 'dd.MM.yyyy')}`;
+        } else {
+            dateLabel = format(new Date(), 'dd.MM.yyyy');
+        }
+
         handlePrintReport({
             title: `${tabLabel} - Technical Reports`,
-            dateLabel: `${format(new Date(), 'dd.MM.yyyy')}`,
+            dateLabel: dateLabel,
         });
     };
 
@@ -238,7 +273,13 @@ export default function TechnicalReports() {
 
             <div className="mb-4">
                 <ReportFilterBar
-                    showDate={false}
+                    showDate={true}
+                    filterMode={filterMode}
+                    onFilterModeChange={setFilterMode}
+                    date={date}
+                    onDateChange={setDate}
+                    dateRange={dateRange}
+                    onDateRangeChange={setDateRange}
                     showSearch={true}
                     searchTerm={searchTerm}
                     onSearchChange={setSearchTerm}
