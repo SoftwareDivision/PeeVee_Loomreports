@@ -123,6 +123,14 @@ export function exportGroupWiseReportToExcel(data: any, filename: string): void 
     const wb = XLSX.utils.book_new();
     const ws_data: any[][] = [];
 
+    const formatMinsToTime = (mins: number | string) => {
+        const totalMinutes = typeof mins === 'string' ? parseInt(mins) : mins;
+        if (isNaN(totalMinutes) || totalMinutes <= 0) return "00:00";
+        const h = Math.floor(totalMinutes / 60);
+        const m = totalMinutes % 60;
+        return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+    };
+
     // Header Rows
     ws_data.push(["Pee Vee Textiles Ltd. JAMB"]);
     ws_data.push(["Weaving Division"]);
@@ -137,7 +145,6 @@ export function exportGroupWiseReportToExcel(data: any, filename: string): void 
 
     // We'll build the two-column layout by maintaining a current row for the left (Groups) and right (Summaries)
     let leftRow = 6;
-    let rightRow = 6;
 
     // Helper to write a Group block starting at a specific row/col
     const writeGroup = (group: any, startRow: number, startCol: number) => {
@@ -171,8 +178,6 @@ export function exportGroupWiseReportToExcel(data: any, filename: string): void 
     };
 
     // Write Groups in 2 columns (Left area: columns A-D and F-H approx)
-    // Actually, let's just do 1 group per block vertically for simplicity in Excel, or 2 groups side-by-side.
-    // Let's do 2 groups per row like print layout.
     for (let i = 0; i < data.groups.length; i++) {
         const group = data.groups[i];
         if (i % 2 === 0) {
@@ -183,7 +188,7 @@ export function exportGroupWiseReportToExcel(data: any, filename: string): void 
         }
     }
 
-    // Right Column: Summary Tables (Starting at Col S or something far right)
+    // Right Column: Summary Tables (Starting at Col S)
     let sRow = 6;
     const sCol = 18; // Column S
 
@@ -192,6 +197,12 @@ export function exportGroupWiseReportToExcel(data: any, filename: string): void 
     // 1. Shift Summary
     ensureRow(sRow); ws_data[sRow][sCol] = "Shift Summary";
     ensureRow(sRow+1); ws_data[sRow+1][sCol] = "Shift"; ws_data[sRow+1][sCol+1] = "Today's Prod"; ws_data[sRow+1][sCol+2] = "Upto Date Prod"; ws_data[sRow+1][sCol+3] = "Today Effi"; ws_data[sRow+1][sCol+4] = "Upto Dt Effi";
+    
+    let totalTodayProd = 0;
+    let totalUptodateProd = 0;
+    let totalTodayEff = 0;
+    let totalUptodateEff = 0;
+
     data.shiftSummary.forEach((s: any, idx: number) => {
         ensureRow(sRow+2+idx);
         ws_data[sRow+2+idx][sCol] = s.shift;
@@ -199,12 +210,27 @@ export function exportGroupWiseReportToExcel(data: any, filename: string): void 
         ws_data[sRow+2+idx][sCol+2] = s.production.upToDate;
         ws_data[sRow+2+idx][sCol+3] = s.efficiency.today;
         ws_data[sRow+2+idx][sCol+4] = s.efficiency.upToDate;
+
+        totalTodayProd += s.production.today;
+        totalUptodateProd += s.production.upToDate;
+        totalTodayEff += s.efficiency.today;
+        totalUptodateEff += s.efficiency.upToDate;
     });
-    sRow += 2 + data.shiftSummary.length + 1;
+
+    // Total Row for Shift Summary
+    const shiftTotalRowIdx = sRow + 2 + data.shiftSummary.length;
+    ensureRow(shiftTotalRowIdx);
+    ws_data[shiftTotalRowIdx][sCol] = "Total";
+    ws_data[shiftTotalRowIdx][sCol+1] = totalTodayProd;
+    ws_data[shiftTotalRowIdx][sCol+2] = totalUptodateProd;
+    ws_data[shiftTotalRowIdx][sCol+3] = totalTodayEff / (data.shiftSummary.length || 1);
+    ws_data[shiftTotalRowIdx][sCol+4] = totalUptodateEff / (data.shiftSummary.length || 1);
+
+    sRow = shiftTotalRowIdx + 2;
 
     // 2. Plant Averages
     ensureRow(sRow); ws_data[sRow][sCol] = "Plant Averages";
-    ensureRow(sRow+1); ws_data[sRow+1][sCol+1] = "Today's"; ws_data[sRow+1][sCol+2] = "Upto Date";
+    ensureRow(sRow+1); ws_data[sRow+1][sCol+1] = "TODAY"; ws_data[sRow+1][sCol+2] = "UPTO DATE";
     ensureRow(sRow+2); ws_data[sRow+2][sCol] = "Avg Pick"; ws_data[sRow+2][sCol+1] = data.plantAvg.avgPick.today; ws_data[sRow+2][sCol+2] = data.plantAvg.avgPick.upToDate;
     ensureRow(sRow+3); ws_data[sRow+3][sCol] = "Avg EPI"; ws_data[sRow+3][sCol+1] = data.plantAvg.avgEPI.today; ws_data[sRow+3][sCol+2] = data.plantAvg.avgEPI.upToDate;
     ensureRow(sRow+4); ws_data[sRow+4][sCol] = "Avg RPM"; ws_data[sRow+4][sCol+1] = data.plantAvg.avgRPM.today; ws_data[sRow+4][sCol+2] = data.plantAvg.avgRPM.upToDate;
@@ -214,13 +240,41 @@ export function exportGroupWiseReportToExcel(data: any, filename: string): void 
     // 3. Major Detentions
     ensureRow(sRow); ws_data[sRow][sCol] = "Major Detentions";
     ensureRow(sRow+1); ws_data[sRow+1][sCol] = "Reason"; ws_data[sRow+1][sCol+1] = "Today"; ws_data[sRow+1][sCol+2] = "Upto Date";
-    data.majorDetentions.filter((m: any) => !m.excludeFromTotal).forEach((m: any, idx: number) => {
-        ensureRow(sRow+2+idx);
-        ws_data[sRow+2+idx][sCol] = m.reason;
-        ws_data[sRow+2+idx][sCol+1] = m.today;
-        ws_data[sRow+2+idx][sCol+2] = m.upToDate;
+    
+    let detIdx = 0;
+    let totalDetToday = 0;
+    let totalDetUptodate = 0;
+
+    // Contributing Reasons
+    data.majorDetentions.filter((m: any) => !m.excludeFromTotal).forEach((m: any) => {
+        ensureRow(sRow+2+detIdx);
+        ws_data[sRow+2+detIdx][sCol] = m.reason;
+        ws_data[sRow+2+detIdx][sCol+1] = formatMinsToTime(m.today);
+        ws_data[sRow+2+detIdx][sCol+2] = formatMinsToTime(m.upToDate);
+        
+        totalDetToday += parseInt(m.today) || 0;
+        totalDetUptodate += parseInt(m.upToDate) || 0;
+        detIdx++;
     });
-    sRow += 2 + data.majorDetentions.filter((m: any) => !m.excludeFromTotal).length + 2;
+
+    // Total Detention Row
+    const detTotalRowIdx = sRow + 2 + detIdx;
+    ensureRow(detTotalRowIdx);
+    ws_data[detTotalRowIdx][sCol] = "Total";
+    ws_data[detTotalRowIdx][sCol+1] = formatMinsToTime(totalDetToday);
+    ws_data[detTotalRowIdx][sCol+2] = formatMinsToTime(totalDetUptodate);
+    detIdx++;
+
+    // Excluded Reasons (Special Detentions)
+    data.majorDetentions.filter((m: any) => m.excludeFromTotal).forEach((m: any) => {
+        ensureRow(sRow+2+detIdx);
+        ws_data[sRow+2+detIdx][sCol] = m.reason;
+        ws_data[sRow+2+detIdx][sCol+1] = m.today;
+        ws_data[sRow+2+detIdx][sCol+2] = m.upToDate;
+        detIdx++;
+    });
+
+    sRow += 2 + detIdx + 2;
 
     // 4. Units
     ensureRow(sRow); ws_data[sRow][sCol] = "UNITS"; ws_data[sRow][sCol+1] = "WVG PLANT";
