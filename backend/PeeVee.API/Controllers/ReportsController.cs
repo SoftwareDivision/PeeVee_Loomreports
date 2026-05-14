@@ -215,6 +215,7 @@ namespace PeeVee.API.Controllers
 
                 var todayProdData = await _productionRepo.ListAsync(new ProductionFilterSpecification(targetDate, null));
                 var mtdProdData = await _productionRepo.ListAsync(new ProductionFilterSpecification(queryStart, targetDate, null));
+                var actualMtdProdData = mtdProdData.Where(p => p.ProductionDate >= startOfMonth).ToList();
 
                 var result = new GroupWiseReportDto();
 
@@ -264,7 +265,7 @@ namespace PeeVee.API.Controllers
                 // The bulk approach (averaging all month's RPM/PPI then dividing) causes distortion
                 // because the CalculatedProduction formula is non-linear in PPI: 1/(PPI-1.25).
                 // We compute per-day, per-group metrics and aggregate, matching the TotalPick MTD method.
-                var mtdDates = mtdProdData.Select(p => p.ProductionDate).Distinct().OrderBy(d => d).ToList();
+                var mtdDates = actualMtdProdData.Select(p => p.ProductionDate).Distinct().OrderBy(d => d).ToList();
                 var groupLoomNosMap = groups.ToDictionary(g => g.GroupId, g => ParseLoomRanges(g.LoomRanges));
 
                 // Track weighted efficiency per (Group, Shift) for accurate MTD
@@ -279,7 +280,7 @@ namespace PeeVee.API.Controllers
                         foreach (var grp in groups)
                         {
                             var gNos = groupLoomNosMap[grp.GroupId];
-                            var sData = mtdProdData.Where(p =>
+                            var sData = actualMtdProdData.Where(p =>
                                 p.ProductionDate == dayDate && p.ShiftName == shiftKey &&
                                 (p.ProductionMeters ?? 0) > 0 &&
                                 int.TryParse(p.LoomNo, out int lNoDay) && gNos.Contains(lNoDay)
@@ -332,7 +333,7 @@ namespace PeeVee.API.Controllers
                 {
                     var groupLoomNos = ParseLoomRanges(group.LoomRanges);
                     var groupToday = todayProdData.Where(p => int.TryParse(p.LoomNo, out int lNo) && groupLoomNos.Contains(lNo)).ToList();
-                    var groupMtd = mtdProdData.Where(p => int.TryParse(p.LoomNo, out int lNo) && groupLoomNos.Contains(lNo)).ToList();
+                    var groupMtd = actualMtdProdData.Where(p => int.TryParse(p.LoomNo, out int lNo) && groupLoomNos.Contains(lNo)).ToList();
                     
                     (ShiftMetricsDto dto, double rawPick, double rawEpi, double rawRpm) CalcMetricsInternalAsync(List<DailyProduction> dataset, List<MajorDetentionEntry> detentions, string shiftName)
                     {
@@ -435,7 +436,7 @@ namespace PeeVee.API.Controllers
                 foreach (var s in new[] { "A", "B", "C" })
                 {
                     var sToday = todayProdData.Where(p => p.ShiftName == s && (p.ProductionMeters ?? 0) > 0).ToList();
-                    var sMtd   = mtdProdData.Where(p => p.ShiftName == s && (p.ProductionMeters ?? 0) > 0).ToList();
+                    var sMtd   = actualMtdProdData.Where(p => p.ShiftName == s && (p.ProductionMeters ?? 0) > 0).ToList();
                     var actualT = sToday.Sum(p => p.ProductionMeters ?? 0);
                     var actualM = sMtd.Sum(p => p.ProductionMeters ?? 0);
 
@@ -450,7 +451,7 @@ namespace PeeVee.API.Controllers
 
                 decimal GetPavg(List<DailyProduction> list, Func<DailyProduction, decimal?> sel) => list.Any(p => (sel(p) ?? 0) > 0) ? (decimal)Math.Round(list.Where(p => (sel(p) ?? 0) > 0).Average(p => (double)sel(p)!.Value), 2) : 0m;
                 var runT = todayProdData.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
-                var runM = mtdProdData.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
+                var runM = actualMtdProdData.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
                 var avgPickT = GetPavg(runT, p => p.PPI);
                 var avgPickM = GetPavg(runM, p => p.PPI);
 
@@ -472,7 +473,7 @@ namespace PeeVee.API.Controllers
                     }
                     else
                     {
-                        var dayData = mtdProdData.Where(p => p.ProductionDate == d && int.TryParse(p.LoomNo, out int lNo) && allGroupLoomNos.Contains(lNo)).ToList();
+                        var dayData = actualMtdProdData.Where(p => p.ProductionDate == d && int.TryParse(p.LoomNo, out int lNo) && allGroupLoomNos.Contains(lNo)).ToList();
                         var dayProd = dayData.Sum(p => p.ProductionMeters ?? 0);
                         var dayRun = dayData.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
                         var dayAvgPick = dayRun.Any(p => (p.PPI ?? 0) > 0) ? (decimal)Math.Round(dayRun.Where(p => (p.PPI ?? 0) > 0).Average(p => (double)p.PPI!.Value), 2, MidpointRounding.AwayFromZero) : 0m;
