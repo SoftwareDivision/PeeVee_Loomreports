@@ -286,10 +286,15 @@ interface ReportFilterBarProps {
   showShed?: boolean;
   availableSheds?: string[];
 
-  // Group Filter
+  // Group Filter (Single)
   groupId?: number;
   onGroupIdChange?: (groupId: number | undefined) => void;
   showGroup?: boolean;
+
+  // Group Filter (Multi)
+  groupIds?: number[];
+  onGroupIdsChange?: (ids: number[]) => void;
+  showMultiGroup?: boolean;
   availableGroups?: { groupId: number; groupName: string }[];
 
   extraFilters?: React.ReactNode;
@@ -330,6 +335,9 @@ export function ReportFilterBar({
   groupId,
   onGroupIdChange,
   showGroup = false,
+  groupIds,
+  onGroupIdsChange,
+  showMultiGroup = false,
   availableGroups = [],
   extraFilters,
   className,
@@ -358,6 +366,14 @@ export function ReportFilterBar({
     if (!onShedsChange || !sheds) return;
     onShedsChange(
       sheds.includes(shed) ? sheds.filter(s => s !== shed) : [...sheds, shed]
+    );
+  };
+  
+  // Group multi-select toggle
+  const toggleGroup = (id: number) => {
+    if (!onGroupIdsChange || !groupIds) return;
+    onGroupIdsChange(
+      groupIds.includes(id) ? groupIds.filter(g => g !== id) : [...groupIds, id]
     );
   };
 
@@ -460,6 +476,67 @@ export function ReportFilterBar({
             <SelectItem value="C">Shift C</SelectItem>
           </SelectContent>
         </Select>
+      )}
+
+      {/* ── Group Multi-Select ── */}
+      {showMultiGroup && onGroupIdsChange && availableGroups.length > 0 && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" className="h-10 min-w-[140px] justify-between border-none shadow-[0_4px_15px_rgb(0,0,0,0.03)] bg-white/70 backdrop-blur-sm rounded-xl font-bold text-slate-700 hover:bg-white transition-all">
+              <div className="flex items-center gap-2 overflow-hidden">
+                <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span className="truncate">
+                  {groupIds && groupIds.length > 0
+                    ? groupIds.length === 1 
+                      ? availableGroups.find(g => g.groupId === groupIds[0])?.groupName || "1 Group"
+                      : `${groupIds.length} Groups`
+                    : 'All Groups'}
+                </span>
+              </div>
+              <ChevronsUpDown className="ml-1 h-3 w-3 opacity-50 shrink-0" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-[240px] p-2 border-none shadow-2xl rounded-2xl bg-white/95 backdrop-blur-md" align="start">
+            <div className="flex items-center justify-between mb-2 px-2 py-1 border-b border-slate-100">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Loom Groups</span>
+              {groupIds && groupIds.length > 0 && (
+                <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px] font-bold text-primary hover:text-primary hover:bg-primary/5" onClick={() => onGroupIdsChange([])}>
+                  Clear Selection
+                </Button>
+              )}
+            </div>
+            <ScrollArea className="h-[250px] pr-2">
+              <div className="space-y-0.5 p-1">
+                {availableGroups.map(group => (
+                  <label key={group.groupId} className={cn(
+                    "flex items-center gap-3 px-3 py-2 rounded-xl cursor-pointer text-sm font-semibold transition-all group",
+                    groupIds?.includes(group.groupId) 
+                      ? "bg-primary/5 text-primary" 
+                      : "hover:bg-slate-50 text-slate-600"
+                  )}>
+                    <div className={cn(
+                      "w-4 h-4 rounded border flex items-center justify-center transition-all",
+                      groupIds?.includes(group.groupId)
+                        ? "bg-primary border-primary"
+                        : "border-slate-300 group-hover:border-primary/50"
+                    )}>
+                      <Checkbox
+                        checked={groupIds?.includes(group.groupId) ?? false}
+                        onCheckedChange={() => toggleGroup(group.groupId)}
+                        className="hidden" // use custom box
+                      />
+                      {groupIds?.includes(group.groupId) && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
+                    </div>
+                    <div className="flex flex-col">
+                      <span>{group.groupName}</span>
+                      {/* Optional: show loom ranges if needed */}
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </ScrollArea>
+          </PopoverContent>
+        </Popover>
       )}
 
       {/* ── Shift Selector (Multi) ── */}

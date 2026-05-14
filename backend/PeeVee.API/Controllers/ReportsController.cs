@@ -198,7 +198,8 @@ namespace PeeVee.API.Controllers
             [FromQuery] DateOnly? date,
             [FromQuery] string? shift,
             [FromQuery] DateOnly? startDate,
-            [FromQuery] DateOnly? endDate)
+            [FromQuery] DateOnly? endDate,
+            [FromQuery] string? groupIds)
         {
             try
             {
@@ -207,14 +208,25 @@ namespace PeeVee.API.Controllers
                 var last7DaysStart = targetDate.AddDays(-6);
                 var queryStart = startOfMonth < last7DaysStart ? startOfMonth : last7DaysStart;
                 
-                var groups = await _context.LoomGroups.ToListAsync();
+                var groupIdsList = !string.IsNullOrEmpty(groupIds) ? groupIds.Split(',').Select(int.Parse).ToList() : null;
+                var groupsQuery = _context.LoomGroups.AsQueryable();
+                if (groupIdsList != null) groupsQuery = groupsQuery.Where(g => groupIdsList.Contains(g.GroupId));
+                var groups = await groupsQuery.ToListAsync();
+
+                var groupLoomNosMap = groups.ToDictionary(g => g.GroupId, g => ParseLoomRanges(g.LoomRanges));
+                var allFilteredLoomNos = groupLoomNosMap.Values.SelectMany(v => v).ToHashSet();
+
                 var sorts = await _context.SortMaster.ToListAsync();
                 var sortLookup = sorts.Where(s => !string.IsNullOrEmpty(s.SortNo))
                                     .GroupBy(s => s.SortNo)
-                                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                                    .ToDictionary(g => g.Key!, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
                 var todayProdData = await _productionRepo.ListAsync(new ProductionFilterSpecification(targetDate, null));
                 var mtdProdData = await _productionRepo.ListAsync(new ProductionFilterSpecification(queryStart, targetDate, null));
+
+                // Filter everything by the selected groups' looms
+                todayProdData = todayProdData.Where(p => int.TryParse(p.LoomNo, out int lNo) && allFilteredLoomNos.Contains(lNo)).ToList();
+                mtdProdData = mtdProdData.Where(p => int.TryParse(p.LoomNo, out int lNo) && allFilteredLoomNos.Contains(lNo)).ToList();
                 var actualMtdProdData = mtdProdData.Where(p => p.ProductionDate >= startOfMonth).ToList();
 
                 var result = new GroupWiseReportDto();
@@ -227,6 +239,12 @@ namespace PeeVee.API.Controllers
                 var majDetMtdAll = await _context.MajorDetentionEntries
                     .Where(d => d.Date >= startOfMonth && d.Date <= targetDate)
                     .ToListAsync();
+                
+                if (groupIdsList != null)
+                {
+                    majDetTodayTop = majDetTodayTop.Where(d => d.GroupId.HasValue && groupIdsList.Contains(d.GroupId.Value)).ToList();
+                    majDetMtdAll = majDetMtdAll.Where(d => d.GroupId.HasValue && groupIdsList.Contains(d.GroupId.Value)).ToList();
+                }
                 
                 var additionalInfo = await _context.ReportAdditionalInfo
                     .Where(a => a.Date == targetDate).OrderByDescending(a => a.UpdatedAt).FirstOrDefaultAsync();
@@ -266,7 +284,6 @@ namespace PeeVee.API.Controllers
                 // because the CalculatedProduction formula is non-linear in PPI: 1/(PPI-1.25).
                 // We compute per-day, per-group metrics and aggregate, matching the TotalPick MTD method.
                 var mtdDates = actualMtdProdData.Select(p => p.ProductionDate).Distinct().OrderBy(d => d).ToList();
-                var groupLoomNosMap = groups.ToDictionary(g => g.GroupId, g => ParseLoomRanges(g.LoomRanges));
 
                 // Track weighted efficiency per (Group, Shift) for accurate MTD
                 var groupShiftWeightedSumMtd = new Dictionary<(int GroupId, string ShiftName), decimal>();
@@ -431,7 +448,7 @@ namespace PeeVee.API.Controllers
 
 
                 // Pre-identify all loom numbers that belong to any group for consistent MTD calculations
-                var allGroupLoomNos = result.Groups.SelectMany(g => ParseLoomRanges(g.LoomRanges)).ToHashSet();
+                var allGroupLoomNos = allFilteredLoomNos;
 
                 foreach (var s in new[] { "A", "B", "C" })
                 {
@@ -1914,12 +1931,12 @@ namespace PeeVee.API.Controllers
                 
                 var mtdSortSummary = mtdProdData
                     .Where(r => !string.IsNullOrEmpty(r.SortNo))
-                    .GroupBy(r => (string)r.SortNo)
+                    .GroupBy(r => r.SortNo!)
                     .ToDictionary(g => g.Key, g => Math.Round((decimal)g.Sum(r => (double)(r.ProductionMeters ?? 0)), 1));
 
                 var sortSummary = processedRecords
                     .Where(r => !string.IsNullOrEmpty(r.SortNo))
-                    .GroupBy(r => (string)r.SortNo)
+                    .GroupBy(r => r.SortNo!)
                     .Select(g => new SortWiseProductionItemDto
                     {
                         SortName = g.Key,

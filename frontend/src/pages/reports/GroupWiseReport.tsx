@@ -108,6 +108,8 @@ export default function GroupWiseReport({ date: propDate, shift: propShift, isPr
   const [isDetentionOpen, setIsDetentionOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [editingGroup, setEditingGroup] = useState<GroupProductionDto | null>(null);
+  const [availableGroups, setAvailableGroups] = useState<{ groupId: number; groupName: string }[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
 
   // Sync with props
   useEffect(() => {
@@ -129,7 +131,22 @@ export default function GroupWiseReport({ date: propDate, shift: propShift, isPr
 
   useEffect(() => {
     fetchData();
-  }, [date, filterMode, dateRange, shift]);
+  }, [date, filterMode, dateRange, shift, selectedGroupIds]);
+
+  useEffect(() => {
+    const fetchGroups = async () => {
+      try {
+        const res = await api.get('/api/LoomGroups');
+        if (res.ok) {
+          const json = await res.json();
+          setAvailableGroups(json);
+        }
+      } catch (err) {
+        console.error('Failed to fetch groups', err);
+      }
+    };
+    fetchGroups();
+  }, []);
 
   const fetchData = async () => {
     setLoading(true);
@@ -146,6 +163,10 @@ export default function GroupWiseReport({ date: propDate, shift: propShift, isPr
 
       if (shift && shift !== 'All') {
         url += `&shift=${shift}`;
+      }
+
+      if (selectedGroupIds.length > 0) {
+        url += `&groupIds=${selectedGroupIds.join(',')}`;
       }
 
       const res = await api.get(url);
@@ -1349,6 +1370,10 @@ export default function GroupWiseReport({ date: propDate, shift: propShift, isPr
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
           searchPlaceholder="Search group..."
+          showMultiGroup={!isPrintHub}
+          groupIds={selectedGroupIds}
+          onGroupIdsChange={setSelectedGroupIds}
+          availableGroups={availableGroups}
           className="flex-1"
         />
         {!isPrintHub && (
