@@ -1581,13 +1581,29 @@ namespace PeeVee.API.Controllers
             [FromQuery] DateOnly? date,
             [FromQuery] string? shift,
             [FromQuery] DateOnly? startDate,
-            [FromQuery] DateOnly? endDate)
+            [FromQuery] DateOnly? endDate,
+            [FromQuery] string? groupIds)
         {
             var spec = date.HasValue 
                 ? new KnottingGaittingFilterSpecification(date, shift) 
                 : new KnottingGaittingFilterSpecification(null, shift, startDate, endDate);
             
             var result = await _knottingRepo.ListAsync(spec);
+
+            if (!string.IsNullOrEmpty(groupIds))
+            {
+                var groupIdsList = groupIds.Split(',').Select(int.Parse).ToList();
+                var groups = await _context.LoomGroups
+                    .Where(g => groupIdsList.Contains(g.GroupId))
+                    .ToListAsync();
+                var allFilteredLoomNos = groups
+                    .SelectMany(g => ParseLoomRanges(g.LoomRanges))
+                    .Select(n => n.ToString())
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                result = result.Where(r => allFilteredLoomNos.Contains(r.LoomNo)).ToList();
+            }
+
             return Ok(result);
         }
 

@@ -69,6 +69,7 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
 
   const [shift, setShift] = useState<string>(propShift || "All");
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
 
   // Sync with props
   useEffect(() => {
@@ -159,6 +160,10 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
         params.append('date', format(new Date(), 'yyyy-MM-dd'));
       }
 
+      if (selectedGroupIds.length > 0) {
+        params.append('groupIds', selectedGroupIds.join(','));
+      }
+
       const res = await api.get(`/api/Reports/knotting-gaitting?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();
@@ -174,7 +179,7 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
 
   useEffect(() => {
     fetchData();
-  }, [date, shift, filterMode, dateRange]);
+  }, [date, shift, filterMode, dateRange, selectedGroupIds]);
 
   // Client-side filtering
   const filteredData = useMemo(() => {
@@ -571,6 +576,45 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
       };
     })
   ), [groupedTableData, sortedCategories]);
+
+  const isKnotting = (cat: string) => {
+    const lower = (cat || '').toLowerCase();
+    return lower.includes('knotting') && !lower.includes('re');
+  };
+
+  const isGaitting = (cat: string) => {
+    const lower = (cat || '').toLowerCase();
+    return lower.includes('gatting') || lower.includes('gaitting');
+  };
+
+  const isReKnotting = (cat: string) => {
+    const lower = (cat || '').toLowerCase();
+    return lower.includes('re') && lower.includes('knotting');
+  };
+
+  const isReedChange = (cat: string) => {
+    const lower = (cat || '').toLowerCase();
+    return lower.includes('reed');
+  };
+
+  const groupCountChartData = useMemo(() => (
+    groupedTableData.map(section => {
+      const knottingCount = section.records.filter(r => isKnotting(r.category)).length;
+      const gaittingCount = section.records.filter(r => isGaitting(r.category)).length;
+      const reKnottingCount = section.records.filter(r => isReKnotting(r.category)).length;
+      const reedChangeCount = section.records.filter(r => isReedChange(r.category)).length;
+      const totalCount = knottingCount + gaittingCount + reKnottingCount + reedChangeCount;
+
+      return {
+        name: section.groupName,
+        'Knotting': knottingCount,
+        'Gaitting': gaittingCount,
+        'Re-Knotting': reKnottingCount,
+        'Reed Change': reedChangeCount,
+        'Total': totalCount
+      };
+    })
+  ), [groupedTableData]);
   
   const summaryTableData = useMemo(() => {
     // Categories that actually have data in the current filtered set
@@ -751,6 +795,53 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Group-wise Activity Counts Clustered Bar Chart */}
+          <div className="h-[450px] flex flex-col p-4 bg-card rounded-xl border border-border/50 shadow-sm mt-6 mb-6">
+            <div className="flex items-center justify-between mb-4 px-2">
+              <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Group-wise Activity Counts (Occurrences)</h3>
+              <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">Knotting, Gaitting, Re-Knotting, Reed Change, Total</span>
+            </div>
+            {filteredData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={groupCountChartData} margin={{ top: 10, right: 10, left: 0, bottom: 60 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                  <XAxis
+                    dataKey="name"
+                    angle={-45}
+                    textAnchor="end"
+                    interval={0}
+                    height={60}
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
+                  />
+                  <YAxis
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
+                    tickFormatter={(v) => `${v}`}
+                  />
+                  <RechartsTooltip
+                    formatter={(value: number, name: string) => [`${value} times`, name]}
+                    contentStyle={{
+                      backgroundColor: 'hsl(var(--card))',
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: 12,
+                      fontSize: '12px'
+                    }}
+                  />
+                  <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ fontSize: '10px', paddingBottom: '20px' }} />
+                  <Bar dataKey="Knotting" fill="#3b82f6" name="Knotting" radius={[2, 2, 0, 0]} />
+                  <Bar dataKey="Gaitting" fill="#06b6d4" name="Gaitting" radius={[2, 2, 0, 0]} />
+                  <Bar dataKey="Re-Knotting" fill="#8b5cf6" name="Re-Knotting" radius={[2, 2, 0, 0]} />
+                  <Bar dataKey="Reed Change" fill="#f59e0b" name="Reed Change" radius={[2, 2, 0, 0]} />
+                  <Bar dataKey="Total" fill="#ef4444" name="Total" radius={[2, 2, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground italic">
+                <PieChartIcon className="h-10 w-10 mb-2 opacity-20" />
+                <span>No data available</span>
+              </div>
+            )}
           </div>
 
           {/* Top Looms Activity Chart */}
@@ -1019,6 +1110,10 @@ export default function KnottingGaittingReport({ date: propDate, shift: propShif
             onRefresh={fetchData}
             loading={loading}
             showShift={!isPrintHub}
+            showMultiGroup={!isPrintHub}
+            groupIds={selectedGroupIds}
+            onGroupIdsChange={setSelectedGroupIds}
+            availableGroups={loomGroups}
             className="flex-1 w-full"
           />
 
