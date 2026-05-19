@@ -10,7 +10,7 @@ import { DataTable } from '@/components/reports/DataTable';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getCountLoomReport, type CountLoomData, type CountLoomDetail } from '@/services/countLoomService';
-import { getLoomGroups } from '@/services/masterService';
+import { getLoomGroups, getLoomMasters } from '@/services/masterService';
 import { exportToExcel } from '@/utils/excelExport';
 import { handlePrintReport } from '@/utils/printUtils';
 
@@ -32,7 +32,9 @@ export default function CountReportsPage() {
     });
     const [filterMode, setFilterMode] = useState<FilterMode>('current');
     const [shift, setShift] = useState<string>('All');
-    const [groupId, setGroupId] = useState<number | undefined>();
+    const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
+    const [selectedSheds, setSelectedSheds] = useState<string[]>([]);
+    const [availableSheds, setAvailableSheds] = useState<string[]>([]);
     const [loomGroups, setLoomGroups] = useState<{ groupId: number, groupName: string }[]>([]);
 
     const setActiveTab = (tab: string) => {
@@ -40,18 +42,30 @@ export default function CountReportsPage() {
     };
 
     useEffect(() => {
-        const fetchGroups = async () => {
+        const fetchMetadata = async () => {
             try {
-                const groups = await getLoomGroups();
+                const [groups, looms] = await Promise.all([
+                    getLoomGroups(),
+                    getLoomMasters()
+                ]);
                 setLoomGroups(groups);
+                
+                const uniqueSheds = Array.from(
+                    new Set(
+                        looms
+                            .map((l: any) => l.wvgShed || l.WvgShed)
+                            .filter(Boolean)
+                    )
+                ).sort();
+                setAvailableSheds(uniqueSheds as string[]);
             } catch (err) {
-                console.error("Failed to fetch groups", err);
+                console.error("Failed to fetch filter metadata", err);
             }
         };
-        fetchGroups();
+        fetchMetadata();
     }, []);
 
-    useEffect(() => { fetchData(); }, [date, dateRange, filterMode, shift, groupId]);
+    useEffect(() => { fetchData(); }, [date, dateRange, filterMode, shift, selectedGroupIds, selectedSheds]);
 
     const fetchData = async () => {
         setLoading(true);
@@ -72,8 +86,8 @@ export default function CountReportsPage() {
             }
 
             const [weft, warp] = await Promise.all([
-                getCountLoomReport('weft-count-wise', startDate, endDate, shift, groupId),
-                getCountLoomReport('weft-loom-number', startDate, endDate, shift, groupId),
+                getCountLoomReport('weft-count-wise', startDate, endDate, shift, selectedGroupIds, selectedSheds),
+                getCountLoomReport('weft-loom-number', startDate, endDate, shift, selectedGroupIds, selectedSheds),
             ]);
             setWeftData(weft);
             setWarpData(warp);
@@ -129,6 +143,7 @@ export default function CountReportsPage() {
     );
 
     const weftCountCols = [
+        { key: 'sortNo' as const, header: 'Sort No.' },
         { key: 'groupKey' as const, header: 'Weft Count' },
         { key: 'WeftMaterial' as const, header: 'Material' },
         { key: 'WeftYarnType' as const, header: 'Yarn Type' },
@@ -138,6 +153,7 @@ export default function CountReportsPage() {
     ];
     
     const loomDetailCols = [
+        { key: 'sortNo' as const, header: 'Sort No.' },
         { key: 'value1' as const, header: 'Loom Nos' },
         { key: 'groupKey' as const, header: 'Weft Count' },
         { key: 'WeftMaterial' as const, header: 'Material' },
@@ -307,10 +323,14 @@ export default function CountReportsPage() {
                     showShift={true}
                     shift={shift}
                     onShiftChange={setShift}
-                    showGroup={true}
-                    groupId={groupId}
-                    onGroupIdChange={setGroupId}
+                    showMultiGroup={true}
+                    groupIds={selectedGroupIds}
+                    onGroupIdsChange={setSelectedGroupIds}
                     availableGroups={loomGroups}
+                    showShed={true}
+                    sheds={selectedSheds}
+                    onShedsChange={setSelectedSheds}
+                    availableSheds={availableSheds}
                     showSearch={true}
                     searchTerm={searchTerm}
                     onSearchChange={setSearchTerm}

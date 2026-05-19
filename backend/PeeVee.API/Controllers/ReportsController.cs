@@ -2842,20 +2842,38 @@ namespace PeeVee.API.Controllers
         //  Returns data based on report type parameter
         // -----------------------------------------------------------
         [HttpGet("count-loom/{type}")]
-        public async Task<ActionResult<CountLoomReportDto>> GetCountLoomReport(string type, DateTime? startDate = null, DateTime? endDate = null, string? shift = null, int? groupId = null)
+        public async Task<ActionResult<CountLoomReportDto>> GetCountLoomReport(
+            string type,
+            [FromQuery] DateTime? startDate = null,
+            [FromQuery] DateTime? endDate = null,
+            [FromQuery] string? shift = null,
+            [FromQuery] string? groupIds = null,
+            [FromQuery] string? sheds = null)
         {
             var loomsQuery = _context.LoomMaster.AsQueryable();
 
-            // Group Filter (LoomGroups)s
-            if (groupId.HasValue)
+            // Group Filter (LoomGroups) - supports multi-select groupIds
+            if (!string.IsNullOrEmpty(groupIds))
             {
-                var group = await _context.LoomGroups.FindAsync(groupId.Value);
-                if (group != null)
+                var groupIdsList = groupIds.Split(',').Select(int.Parse).ToList();
+                var dbGroups = await _context.LoomGroups.AsNoTracking().Where(g => groupIdsList.Contains(g.GroupId)).ToListAsync();
+                var allGroupLoomNos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var group in dbGroups)
                 {
                     var loomList = ParseLoomRanges(group.LoomRanges);
-                    var loomStrings = loomList.Select(x => x.ToString()).ToList();
-                    loomsQuery = loomsQuery.Where(l => loomStrings.Contains(l.LoomNo));
+                    foreach (var loom in loomList)
+                    {
+                        allGroupLoomNos.Add(loom.ToString());
+                    }
                 }
+                loomsQuery = loomsQuery.Where(l => allGroupLoomNos.Contains(l.LoomNo));
+            }
+
+            // Shed Filter - supports multi-select sheds
+            if (!string.IsNullOrEmpty(sheds))
+            {
+                var shedsList = sheds.Split(',').Select(s => s.Trim()).ToList();
+                loomsQuery = loomsQuery.Where(l => shedsList.Contains(l.WvgShed ?? "Other"));
             }
 
             var looms = await loomsQuery.ToListAsync();
@@ -2936,6 +2954,7 @@ namespace PeeVee.API.Controllers
                         
                         return new {
                             Loom = l,
+                            SortNo = snap.SortNo ?? "N/A",
                             WeftCount = snap.WeftCount1 ?? "N/A",
                             Material = snap.WeftMaterial1 ?? "",
                             YarnType = snap.WeftYarnType1 ?? "",
@@ -2943,8 +2962,8 @@ namespace PeeVee.API.Controllers
                         };
                     })
                     .Where(x => x != null)
-                    .GroupBy(x => x!.WeftCount)
-                    .OrderBy(g => g.Key);
+                    .GroupBy(x => new { x!.WeftCount, x!.Material, x!.YarnType, x!.Blend, x!.SortNo })
+                    .OrderBy(g => g.Key.WeftCount);
 
                     foreach (var g in loomToDetails)
                     {
@@ -2954,16 +2973,16 @@ namespace PeeVee.API.Controllers
                         result.Data.Add(new CountLoomDetailDto
                         {
                             Id = id++,
-                            GroupKey = g.Key,
-                            Description = $"Weft Count: {g.Key}",
+                            SortNo = g.Key.SortNo,
+                            GroupKey = g.Key.WeftCount,
+                            Description = $"Weft Count: {g.Key.WeftCount}",
                             Value1 = groupedLoomNos.Count.ToString(),
                             Value1Label = "Loom Count",
                             Value3 = string.Join(", ", groupedLoomNos),
                             Value3Label = "Loom Nos",
-                            // Use frontend-expected casing if needed or consistent camelCase
-                            WeftMaterial = first!.Material,
-                            WeftYarnType = first.YarnType,
-                            WeftBlend = first.Blend
+                            WeftMaterial = g.Key.Material,
+                            WeftYarnType = g.Key.YarnType,
+                            WeftBlend = g.Key.Blend
                         });
                     }
                     break;

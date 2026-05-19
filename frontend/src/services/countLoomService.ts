@@ -29,13 +29,15 @@ export const getCountLoomReport = async (
     startDate?: Date,
     endDate?: Date,
     shift?: string,
-    groupId?: number
+    groupIds?: number[],
+    sheds?: string[]
 ): Promise<CountLoomData> => {
     const params = new URLSearchParams();
     if (startDate) params.append('startDate', formatDateParam(startDate));
     if (endDate) params.append('endDate', formatDateParam(endDate));
     if (shift && shift !== 'All') params.append('shift', shift);
-    if (groupId) params.append('groupId', groupId.toString());
+    if (groupIds && groupIds.length > 0) params.append('groupIds', groupIds.join(','));
+    if (sheds && sheds.length > 0) params.append('sheds', sheds.join(','));
 
     const res = await api.get(`/api/Reports/count-loom/${reportType}?${params.toString()}`);
     if (!res.ok) throw new Error('Failed to fetch count-loom report');
