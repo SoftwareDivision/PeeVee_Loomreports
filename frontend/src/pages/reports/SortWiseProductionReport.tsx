@@ -44,7 +44,7 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
   
   const [date, setDate] = useState<Date>(propDate || subDays(getUtcNow(), 1));
   const [shift, setShift] = useState<string>(propShift || 'All');
-  const [groupId, setGroupId] = useState<number | undefined>(undefined);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
   const [availableGroups, setAvailableGroups] = useState<{groupId: number, groupName: string}[]>([]);
 
   // Sync with props
@@ -99,7 +99,7 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
       }
 
       if (shift && shift !== 'All') queryParams += `&shift=${shift}`;
-      if (groupId) queryParams += `&groupId=${groupId}`;
+      if (selectedGroupIds.length > 0) queryParams += `&groupIds=${selectedGroupIds.join(',')}`;
 
       const res = await api.get(`/api/Reports/sort-wise-production?${queryParams}`);
       if (res.ok) {
@@ -129,7 +129,7 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
 
   useEffect(() => {
     fetchData();
-  }, [date, filterMode, dateRange, shift, groupId]);
+  }, [date, filterMode, dateRange, shift, selectedGroupIds]);
 
   // Client-side filtering
   const filteredData = useMemo(() => {
@@ -237,32 +237,13 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
               </div>
             </div>
           </div>
-
           {/* Comparison Charts */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="max-w-4xl mx-auto">
             <div className="space-y-4 bg-muted/30 p-4 rounded-xl border border-border">
               <h4 className="text-md font-bold text-center">Group-wise Comparison</h4>
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={groupComparison}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-                    <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-                    <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={11} unit="%" />
-                    <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: 8 }} />
-                    <Legend iconType="circle" />
-                    <Bar yAxisId="left" dataKey="totalMeters" fill="hsl(var(--primary))" name="Meters" radius={[4, 4, 0, 0]} />
-                    <Bar yAxisId="right" dataKey="avgEfficiency" fill="hsl(var(--secondary))" name="Eff %" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="space-y-4 bg-muted/30 p-4 rounded-xl border border-border">
-              <h4 className="text-md font-bold text-center">Shed-wise Comparison</h4>
-              <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={shedComparison}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                     <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
                     <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={11} />
@@ -343,30 +324,16 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 print-hide">
-            <div className="space-y-4">
-              <h3 className="text-lg font-bold flex items-center gap-2 print:text-sm">
-                <LayoutGrid className="h-5 w-5 text-primary" />
-                Group-wise Comparison
-              </h3>
-              <DataTable
-                data={groupComparison}
-                columns={comparisonCols}
-                keyField="name"
-              />
-            </div>
-
-            <div className="space-y-4">
-              <h3 className="text-lg font-bold flex items-center gap-2 print:text-sm">
-                <LayoutGrid className="h-5 w-5 text-primary" />
-                Shed-wise Comparison
-              </h3>
-              <DataTable
-                data={shedComparison}
-                columns={comparisonCols}
-                keyField="name"
-              />
-            </div>
+          <div className="max-w-4xl mx-auto space-y-4 print-hide">
+            <h3 className="text-lg font-bold flex items-center gap-2 print:text-sm">
+              <LayoutGrid className="h-5 w-5 text-primary" />
+              Group-wise Comparison
+            </h3>
+            <DataTable
+              data={groupComparison}
+              columns={comparisonCols}
+              keyField="name"
+            />
           </div>
 
           <div className="mt-4 p-4 bg-muted/50 rounded-lg border border-border print:hidden">
@@ -397,9 +364,9 @@ export default function SortWiseProductionReport({ date: propDate, shift: propSh
           showShift={true}
           shift={shift}
           onShiftChange={setShift}
-          showGroup={true}
-          groupId={groupId}
-          onGroupIdChange={setGroupId}
+          showMultiGroup={!isPrintHub}
+          groupIds={selectedGroupIds}
+          onGroupIdsChange={setSelectedGroupIds}
           availableGroups={availableGroups}
           showSearch={!isPrintHub}
           searchTerm={searchTerm}

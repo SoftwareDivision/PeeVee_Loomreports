@@ -1833,7 +1833,7 @@ namespace PeeVee.API.Controllers
             [FromQuery] string? shift,
             [FromQuery] DateOnly? startDate,
             [FromQuery] DateOnly? endDate,
-            [FromQuery] int? groupId)
+            [FromQuery] string? groupIds = null)
         {
             try
             {
@@ -1849,12 +1849,13 @@ namespace PeeVee.API.Controllers
                 var calcProdFormula = formulaMap["CalculatedProduction"];
                 var effFormula = formulaMap["Efficiency"];
 
-                // Filter looms if groupId is provided
+                // Filter looms if groupIds is provided
                 var filteredLoomNos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                if (groupId.HasValue)
+                if (!string.IsNullOrEmpty(groupIds))
                 {
-                    var targetGroup = groups.FirstOrDefault(g => g.GroupId == groupId.Value);
-                    if (targetGroup != null)
+                    var groupIdsList = groupIds.Split(',').Select(int.Parse).ToList();
+                    var targetGroups = groups.Where(g => groupIdsList.Contains(g.GroupId)).ToList();
+                    foreach (var targetGroup in targetGroups)
                     {
                         var nos = ParseLoomRanges(targetGroup.LoomRanges);
                         foreach (var n in nos) filteredLoomNos.Add(n.ToString());
@@ -1978,6 +1979,7 @@ namespace PeeVee.API.Controllers
                     .ToList();
 
                 // ── Group-wise Comparison ──
+                var orderedGroupNames = groups.Select(g => g.GroupName).ToList();
                 var groupWise = processedRecords
                     .GroupBy(r => (string)r.GroupName)
                     .Select(g => new SortWiseComparisonDto
@@ -1988,7 +1990,10 @@ namespace PeeVee.API.Controllers
                         TotalMeters = Math.Round((decimal)g.Sum(r => (double)r.Production), 1),
                         AvgEfficiency = g.Any(r => r.Efficiency > 0) ? Math.Round((decimal)g.Where(r => r.Efficiency > 0).Average(r => (decimal)r.Efficiency), 2) : 0
                     })
-                    .OrderBy(c => c.Name)
+                    .OrderBy(c => {
+                        var index = orderedGroupNames.IndexOf(c.Name);
+                        return index >= 0 ? index : 999999;
+                    })
                     .ToList();
 
                 // ── Shed-wise Comparison ──
