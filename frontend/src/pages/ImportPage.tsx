@@ -66,7 +66,10 @@ export default function ImportPage() {
     productionMeters: '',
     productionPick: '',
     epi: '',
-    ppi: ''
+    ppi: '',
+    warpCmpf: '',
+    weftCmpf: '',
+    totalCmpf: ''
   });
 
   const handleFilterChange = (field: string, value: string) => {
@@ -172,7 +175,10 @@ export default function ImportPage() {
         'Meter': prod.productionMeters ? Number(prod.productionMeters.toFixed(2)) : 0,
         'Efficiency': prod.efficiency ? Number(prod.efficiency.toFixed(2)) : 0,
         'Pick': prod.productionPick || 0,
-        'Time': prod.runMinutes ? Number((prod.runMinutes / 60).toFixed(2)) : 0
+        'Time': prod.runMinutes ? Number((prod.runMinutes / 60).toFixed(2)) : 0,
+        'Warp CMPF': prod.warpCmpf !== undefined && prod.warpCmpf !== null ? Number(prod.warpCmpf.toFixed(2)) : '',
+        'Weft CMPF': prod.weftCmpf !== undefined && prod.weftCmpf !== null ? Number(prod.weftCmpf.toFixed(2)) : '',
+        'Total CMPF': prod.totalCmpf !== undefined && prod.totalCmpf !== null ? Number(prod.totalCmpf.toFixed(2)) : ''
       }));
 
       // Create Worksheet
@@ -185,7 +191,10 @@ export default function ImportPage() {
         { wch: 12 }, // Meter
         { wch: 12 }, // Efficiency
         { wch: 12 }, // Pick
-        { wch: 10 }  // Time
+        { wch: 10 }, // Time
+        { wch: 12 }, // Warp CMPF
+        { wch: 12 }, // Weft CMPF
+        { wch: 12 }  // Total CMPF
       ];
       ws['!cols'] = wscols;
 
@@ -343,6 +352,9 @@ export default function ImportPage() {
                         <TableHead className="py-2 px-2 text-xs font-semibold">Picks</TableHead>
                         <TableHead className="py-2 px-2 text-xs font-semibold">EPI</TableHead>
                         <TableHead className="py-2 px-2 text-xs font-semibold">PPI</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">Warp CMPF</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">Weft CMPF</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">Total CMPF</TableHead>
                         <TableHead className="text-right py-2 px-2 text-xs font-semibold">Actions</TableHead>
                       </TableRow>
                       {/* Filter Row */}
@@ -419,6 +431,30 @@ export default function ImportPage() {
                             className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
                           />
                         </TableCell>
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="Warp..." 
+                            value={columnFilters.warpCmpf}
+                            onChange={(e) => handleFilterChange('warpCmpf', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="Weft..." 
+                            value={columnFilters.weftCmpf}
+                            onChange={(e) => handleFilterChange('weftCmpf', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
+                        <TableCell className="py-1 px-1.5">
+                          <Input 
+                            placeholder="Total..." 
+                            value={columnFilters.totalCmpf}
+                            onChange={(e) => handleFilterChange('totalCmpf', e.target.value)}
+                            className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
+                          />
+                        </TableCell>
                         <TableCell className="py-1 px-1.5 text-right">
                           <Button 
                             variant="ghost" 
@@ -426,7 +462,8 @@ export default function ImportPage() {
                             className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground mx-auto flex items-center justify-center"
                             onClick={() => setColumnFilters({
                               loomNo: '', shiftName: '', sortNo: '', rpm: '', efficiency: '',
-                              productionMeters: '', productionPick: '', epi: '', ppi: ''
+                              productionMeters: '', productionPick: '', epi: '', ppi: '',
+                              warpCmpf: '', weftCmpf: '', totalCmpf: ''
                             })}
                             title="Clear all filters"
                           >
@@ -438,14 +475,14 @@ export default function ImportPage() {
                     <TableBody>
                       {loading ? (
                         <TableRow>
-                          <TableCell colSpan={10} className="h-24 text-center">
+                          <TableCell colSpan={13} className="h-24 text-center">
                             <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
                             <span className="text-xs text-muted-foreground mt-2 block">Loading data...</span>
                           </TableCell>
                         </TableRow>
                       ) : filteredProductions.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={10} className="h-24 text-center text-muted-foreground">
+                          <TableCell colSpan={13} className="h-24 text-center text-muted-foreground">
                             No production data matches the current filters.
                           </TableCell>
                         </TableRow>
@@ -520,6 +557,36 @@ export default function ImportPage() {
                                     className="w-16 h-8"
                                   />
                                 </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    value={editForm?.warpCmpf !== undefined && editForm?.warpCmpf !== null ? editForm.warpCmpf : ''}
+                                    onChange={(e) => handleInputChange('warpCmpf', e.target.value === '' ? null : parseFloat(e.target.value))}
+                                    className="w-16 h-8"
+                                    placeholder="Warp"
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    value={editForm?.weftCmpf !== undefined && editForm?.weftCmpf !== null ? editForm.weftCmpf : ''}
+                                    onChange={(e) => handleInputChange('weftCmpf', e.target.value === '' ? null : parseFloat(e.target.value))}
+                                    className="w-16 h-8"
+                                    placeholder="Weft"
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    value={editForm?.totalCmpf !== undefined && editForm?.totalCmpf !== null ? editForm.totalCmpf : ''}
+                                    onChange={(e) => handleInputChange('totalCmpf', e.target.value === '' ? null : parseFloat(e.target.value))}
+                                    className="w-16 h-8"
+                                    placeholder="Total"
+                                  />
+                                </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex justify-end gap-2">
                                     <Button size="icon" variant="ghost" className="h-8 w-8 text-success" onClick={handleSaveEdit}>
@@ -549,6 +616,9 @@ export default function ImportPage() {
                                 <TableCell className="py-2 px-2 text-xs">{row.productionPick?.toLocaleString()}</TableCell>
                                 <TableCell className="py-2 px-2 text-xs">{(row.epi !== null && row.epi !== undefined) ? row.epi : '-'}</TableCell>
                                 <TableCell className="py-2 px-2 text-xs">{(row.ppi !== null && row.ppi !== undefined) ? row.ppi : '-'}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{(row.warpCmpf !== null && row.warpCmpf !== undefined) ? row.warpCmpf : '-'}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{(row.weftCmpf !== null && row.weftCmpf !== undefined) ? row.weftCmpf : '-'}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{(row.totalCmpf !== null && row.totalCmpf !== undefined) ? row.totalCmpf : '-'}</TableCell>
                                 <TableCell className="text-right py-2 px-2">
                                   <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleEdit(row)}>
                                     <Edit2 className="h-4 w-4" />
@@ -627,10 +697,16 @@ export default function ImportPage() {
                     <div>
                       <p className="font-medium text-foreground mb-2">CSV Columns:</p>
                       <ul className="space-y-1 text-xs">
-                        {['srno', 'loom', 'style', 'beam', 'RPM', 'effi', 'run', 'stop', 'prodpick', 'production'].map((col) => (
+                        {['loom', 'style', 'beam', 'RPM', 'effi', 'run', 'stop', 'prodpick', 'production'].map((col) => (
                           <li key={col} className="flex items-center gap-2">
                             <CheckCircle2 className="h-3 w-3 text-success" />
                             <span className="text-muted-foreground">{col}</span>
+                          </li>
+                        ))}
+                        {['warp_cmpf (optional)', 'weft_cmpf (optional)', 'total_cmpf (optional)'].map((col) => (
+                          <li key={col} className="flex items-center gap-2">
+                            <CheckCircle2 className="h-3 w-3 text-primary/80" />
+                            <span className="text-muted-foreground italic">{col}</span>
                           </li>
                         ))}
                       </ul>
@@ -642,6 +718,12 @@ export default function ImportPage() {
                           <li key={col} className="flex items-center gap-2">
                             <CheckCircle2 className="h-3 w-3 text-success" />
                             <span className="text-muted-foreground">{col}</span>
+                          </li>
+                        ))}
+                        {['Warp CMPF (optional)', 'Weft CMPF (optional)', 'Total CMPF (optional)'].map((col) => (
+                          <li key={col} className="flex items-center gap-2">
+                            <CheckCircle2 className="h-3 w-3 text-primary/80" />
+                            <span className="text-muted-foreground italic">{col}</span>
                           </li>
                         ))}
                       </ul>

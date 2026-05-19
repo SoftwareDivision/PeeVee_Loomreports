@@ -187,6 +187,9 @@ using (var scope = app.Services.CreateScope())
             await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'Efficiency') ALTER TABLE [DailyProduction] ADD [Efficiency] DECIMAL(18, 2) NULL;");
             await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'EPI') ALTER TABLE [DailyProduction] ADD [EPI] DECIMAL(18, 2) NULL;");
             await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'PPI') ALTER TABLE [DailyProduction] ADD [PPI] DECIMAL(18, 2) NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WarpCmpf') ALTER TABLE [DailyProduction] ADD [WarpCmpf] DECIMAL(18, 2) NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WeftCmpf') ALTER TABLE [DailyProduction] ADD [WeftCmpf] DECIMAL(18, 2) NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'TotalCmpf') ALTER TABLE [DailyProduction] ADD [TotalCmpf] DECIMAL(18, 2) NULL;");
             
             // Fix for missing columns in DetentionData
             await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DetentionData]') AND name = N'Shift') ALTER TABLE [DetentionData] ADD [Shift] NVARCHAR(MAX) DEFAULT '' NOT NULL;");

@@ -401,6 +401,9 @@ namespace PeeVee.API.Controllers
             existingProduction.ProductionMeters = production.ProductionMeters;
             existingProduction.EPI = production.EPI;
             existingProduction.PPI = production.PPI;
+            existingProduction.WarpCmpf = production.WarpCmpf;
+            existingProduction.WeftCmpf = production.WeftCmpf;
+            existingProduction.TotalCmpf = production.TotalCmpf;
             // Note: We typically don't allow updating Date/Shift/Id here unless specifically requested, 
             // as those define the record's identity in this context.
 

@@ -44,7 +44,7 @@ function parseCSVContent(csvText: string): string[][] {
 /**
  * Validate CSV columns match TMS export template
  */
-const REQUIRED_CSV_COLUMNS = ['srno', 'loom', 'style', 'beam', 'rpm', 'effi', 'run', 'stop', 'prodpick', 'production'];
+const REQUIRED_CSV_COLUMNS = ['loom', 'style', 'beam', 'rpm', 'effi', 'run', 'stop', 'prodpick', 'production'];
 
 export function validateCSVColumns(headers: string[]): { valid: boolean; missing: string[] } {
     const normalizedHeaders = headers.map(h => h.toLowerCase().trim());
@@ -150,6 +150,10 @@ export async function parseCSVFile(file: File, expectedColumns?: string[]): Prom
                 const stopTime = Number(row[colIndex['stop']]);
                 const prodPick = Number(row[colIndex['prodpick']]);
                 const production = Number(row[colIndex['production']]);
+                
+                const warpCmpf = colIndex['warp_cmpf'] !== undefined && row[colIndex['warp_cmpf']] !== undefined && row[colIndex['warp_cmpf']] !== null && row[colIndex['warp_cmpf']] !== '' ? Number(row[colIndex['warp_cmpf']]) : undefined;
+                const weftCmpf = colIndex['weft_cmpf'] !== undefined && row[colIndex['weft_cmpf']] !== undefined && row[colIndex['weft_cmpf']] !== null && row[colIndex['weft_cmpf']] !== '' ? Number(row[colIndex['weft_cmpf']]) : undefined;
+                const totalCmpf = colIndex['total_cmpf'] !== undefined && row[colIndex['total_cmpf']] !== undefined && row[colIndex['total_cmpf']] !== null && row[colIndex['total_cmpf']] !== '' ? Number(row[colIndex['total_cmpf']]) : undefined;
 
                 // Validation
                 if (isNaN(loomNo) || loomNo <= 0) {
@@ -186,6 +190,9 @@ export async function parseCSVFile(file: File, expectedColumns?: string[]): Prom
                     beamNo: beam,
                     runMinutes: runTime,
                     stopMinutes: stopTime,
+                    warpCmpf,
+                    weftCmpf,
+                    totalCmpf
                 });
             } catch (err) {
                 errors.push({ row: i + 1, message: 'Failed to parse row data' });

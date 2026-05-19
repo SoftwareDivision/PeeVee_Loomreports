@@ -54,6 +54,9 @@ export interface ProductionLog {
   beamNo?: string;
   runMinutes?: number;
   stopMinutes?: number;
+  warpCmpf?: number;
+  weftCmpf?: number;
+  totalCmpf?: number;
 }
 
 export interface DailyProduction {
@@ -71,6 +74,9 @@ export interface DailyProduction {
   productionMeters?: number;
   epi?: number;
   ppi?: number;
+  warpCmpf?: number;
+  weftCmpf?: number;
+  totalCmpf?: number;
   createdAt?: string;
 }
 

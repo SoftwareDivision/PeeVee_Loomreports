@@ -179,12 +179,19 @@ export function ExcelUpload({ onImportComplete, validationRules }: ExcelUploadPr
                 <p className="text-lg font-medium text-foreground mb-2">
                   Drop your CSV or Excel files here
                 </p>
-                <p className="text-sm text-muted-foreground mb-4">
-                  or click to browse
-                </p>
-                <div className="text-xs text-muted-foreground space-y-1">
+                <div className="text-xs text-muted-foreground space-y-1 mb-3">
                   <p>CSV format: <code className="bg-accent px-2 py-1 rounded">DD.MM.YY X.csv</code></p>
                   <p>Excel format: <code className="bg-accent px-2 py-1 rounded">yyyy-MM-dd_Shift.xlsx</code></p>
+                </div>
+                <div onClick={(e) => e.stopPropagation()}>
+                  <a 
+                    href="/templates/Daily_Production_Template.csv" 
+                    download="19.05.26 A.csv" 
+                    className="inline-flex items-center text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 mr-1" />
+                    Download Sample CSV Template
+                  </a>
                 </div>
               </>
             )}

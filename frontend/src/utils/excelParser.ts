@@ -67,6 +67,12 @@ async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string
     };
   }
 
+  // Find optional CMPF headers dynamically
+  const headers = (data[HEADER_ROW_IDX] as unknown[] || []).map(h => String(h || '').toLowerCase().trim());
+  const warpCmpfIdx = headers.findIndex(h => h.includes('warp_cmpf') || h.includes('warp cmpf'));
+  const weftCmpfIdx = headers.findIndex(h => h.includes('weft_cmpf') || h.includes('weft cmpf'));
+  const totalCmpfIdx = headers.findIndex(h => h.includes('total_cmpf') || h.includes('total cmpf'));
+
   // Iterate data rows starting from row 7
   for (let i = HEADER_ROW_IDX + 1; i < data.length; i++) {
     const row = data[i];
@@ -95,6 +101,11 @@ async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string
       const stopMinutes = Number(row[8]);
       const productionPickThousand = Number(row[9]);
       const productionMeters = Number(row[10]);
+
+      // Dynamic CMPF columns if present
+      const warpCmpf = warpCmpfIdx !== -1 && row[warpCmpfIdx] !== undefined && row[warpCmpfIdx] !== null && row[warpCmpfIdx] !== '' ? Number(row[warpCmpfIdx]) : undefined;
+      const weftCmpf = weftCmpfIdx !== -1 && row[weftCmpfIdx] !== undefined && row[weftCmpfIdx] !== null && row[weftCmpfIdx] !== '' ? Number(row[weftCmpfIdx]) : undefined;
+      const totalCmpf = totalCmpfIdx !== -1 && row[totalCmpfIdx] !== undefined && row[totalCmpfIdx] !== null && row[totalCmpfIdx] !== '' ? Number(row[totalCmpfIdx]) : undefined;
 
       // Validation
       if (isNaN(loomNo) || loomNo <= 0) {
@@ -134,7 +145,10 @@ async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string
         timeRunningHours: runMinutes / 60,
         beamNo,
         runMinutes,
-        stopMinutes
+        stopMinutes,
+        warpCmpf,
+        weftCmpf,
+        totalCmpf
       });
     } catch (err) {
       errors.push({ row: i + 1, message: 'Unexpected error parsing row' });
@@ -246,6 +260,9 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
       else if (key.includes('effic')) colIndex['efficiency'] = i;
       else if (key.includes('pick')) colIndex['pick'] = i;
       else if (key.includes('time')) colIndex['time'] = i;
+      else if (key.includes('warp_cmpf') || key.includes('warp cmpf')) colIndex['warpCmpf'] = i;
+      else if (key.includes('weft_cmpf') || key.includes('weft cmpf')) colIndex['weftCmpf'] = i;
+      else if (key.includes('total_cmpf') || key.includes('total cmpf')) colIndex['totalCmpf'] = i;
     });
 
     // Parse data rows
@@ -261,6 +278,10 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
         const efficiency = Number(row[colIndex['efficiency']]);
         const pick = Number(row[colIndex['pick']]);
         const time = Number(row[colIndex['time']]);
+        
+        const warpCmpf = colIndex['warpCmpf'] !== undefined && row[colIndex['warpCmpf']] !== undefined && row[colIndex['warpCmpf']] !== null && row[colIndex['warpCmpf']] !== '' ? Number(row[colIndex['warpCmpf']]) : undefined;
+        const weftCmpf = colIndex['weftCmpf'] !== undefined && row[colIndex['weftCmpf']] !== undefined && row[colIndex['weftCmpf']] !== null && row[colIndex['weftCmpf']] !== '' ? Number(row[colIndex['weftCmpf']]) : undefined;
+        const totalCmpf = colIndex['totalCmpf'] !== undefined && row[colIndex['totalCmpf']] !== undefined && row[colIndex['totalCmpf']] !== null && row[colIndex['totalCmpf']] !== '' ? Number(row[colIndex['totalCmpf']]) : undefined;
 
         // Validation
         if (isNaN(loomNo) || loomNo <= 0) {
@@ -304,6 +325,9 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
           pick,
           rpmCalculated: calculateRPM(pick, meter, normalizedEfficiency, time),
           timeRunningHours: time,
+          warpCmpf,
+          weftCmpf,
+          totalCmpf
         });
       } catch (err) {
         errors.push({ row: i + 1, message: 'Failed to parse row data' });
