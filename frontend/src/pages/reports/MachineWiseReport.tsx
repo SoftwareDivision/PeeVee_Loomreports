@@ -336,7 +336,7 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
       'Shift B': item.shiftB || 0,
       'Shift C': item.shiftC || 0,
       total: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
-    })).sort((a, b) => b.total - a.total);
+    })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
   }, [filteredData]);
 
   const sizingChartData = useMemo(() => {
@@ -349,7 +349,7 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
         'Shift C': item.shiftC || 0,
         total: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
       }))
-      .sort((a, b) => b.total - a.total);
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
   }, [filteredData]);
 
   const warpingChartData = useMemo(() => {
@@ -362,7 +362,7 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
         'Shift C': item.shiftC || 0,
         total: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
       }))
-      .sort((a, b) => b.total - a.total);
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
   }, [filteredData]);
 
   const othersChartData = useMemo(() => {
@@ -378,7 +378,7 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
         'Shift C': item.shiftC || 0,
         total: item.totalProduction || ((item.shiftA || 0) + (item.shiftB || 0) + (item.shiftC || 0))
       }))
-      .sort((a, b) => b.total - a.total);
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
   }, [filteredData]);
 
   const columns = [
@@ -421,7 +421,7 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
 
   const renderMachineChart = (title: string, data: { name: string; 'Shift A': number; 'Shift B': number; 'Shift C': number; total: number }[]) => (
     <div className="bg-card rounded-xl border border-border/50 p-4">
-      <h3 className="text-lg font-semibold text-foreground mb-4">{title}</h3>
+      <h3 className="text-lg font-bold text-foreground mb-4">{title}</h3>
       <div className="h-[380px]">
         {data.length > 0 ? (
           <ResponsiveContainer width="100%" height="100%">
@@ -429,26 +429,27 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
               <XAxis
                 dataKey="name"
-                stroke="hsl(var(--muted-foreground))"
+                stroke="#000000"
                 fontSize={10}
-                tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                tick={{ fill: '#000000', fontWeight: 'bold' }}
                 angle={-45}
                 textAnchor="end"
                 interval={0}
                 height={80}
-                label={{ value: 'Machine Name', position: 'insideBottom', offset: -60, style: { fill: 'hsl(var(--muted-foreground))', fontSize: 11 } }}
+                label={{ value: 'Machine Name', position: 'insideBottom', offset: -60, style: { fill: '#000000', fontSize: 11, fontWeight: 'bold' } }}
               />
               <YAxis
-                stroke="hsl(var(--muted-foreground))"
+                stroke="#000000"
                 fontSize={11}
-                tickFormatter={(value) => value.toLocaleString()}
+                tickFormatter={(value) => value.toLocaleString('en-IN')}
+                tick={{ fill: '#000000', fontWeight: 'bold' }}
                 width={70}
                 label={{
                   value: 'Production (Mtrs)',
                   angle: -90,
                   position: 'insideLeft',
                   dx: -45,
-                  style: { fill: 'hsl(var(--muted-foreground))', fontSize: 11, textAnchor: 'middle' }
+                  style: { fill: '#000000', fontSize: 11, textAnchor: 'middle', fontWeight: 'bold' }
                 }}
               />
               <Tooltip
@@ -456,21 +457,23 @@ export default function MachineWiseReport({ date: propDate, shift: propShift, is
                   backgroundColor: 'hsl(var(--card))',
                   border: '1px solid hsl(var(--border))',
                   borderRadius: 12,
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                  fontWeight: 'bold',
+                  color: '#000000'
                 }}
                 cursor={{ fill: 'hsl(var(--muted)/0.2)' }}
-                formatter={(value: number, name: string) => [value.toLocaleString() + ' Mtrs', name]}
+                formatter={(value: number, name: string) => [value.toLocaleString('en-IN') + ' Mtrs', name]}
               />
-              <Legend verticalAlign="top" iconType="circle" wrapperStyle={{ paddingBottom: 8 }} />
+              <Legend verticalAlign="top" iconType="circle" wrapperStyle={{ paddingBottom: 8, fontWeight: 'bold', color: '#000000' }} />
               <Bar dataKey="Shift A" stackId="shifts" fill={SHIFT_COLORS['Shift A']} barSize={Math.max(10, 300 / (data.length || 1))} />
               <Bar dataKey="Shift B" stackId="shifts" fill={SHIFT_COLORS['Shift B']} barSize={Math.max(10, 300 / (data.length || 1))} />
               <Bar dataKey="Shift C" stackId="shifts" fill={SHIFT_COLORS['Shift C']} radius={[4, 4, 0, 0]} barSize={Math.max(10, 300 / (data.length || 1))}>
-                <LabelList dataKey="total" position="top" fontSize={9} formatter={(v: number) => v > 0 ? v.toLocaleString() : ''} style={{ fill: 'hsl(var(--muted-foreground))' }} />
+                <LabelList dataKey="total" position="top" fontSize={10} formatter={(v: number) => v > 0 ? v.toLocaleString('en-IN') : ''} style={{ fill: '#000000', fontWeight: 'bold' }} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         ) : (
-          <div className="h-full flex items-center justify-center text-muted-foreground border border-dashed rounded-lg">
+          <div className="h-full flex items-center justify-center text-muted-foreground border border-dashed rounded-lg font-bold">
             No data available
           </div>
         )}
