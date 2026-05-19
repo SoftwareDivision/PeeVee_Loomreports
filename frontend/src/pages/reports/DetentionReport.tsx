@@ -48,6 +48,8 @@ import { ReportProps } from '@/types/reports';
 export default function DetentionReport({ date: propDate, shift: propShift, isPrintHub }: ReportProps = {}) {
   const [data, setData] = useState<DetentionData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loomGroups, setLoomGroups] = useState<any[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
 
   // Filter States
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
@@ -67,6 +69,21 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
   useEffect(() => {
     if (propShift) setShift(propShift);
   }, [propShift]);
+
+  useEffect(() => {
+    const fetchLoomGroups = async () => {
+      try {
+        const res = await api.get('/api/LoomGroups');
+        if (res.ok) {
+          const json = await res.json();
+          setLoomGroups(Array.isArray(json) ? json : []);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    fetchLoomGroups();
+  }, []);
 
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -100,6 +117,10 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
         params.append('date', format(new Date(), 'yyyy-MM-dd'));
       }
 
+      if (selectedGroupIds.length > 0) {
+        params.append('groupIds', selectedGroupIds.join(','));
+      }
+
       const res = await api.get(`/api/Reports/detentions?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();
@@ -115,7 +136,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
 
   useEffect(() => {
     fetchData();
-  }, [date, shift, filterMode, dateRange]);
+  }, [date, shift, filterMode, dateRange, selectedGroupIds]);
 
   // Client-side filtering
   const filteredData = useMemo(() => {
@@ -581,6 +602,10 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
             onRefresh={fetchData}
             loading={loading}
             showShift={false}
+            showMultiGroup={!isPrintHub}
+            groupIds={selectedGroupIds}
+            onGroupIdsChange={setSelectedGroupIds}
+            availableGroups={loomGroups}
             className="flex-1 w-full"
           />
 

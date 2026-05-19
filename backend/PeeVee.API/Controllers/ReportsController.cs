@@ -3553,7 +3553,8 @@ namespace PeeVee.API.Controllers
             [FromQuery] DateOnly? date,
             [FromQuery] string? shift,
             [FromQuery] DateOnly? startDate,
-            [FromQuery] DateOnly? endDate)
+            [FromQuery] DateOnly? endDate,
+            [FromQuery] string? groupIds = null)
         {
             DateOnly monthStart;
             DateOnly monthEnd;
@@ -3575,6 +3576,20 @@ namespace PeeVee.API.Controllers
 
             if (!string.IsNullOrEmpty(shift))
                 query = query.Where(p => p.ShiftName == shift);
+
+            if (!string.IsNullOrEmpty(groupIds))
+            {
+                var groupIdsList = groupIds.Split(',').Select(int.Parse).ToList();
+                var groups = await _context.LoomGroups
+                    .Where(g => groupIdsList.Contains(g.GroupId))
+                    .ToListAsync();
+                var allFilteredLoomNos = groups
+                    .SelectMany(g => ParseLoomRanges(g.LoomRanges))
+                    .Select(n => n.ToString())
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                query = query.Where(p => allFilteredLoomNos.Contains(p.LoomNo));
+            }
 
             var data = await query.ToListAsync();
 

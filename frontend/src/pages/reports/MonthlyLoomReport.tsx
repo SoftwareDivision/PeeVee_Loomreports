@@ -36,6 +36,7 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
   const [data, setData] = useState<MonthlyLoomReportData[]>([]);
   const [days, setDays] = useState<string[]>([]);
   const [loomGroups, setLoomGroups] = useState<any[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,7 +65,7 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
 
   useEffect(() => {
     fetchData();
-  }, [date, filterMode, dateRange, shift]);
+  }, [date, filterMode, dateRange, shift, selectedGroupIds]);
 
   useEffect(() => {
     const fetchLoomGroups = async () => {
@@ -105,6 +106,9 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
       const endStr = format(end, 'yyyy-MM-dd');
       let url = `/api/Reports/monthly-loom?startDate=${startStr}&endDate=${endStr}`;
       if (shift !== 'All') url += `&shift=${shift}`;
+      if (selectedGroupIds.length > 0) {
+        url += `&groupIds=${selectedGroupIds.join(',')}`;
+      }
 
       const res = await api.get(url);
       if (!res.ok) throw new Error('Failed to fetch monthly loom report');
@@ -571,6 +575,10 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
           showSearch={true}
           onRefresh={fetchData}
           loading={loading}
+          showMultiGroup={!isPrintHub}
+          groupIds={selectedGroupIds}
+          onGroupIdsChange={setSelectedGroupIds}
+          availableGroups={loomGroups}
           className="mb-6"
           extraFilters={
             <div className="flex items-center gap-3 bg-card px-4 py-1.5 rounded-lg border shadow-sm">

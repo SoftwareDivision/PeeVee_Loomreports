@@ -21,7 +21,8 @@ namespace PeeVee.API.Controllers
             [FromQuery] DateOnly? date,
             [FromQuery] string? shift = null,
             [FromQuery] DateOnly? startDate = null,
-            [FromQuery] DateOnly? endDate = null)
+            [FromQuery] DateOnly? endDate = null,
+            [FromQuery] string? groupIds = null)
         {
             var spec = date.HasValue
                 ? new DetentionFilterSpecification(date, shift)
@@ -79,6 +80,19 @@ namespace PeeVee.API.Controllers
                 .ThenBy(d => int.TryParse(d.LoomNo, out int n) ? n : 999999)
                 .ToList();
 
+            if (!string.IsNullOrEmpty(groupIds))
+            {
+                var groupIdsList = groupIds.Split(',').Select(int.Parse).ToList();
+                var groups = await _context.LoomGroups
+                    .Where(g => groupIdsList.Contains(g.GroupId))
+                    .ToListAsync();
+                var allFilteredLoomNos = groups
+                    .SelectMany(g => ParseLoomRanges(g.LoomRanges))
+                    .Select(n => n.ToString())
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                combined = combined.Where(d => allFilteredLoomNos.Contains(d.LoomNo)).ToList();
+            }
 
             return Ok(combined);
         }
