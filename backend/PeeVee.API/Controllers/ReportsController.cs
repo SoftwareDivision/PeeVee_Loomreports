@@ -1432,29 +1432,39 @@ namespace PeeVee.API.Controllers
                 var runningItems = items.Where(p => (p.ProductionMeters ?? 0) > 0).ToList();
                 var avgRpm = runningItems.Any() ? (double)runningItems.Average(p => p.RPM ?? 0) : 0.0;
                 
-                decimal eff = 0m;
-                if (avgRpm > 0 && !string.IsNullOrEmpty(sortNo) && sortTotalsCache.TryGetValue(sortNo, out var sm))
+                // Today's Avg Eff for this machine-sort combo (simple average of active shifts with eff > 0)
+                var shiftEffs = new List<decimal>();
+                foreach (var item in items)
                 {
-                    var pick = sm.Pick;
-                    if (pick > 1.25 && calcProdFormula != null)
+                    if ((item.ProductionMeters ?? 0) > 0 && !string.IsNullOrEmpty(sortNo) && sortTotalsCache.TryGetValue(sortNo, out var sm))
                     {
-                         var calcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
-                         {
-                             { "AvgRPM", avgRpm },
-                             { "LoomCount", 1.0 }, // Single loom
-                             { "AvgPPI", pick }
-                         });
-                         
-                         if (calcProd > 0 && effFormula != null)
-                         {
-                             eff = (decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
-                             {
-                                 { "Production", (double)actualProd },
-                                 { "CalculatedProduction", calcProd }
-                             });
-                         }
+                        var rpm = (double)(item.RPM ?? 0);
+                        var pick = sm.Pick;
+                        if (rpm > 0 && pick > 1.25 && calcProdFormula != null)
+                        {
+                            var calcProd = _formulaService.Evaluate(calcProdFormula.Expression, new Dictionary<string, double>
+                            {
+                                { "AvgRPM", rpm },
+                                { "LoomCount", 1.0 },
+                                { "AvgPPI", pick }
+                            });
+                            
+                            if (calcProd > 0 && effFormula != null)
+                            {
+                                var shiftEff = (decimal)_formulaService.Evaluate(effFormula.Expression, new Dictionary<string, double>
+                                {
+                                    { "Production", (double)(item.ProductionMeters ?? 0) },
+                                    { "CalculatedProduction", calcProd }
+                                });
+                                if (shiftEff > 0)
+                                {
+                                    shiftEffs.Add(Math.Round(shiftEff, 2));
+                                }
+                            }
+                        }
                     }
                 }
+                decimal eff = shiftEffs.Any() ? Math.Round(shiftEffs.Average(), 2) : 0m;
                 
                 sortLoomDetails.Add(new SortLoomMetricDto
                 {

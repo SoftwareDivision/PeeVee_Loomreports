@@ -216,6 +216,24 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
   const [comparisonPage, setComparisonPage] = useState(1);
   const [comparisonPageSize, setComparisonPageSize] = useState(20);
 
+  const [availableGroups, setAvailableGroups] = useState<{ groupId: number; groupName: string }[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
+
+  useEffect(() => {
+    const fetchGroups = async () => {
+      try {
+        const res = await api.get('/api/LoomGroups');
+        if (res.ok) {
+          const json = await res.json();
+          setAvailableGroups(json);
+        }
+      } catch (err) {
+        console.error('Failed to fetch groups', err);
+      }
+    };
+    fetchGroups();
+  }, []);
+
   useEffect(() => {
     const fetchFilterOptions = async () => {
       setLoadingFilterOptions(true);
@@ -330,6 +348,9 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
         params.set('loomNos', selectedLoomNos.join(','));
       }
       if (sortFilter) params.set('sort', sortFilter);
+      if (selectedGroupIds.length > 0) {
+        params.set('groupIds', selectedGroupIds.join(','));
+      }
 
       const url = `/api/Reports/e-shed-jacquard?${params.toString()}`;
       const res = await api.get(url);
@@ -350,7 +371,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
 
   useEffect(() => {
     fetchData();
-  }, [date, filterMode, dateRange, shift, selectedFrames, selectedLoomNos, sortFilter, availableFrames, availableLoomNos]);
+  }, [date, filterMode, dateRange, shift, selectedFrames, selectedLoomNos, sortFilter, availableFrames, availableLoomNos, selectedGroupIds]);
 
   const saveRemarks = async () => {
     try {
@@ -603,6 +624,10 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
           loading={loading}
           showShift={!isPrintHub}
           showSearch={false}
+          showMultiGroup={!isPrintHub}
+          groupIds={selectedGroupIds}
+          onGroupIdsChange={setSelectedGroupIds}
+          availableGroups={availableGroups}
           extraFilters={!isPrintHub ? (
             <div className="flex gap-2">
               {(loadingFilterOptions || availableFrames.length > 0) && (
@@ -1155,8 +1180,8 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-100 dark:bg-slate-900 border-b border-slate-300 dark:border-slate-800">
-                    <th rowSpan={2} className="p-3 text-left font-bold uppercase tracking-wider border-r border-slate-300 dark:border-slate-800 sticky left-0 bg-slate-100 dark:bg-slate-900 z-20">Sort Name</th>
-                    <th rowSpan={2} className="p-3 text-left font-bold uppercase tracking-wider border-r border-slate-300 dark:border-slate-800 sticky left-[120px] bg-slate-100 dark:bg-slate-900 z-20">Loom No</th>
+                    <th rowSpan={2} className="p-3 text-left font-bold uppercase tracking-wider border-r border-slate-300 dark:border-slate-800 sticky left-0 bg-slate-100 dark:bg-slate-900 z-20 w-[120px] min-w-[120px] max-w-[120px]">Sort Name</th>
+                    <th rowSpan={2} className="p-3 text-left font-bold uppercase tracking-wider border-r border-slate-300 dark:border-slate-800 sticky left-[120px] bg-slate-100 dark:bg-slate-900 z-20 w-[80px] min-w-[80px] max-w-[80px]">Loom No</th>
                     {data.groups.filter(g => comparisonGroups.length === 0 || comparisonGroups.includes(g.groupName)).map(g => (
                       <th key={g.groupName} colSpan={3} className="p-2 text-center border-r border-slate-300 dark:border-slate-800 uppercase font-bold tracking-tight bg-blue-500/5 text-blue-700 dark:text-blue-400">
                         {g.groupName}
@@ -1202,12 +1227,14 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                       );
                     }
 
+                    const uniqueLoomCount = new Set(fullDetails.map(d => d.loomNo)).size;
+
                     return (
                       <>
                         {paginatedDetails.map((detail, idx) => (
                           <tr key={`${detail.sortName}-${detail.loomNo}-${idx}`} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/50 transition-colors group">
-                            <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-bold text-blue-600 dark:text-blue-400 sticky left-0 bg-white dark:bg-slate-950 z-10 group-hover:bg-slate-50/50">{detail.sortName}</td>
-                            <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-bold sticky left-[120px] bg-white dark:bg-slate-950 z-10 group-hover:bg-slate-50/50">{detail.loomNo}</td>
+                            <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-bold text-blue-600 dark:text-blue-400 sticky left-0 bg-white dark:bg-slate-950 z-10 group-hover:bg-slate-50/50 w-[120px] min-w-[120px] max-w-[120px]">{detail.sortName}</td>
+                            <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-bold sticky left-[120px] bg-white dark:bg-slate-950 z-10 group-hover:bg-slate-50/50 w-[80px] min-w-[80px] max-w-[80px]">{detail.loomNo}</td>
                             {activeGroups.map(group => {
                               const isMatch = detail.loomType === group.groupName;
                               return (
@@ -1226,6 +1253,33 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                             })}
                           </tr>
                         ))}
+                        {/* Footer / Summary Row */}
+                        <tr className="bg-slate-100 dark:bg-slate-900 border-t-2 border-slate-300 dark:border-slate-800 font-bold sticky bottom-0 z-10">
+                          <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-bold sticky left-0 bg-slate-100 dark:bg-slate-900 z-10 text-slate-800 dark:text-slate-200 w-[120px] min-w-[120px] max-w-[120px]">Total Looms</td>
+                          <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-bold sticky left-[120px] bg-slate-100 dark:bg-slate-900 z-10 text-slate-800 dark:text-slate-200 w-[80px] min-w-[80px] max-w-[80px]">{uniqueLoomCount}</td>
+                          {activeGroups.map(group => {
+                            const groupItems = fullDetails.filter(d => d.loomType === group.groupName);
+                            const runningRpm = groupItems.filter(d => d.rpm > 0);
+                            const avgRpm = runningRpm.length > 0 ? runningRpm.reduce((acc, d) => acc + d.rpm, 0) / runningRpm.length : 0;
+                            const totalMeter = groupItems.reduce((acc, d) => acc + d.meter, 0);
+                            const runningEff = groupItems.filter(d => d.efficiency > 0);
+                            const avgEff = runningEff.length > 0 ? runningEff.reduce((acc, d) => acc + d.efficiency, 0) / runningEff.length : 0;
+
+                            return (
+                              <Fragment key={`${group.groupName}-footer`}>
+                                <td className="p-2 text-center font-mono border-r border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+                                  {avgRpm > 0 ? Math.round(avgRpm) : '-'}
+                                </td>
+                                <td className="p-2 text-right font-mono font-bold border-r border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-500">
+                                  {totalMeter > 0 ? totalMeter.toFixed(1) : '-'}
+                                </td>
+                                <td className="p-2 text-right font-mono font-bold border-r border-slate-300 dark:border-slate-800 text-blue-600 dark:text-blue-400">
+                                  {avgEff > 0 ? avgEff.toFixed(1) + '%' : '-'}
+                                </td>
+                              </Fragment>
+                            );
+                          })}
+                        </tr>
                       </>
                     );
                   })()}
