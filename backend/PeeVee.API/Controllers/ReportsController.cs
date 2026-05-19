@@ -2579,6 +2579,8 @@ namespace PeeVee.API.Controllers
                 
                 var todayData = allProdData.Where(p => p.ProductionDate == today && targetLoomNos.Contains(p.LoomNo)).ToList();
                 var yesterdayData = allProdData.Where(p => p.ProductionDate == yesterday && targetLoomNos.Contains(p.LoomNo)).ToList();
+                var sevenDaysAgo = today.AddDays(-7);
+                var sevenDaysAgoData = allProdData.Where(p => p.ProductionDate == sevenDaysAgo && targetLoomNos.Contains(p.LoomNo)).ToList();
                 var mtdData = allProdData.Where(p => p.ProductionDate >= monthStart && targetLoomNos.Contains(p.LoomNo)).ToList();
                 var ytdData = allProdData.Where(p => p.ProductionDate >= yearStart && targetLoomNos.Contains(p.LoomNo)).ToList();
 
@@ -2681,6 +2683,8 @@ namespace PeeVee.API.Controllers
                         ktgQuery = ktgQuery.Where(k => k.Shift == shift);
                         
                     var shedKtgData = await ktgQuery.ToListAsync();
+                    var knottingCount = shedKtgData.Count(k => k.Category.ToLower().Contains("knotting") && !k.Category.ToLower().Contains("re"));
+                    var gaittingCount = shedKtgData.Count(k => k.Category.ToLower().Contains("gaitting") || k.Category.ToLower().Contains("gatting"));
                     var knottingHrs = shedKtgData.Where(k => k.Category.ToLower().Contains("knotting")).Sum(k => k.TimeHours);
                     var gaittingHrs = shedKtgData.Where(k => k.Category.ToLower().Contains("gaitting")).Sum(k => k.TimeHours);
                     var reedChanges = shedKtgData.Count(k => k.Category.ToLower().Contains("reed"));
@@ -2690,7 +2694,9 @@ namespace PeeVee.API.Controllers
                         Knotting = Math.Round(knottingHrs, 1),
                         Gaitting = Math.Round(gaittingHrs, 1),
                         ReedChange = reedChanges,
-                        TotalHours = Math.Round(knottingHrs + gaittingHrs, 1)
+                        TotalHours = Math.Round(knottingHrs + gaittingHrs, 1),
+                        KnottingCount = knottingCount,
+                        GaittingCount = gaittingCount
                     });
                 }
 
@@ -2721,7 +2727,9 @@ namespace PeeVee.API.Controllers
                         Knotting = result.KtgGtg.Sum(k => k.Knotting),
                         Gaitting = result.KtgGtg.Sum(k => k.Gaitting),
                         ReedChange = result.KtgGtg.Sum(k => k.ReedChange),
-                        TotalHours = result.KtgGtg.Sum(k => k.TotalHours)
+                        TotalHours = result.KtgGtg.Sum(k => k.TotalHours),
+                        KnottingCount = result.KtgGtg.Sum(k => k.KnottingCount),
+                        GaittingCount = result.KtgGtg.Sum(k => k.GaittingCount)
                     });
                 }
 
@@ -2828,6 +2836,407 @@ namespace PeeVee.API.Controllers
                 result.Overall.Add(new OverallMetricDto { Metric = "Today Total Production", Value = result.Production.FirstOrDefault(p => p.Shed == "TOTAL")?.Today ?? result.Production.Sum(p => p.Today), Unit = "Meters" });
                 result.Overall.Add(new OverallMetricDto { Metric = "Overall Efficiency", Value = result.Efficiency.FirstOrDefault(e => e.Shed == "TOTAL")?.Today ?? result.Efficiency.Average(e => e.Today), Unit = "%" });
                 result.Overall.Add(new OverallMetricDto { Metric = "Active Looms", Value = todayData.Select(p => p.LoomNo).Distinct().Count(), Unit = "Looms" });
+
+                // ── Analyze Loom-wise & RPM reasons for Production Variance ──
+                var todayLooms = todayData.GroupBy(p => p.LoomNo).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                var yesterdayLooms = yesterdayData.GroupBy(p => p.LoomNo).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                var allSeenLooms = todayLooms.Keys.Union(yesterdayLooms.Keys, StringComparer.OrdinalIgnoreCase).ToList();
+
+                foreach (var lNo in allSeenLooms)
+                {
+                    todayLooms.TryGetValue(lNo, out var tLoom);
+                    yesterdayLooms.TryGetValue(lNo, out var yLoom);
+
+                    var yProd = yLoom?.ProductionMeters ?? 0m;
+                    var tProd = tLoom?.ProductionMeters ?? 0m;
+                    var yRPM = yLoom?.RPM ?? 0;
+                    var tRPM = tLoom?.RPM ?? 0;
+
+                    // 1. Loom Stopped
+                    if (yProd > 0 && tProd <= 0)
+                    {
+                        var stopFactors = new List<string>();
+                        if (yLoom != null && tLoom != null)
+                        {
+                            if (!string.IsNullOrEmpty(yLoom.SortNo) && !string.IsNullOrEmpty(tLoom.SortNo) && yLoom.SortNo != tLoom.SortNo)
+                                stopFactors.Add($"Sort changed from '{yLoom.SortNo}' to '{tLoom.SortNo}'");
+                            if (!string.IsNullOrEmpty(yLoom.BeamNo) && !string.IsNullOrEmpty(tLoom.BeamNo) && yLoom.BeamNo != tLoom.BeamNo)
+                                stopFactors.Add($"Beam changed from '{yLoom.BeamNo}' to '{tLoom.BeamNo}'");
+                            if ((tLoom.StopMinutes ?? 0) > 0)
+                                stopFactors.Add($"Registered {tLoom.StopMinutes:F0} minutes of downtime");
+                        }
+                        else if (tLoom == null)
+                        {
+                            stopFactors.Add("No operational records captured today");
+                        }
+
+                        var desc = $"Loom stopped: lost {yProd:F1} meters of production today.";
+                        if (stopFactors.Count > 0)
+                        {
+                            desc = $"Loom stopped: lost {yProd:F1} meters. Factors: " + string.Join("; ", stopFactors) + ".";
+                        }
+
+                        result.VarianceReasons.Add(new ProductionVarianceReasonDto
+                        {
+                            LoomNo = lNo,
+                            Type = "Stop",
+                            YesterdayValue = yProd,
+                            TodayValue = 0,
+                            Change = -yProd,
+                            Description = desc,
+                            Factors = stopFactors
+                        });
+                    }
+                    // 2. Loom Started
+                    else if (yProd <= 0 && tProd > 0)
+                    {
+                        var startFactors = new List<string>();
+                        if (yLoom != null && tLoom != null)
+                        {
+                            if (!string.IsNullOrEmpty(yLoom.SortNo) && !string.IsNullOrEmpty(tLoom.SortNo) && yLoom.SortNo != tLoom.SortNo)
+                                startFactors.Add($"New Sort '{tLoom.SortNo}' started");
+                            if (!string.IsNullOrEmpty(yLoom.BeamNo) && !string.IsNullOrEmpty(tLoom.BeamNo) && yLoom.BeamNo != tLoom.BeamNo)
+                                startFactors.Add($"New Beam '{tLoom.BeamNo}' loaded");
+                            if ((yLoom.StopMinutes ?? 0) > 0)
+                                startFactors.Add($"Resumed after {yLoom.StopMinutes:F0} mins of downtime yesterday");
+                            if ((tLoom.Efficiency ?? 0) > 0)
+                                startFactors.Add($"Operated at {tLoom.Efficiency:F1}% efficiency today");
+                        }
+                        else if (yLoom == null)
+                        {
+                            startFactors.Add("Began operation today");
+                        }
+
+                        var desc = $"Loom started: gained {tProd:F1} meters of production today.";
+                        if (startFactors.Count > 0)
+                        {
+                            desc = $"Loom started: gained {tProd:F1} meters. Factors: " + string.Join("; ", startFactors) + ".";
+                        }
+
+                        result.VarianceReasons.Add(new ProductionVarianceReasonDto
+                        {
+                            LoomNo = lNo,
+                            Type = "Start",
+                            YesterdayValue = 0,
+                            TodayValue = tProd,
+                            Change = tProd,
+                            Description = desc,
+                            Factors = startFactors
+                        });
+                    }
+                    // 3. Significant Drop/Increase in Production
+                    else if (Math.Abs(tProd - yProd) >= 10m)
+                    {
+                        var diff = tProd - yProd;
+                        var changeFactors = new List<string>();
+
+                        if (yLoom != null && tLoom != null)
+                        {
+                            // 1. Sort Change
+                            if (!string.IsNullOrEmpty(yLoom.SortNo) && !string.IsNullOrEmpty(tLoom.SortNo) && yLoom.SortNo != tLoom.SortNo)
+                                changeFactors.Add($"Sort changed from '{yLoom.SortNo}' to '{tLoom.SortNo}'");
+                            // 2. Beam Change
+                            if (!string.IsNullOrEmpty(yLoom.BeamNo) && !string.IsNullOrEmpty(tLoom.BeamNo) && yLoom.BeamNo != tLoom.BeamNo)
+                                changeFactors.Add($"Beam changed from '{yLoom.BeamNo}' to '{tLoom.BeamNo}'");
+                            // 3. Downtime Change
+                            var yStop = yLoom.StopMinutes ?? 0m;
+                            var tStop = tLoom.StopMinutes ?? 0m;
+                            if (Math.Abs(tStop - yStop) >= 15m)
+                            {
+                                var diffStop = tStop - yStop;
+                                changeFactors.Add(diffStop > 0 
+                                    ? $"Downtime increased by {diffStop:F0} mins (Yesterday: {yStop:F0}m, Today: {tStop:F0}m)"
+                                    : $"Downtime decreased by {Math.Abs(diffStop):F0} mins (Yesterday: {yStop:F0}m, Today: {tStop:F0}m)");
+                            }
+                            // 4. Efficiency Change
+                            var yEff = yLoom.Efficiency ?? 0m;
+                            var tEff = tLoom.Efficiency ?? 0m;
+                            if (Math.Abs(tEff - yEff) >= 2.0m)
+                            {
+                                var diffEff = tEff - yEff;
+                                changeFactors.Add(diffEff < 0
+                                    ? $"Efficiency dropped by {Math.Abs(diffEff):F1}% (Yesterday: {yEff:F1}%, Today: {tEff:F1}%)"
+                                    : $"Efficiency increased by {diffEff:F1}% (Yesterday: {yEff:F1}%, Today: {tEff:F1}%)");
+                            }
+                            // 5. RPM Change
+                            if (yRPM > 0 && tRPM > 0 && Math.Abs(tRPM - yRPM) >= 15)
+                            {
+                                var diffRPM = tRPM - yRPM;
+                                changeFactors.Add(diffRPM < 0
+                                    ? $"RPM dropped by {Math.Abs(diffRPM)} (Yesterday: {yRPM}, Today: {tRPM})"
+                                    : $"RPM increased by {diffRPM} (Yesterday: {yRPM}, Today: {tRPM})");
+                            }
+                            // 6. PPI Change
+                            var yPpi = yLoom.PPI ?? 0m;
+                            var tPpi = tLoom.PPI ?? 0m;
+                            if (yPpi > 0 && tPpi > 0 && Math.Abs(tPpi - yPpi) >= 1.0m)
+                            {
+                                changeFactors.Add($"PPI changed from {yPpi:F1} to {tPpi:F1}");
+                            }
+                        }
+
+                        var desc = diff < 0 
+                            ? $"Production dropped by {Math.Abs(diff):F1} meters (Yesterday: {yProd:F1}, Today: {tProd:F1})."
+                            : $"Production increased by {diff:F1} meters (Yesterday: {yProd:F1}, Today: {tProd:F1}).";
+
+                        if (changeFactors.Count > 0)
+                        {
+                            desc = (diff < 0 ? "Production dropped: " : "Production increased: ") + string.Join("; ", changeFactors) + ".";
+                        }
+
+                        result.VarianceReasons.Add(new ProductionVarianceReasonDto
+                        {
+                            LoomNo = lNo,
+                            Type = diff < 0 ? "Drop" : "Increase",
+                            YesterdayValue = yProd,
+                            TodayValue = tProd,
+                            Change = diff,
+                            Description = desc,
+                            Factors = changeFactors
+                        });
+                    }
+
+                    // 4. Significant Drop/Increase in RPM
+                    if (yRPM > 0 && tRPM > 0 && Math.Abs(tRPM - yRPM) >= 30)
+                    {
+                        var diffRpm = tRPM - yRPM;
+                        var rpmFactors = new List<string> {
+                            diffRpm < 0 
+                                ? $"RPM dropped by {Math.Abs(diffRpm)} (Yesterday: {yRPM}, Today: {tRPM})"
+                                : $"RPM increased by {diffRpm} (Yesterday: {yRPM}, Today: {tRPM})"
+                        };
+
+                        if (yLoom != null && tLoom != null)
+                        {
+                            if (!string.IsNullOrEmpty(yLoom.SortNo) && !string.IsNullOrEmpty(tLoom.SortNo) && yLoom.SortNo != tLoom.SortNo)
+                                rpmFactors.Add($"Sort changed from '{yLoom.SortNo}' to '{tLoom.SortNo}'");
+                            if (!string.IsNullOrEmpty(yLoom.BeamNo) && !string.IsNullOrEmpty(tLoom.BeamNo) && yLoom.BeamNo != tLoom.BeamNo)
+                                rpmFactors.Add($"Beam changed from '{yLoom.BeamNo}' to '{tLoom.BeamNo}'");
+                        }
+
+                        var desc = diffRpm < 0
+                            ? $"RPM dropped by {Math.Abs(diffRpm)} (Yesterday: {yRPM}, Today: {tRPM})."
+                            : $"RPM increased by {diffRpm} (Yesterday: {yRPM}, Today: {tRPM}).";
+
+                        if (rpmFactors.Count > 1)
+                        {
+                            desc = (diffRpm < 0 ? "RPM dropped: " : "RPM increased: ") + string.Join("; ", rpmFactors) + ".";
+                        }
+
+                        result.VarianceReasons.Add(new ProductionVarianceReasonDto
+                        {
+                            LoomNo = lNo,
+                            Type = diffRpm < 0 ? "RpmDrop" : "RpmIncrease",
+                            YesterdayValue = yRPM,
+                            TodayValue = tRPM,
+                            Change = diffRpm,
+                            Description = desc,
+                            Factors = rpmFactors
+                        });
+                    }
+                }
+                
+                result.VarianceReasons = result.VarianceReasons.OrderBy(v => Math.Abs(v.Change)).Reverse().ToList();
+
+                // ── Analyze Loom-wise & RPM reasons for Production Variance (Last 7 Days) ──
+                var sevenDaysAgoLooms = sevenDaysAgoData.GroupBy(p => p.LoomNo).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                var allSeenLooms7D = todayLooms.Keys.Union(sevenDaysAgoLooms.Keys, StringComparer.OrdinalIgnoreCase).ToList();
+
+                foreach (var lNo in allSeenLooms7D)
+                {
+                    todayLooms.TryGetValue(lNo, out var tLoom);
+                    sevenDaysAgoLooms.TryGetValue(lNo, out var sLoom);
+
+                    var sProd = sLoom?.ProductionMeters ?? 0m;
+                    var tProd = tLoom?.ProductionMeters ?? 0m;
+                    var sRPM = sLoom?.RPM ?? 0;
+                    var tRPM = tLoom?.RPM ?? 0;
+
+                    // 1. Loom Stopped over 7 Days
+                    if (sProd > 0 && tProd <= 0)
+                    {
+                        var stopFactors = new List<string>();
+                        if (sLoom != null && tLoom != null)
+                        {
+                            if (!string.IsNullOrEmpty(sLoom.SortNo) && !string.IsNullOrEmpty(tLoom.SortNo) && sLoom.SortNo != tLoom.SortNo)
+                                stopFactors.Add($"Sort changed from '{sLoom.SortNo}' to '{tLoom.SortNo}'");
+                            if (!string.IsNullOrEmpty(sLoom.BeamNo) && !string.IsNullOrEmpty(tLoom.BeamNo) && sLoom.BeamNo != tLoom.BeamNo)
+                                stopFactors.Add($"Beam changed from '{sLoom.BeamNo}' to '{tLoom.BeamNo}'");
+                            if ((tLoom.StopMinutes ?? 0) > 0)
+                                stopFactors.Add($"Registered {tLoom.StopMinutes:F0} minutes of downtime today");
+                        }
+                        else if (tLoom == null)
+                        {
+                            stopFactors.Add("No operational records captured today");
+                        }
+
+                        var desc = $"Loom stopped: lost {sProd:F1} meters of production compared to 7 days ago.";
+                        if (stopFactors.Count > 0)
+                        {
+                            desc = $"Loom stopped: lost {sProd:F1} meters. Factors: " + string.Join("; ", stopFactors) + ".";
+                        }
+
+                        result.VarianceReasons7Days.Add(new ProductionVarianceReasonDto
+                        {
+                            LoomNo = lNo,
+                            Type = "Stop",
+                            YesterdayValue = sProd,
+                            TodayValue = 0,
+                            Change = -sProd,
+                            Description = desc,
+                            Factors = stopFactors
+                        });
+                    }
+                    // 2. Loom Started over 7 Days
+                    else if (sProd <= 0 && tProd > 0)
+                    {
+                        var startFactors = new List<string>();
+                        if (sLoom != null && tLoom != null)
+                        {
+                            if (!string.IsNullOrEmpty(sLoom.SortNo) && !string.IsNullOrEmpty(tLoom.SortNo) && sLoom.SortNo != tLoom.SortNo)
+                                startFactors.Add($"New Sort '{tLoom.SortNo}' started");
+                            if (!string.IsNullOrEmpty(sLoom.BeamNo) && !string.IsNullOrEmpty(tLoom.BeamNo) && sLoom.BeamNo != tLoom.BeamNo)
+                                startFactors.Add($"New Beam '{tLoom.BeamNo}' loaded");
+                            if ((sLoom.StopMinutes ?? 0) > 0)
+                                startFactors.Add($"Resumed after downtime 7 days ago");
+                            if ((tLoom.Efficiency ?? 0) > 0)
+                                startFactors.Add($"Operated at {tLoom.Efficiency:F1}% efficiency today");
+                        }
+                        else if (sLoom == null)
+                        {
+                            startFactors.Add("Began operation within last 7 days");
+                        }
+
+                        var desc = $"Loom started: gained {tProd:F1} meters of production compared to 7 days ago.";
+                        if (startFactors.Count > 0)
+                        {
+                            desc = $"Loom started: gained {tProd:F1} meters. Factors: " + string.Join("; ", startFactors) + ".";
+                        }
+
+                        result.VarianceReasons7Days.Add(new ProductionVarianceReasonDto
+                        {
+                            LoomNo = lNo,
+                            Type = "Start",
+                            YesterdayValue = 0,
+                            TodayValue = tProd,
+                            Change = tProd,
+                            Description = desc,
+                            Factors = startFactors
+                        });
+                    }
+                    // 3. Significant Drop/Increase in Production over 7 Days
+                    else if (Math.Abs(tProd - sProd) >= 10m)
+                    {
+                        var diff = tProd - sProd;
+                        var changeFactors = new List<string>();
+
+                        if (sLoom != null && tLoom != null)
+                        {
+                            // 1. Sort Change
+                            if (!string.IsNullOrEmpty(sLoom.SortNo) && !string.IsNullOrEmpty(tLoom.SortNo) && sLoom.SortNo != tLoom.SortNo)
+                                changeFactors.Add($"Sort changed from '{sLoom.SortNo}' to '{tLoom.SortNo}'");
+                            // 2. Beam Change
+                            if (!string.IsNullOrEmpty(sLoom.BeamNo) && !string.IsNullOrEmpty(tLoom.BeamNo) && sLoom.BeamNo != tLoom.BeamNo)
+                                changeFactors.Add($"Beam changed from '{sLoom.BeamNo}' to '{tLoom.BeamNo}'");
+                            // 3. Downtime Change
+                            var sStop = sLoom.StopMinutes ?? 0m;
+                            var tStop = tLoom.StopMinutes ?? 0m;
+                            if (Math.Abs(tStop - sStop) >= 15m)
+                            {
+                                var diffStop = tStop - sStop;
+                                changeFactors.Add(diffStop > 0 
+                                    ? $"Downtime increased by {diffStop:F0} mins"
+                                    : $"Downtime decreased by {Math.Abs(diffStop):F0} mins");
+                            }
+                            // 4. Efficiency Change
+                            var sEff = sLoom.Efficiency ?? 0m;
+                            var tEff = tLoom.Efficiency ?? 0m;
+                            if (Math.Abs(tEff - sEff) >= 2.0m)
+                            {
+                                var diffEff = tEff - sEff;
+                                changeFactors.Add(diffEff < 0
+                                    ? $"Efficiency dropped by {Math.Abs(diffEff):F1}%"
+                                    : $"Efficiency increased by {diffEff:F1}%");
+                            }
+                            // 5. RPM Change
+                            if (sRPM > 0 && tRPM > 0 && Math.Abs(tRPM - sRPM) >= 15)
+                            {
+                                var diffRPM = tRPM - sRPM;
+                                changeFactors.Add(diffRPM < 0
+                                    ? $"RPM dropped by {Math.Abs(diffRPM)}"
+                                    : $"RPM increased by {diffRPM}");
+                            }
+                            // 6. PPI Change
+                            var sPpi = sLoom.PPI ?? 0m;
+                            var tPpi = tLoom.PPI ?? 0m;
+                            if (sPpi > 0 && tPpi > 0 && Math.Abs(tPpi - sPpi) >= 1.0m)
+                            {
+                                changeFactors.Add($"PPI changed from {sPpi:F1} to {tPpi:F1}");
+                            }
+                        }
+
+                        var desc = diff < 0 
+                            ? $"Production dropped by {Math.Abs(diff):F1} meters compared to 7 days ago."
+                            : $"Production increased by {diff:F1} meters compared to 7 days ago.";
+
+                        if (changeFactors.Count > 0)
+                        {
+                            desc = (diff < 0 ? "Production dropped: " : "Production increased: ") + string.Join("; ", changeFactors) + ".";
+                        }
+
+                        result.VarianceReasons7Days.Add(new ProductionVarianceReasonDto
+                        {
+                            LoomNo = lNo,
+                            Type = diff < 0 ? "Drop" : "Increase",
+                            YesterdayValue = sProd,
+                            TodayValue = tProd,
+                            Change = diff,
+                            Description = desc,
+                            Factors = changeFactors
+                        });
+                    }
+
+                    // 4. Significant Drop/Increase in RPM over 7 Days
+                    if (sRPM > 0 && tRPM > 0 && Math.Abs(tRPM - sRPM) >= 30)
+                    {
+                        var diffRpm = tRPM - sRPM;
+                        var rpmFactors = new List<string> {
+                            diffRpm < 0 
+                                ? $"RPM dropped by {Math.Abs(diffRpm)}"
+                                : $"RPM increased by {diffRpm}"
+                        };
+
+                        if (sLoom != null && tLoom != null)
+                        {
+                            if (!string.IsNullOrEmpty(sLoom.SortNo) && !string.IsNullOrEmpty(tLoom.SortNo) && sLoom.SortNo != tLoom.SortNo)
+                                rpmFactors.Add($"Sort changed from '{sLoom.SortNo}' to '{tLoom.SortNo}'");
+                            if (!string.IsNullOrEmpty(sLoom.BeamNo) && !string.IsNullOrEmpty(tLoom.BeamNo) && sLoom.BeamNo != tLoom.BeamNo)
+                                rpmFactors.Add($"Beam changed from '{sLoom.BeamNo}' to '{tLoom.BeamNo}'");
+                        }
+
+                        var desc = diffRpm < 0
+                            ? $"RPM dropped by {Math.Abs(diffRpm)} compared to 7 days ago."
+                            : $"RPM increased by {diffRpm} compared to 7 days ago.";
+
+                        if (rpmFactors.Count > 1)
+                        {
+                            desc = (diffRpm < 0 ? "RPM dropped: " : "RPM increased: ") + string.Join("; ", rpmFactors) + ".";
+                        }
+
+                        result.VarianceReasons7Days.Add(new ProductionVarianceReasonDto
+                        {
+                            LoomNo = lNo,
+                            Type = diffRpm < 0 ? "RpmDrop" : "RpmIncrease",
+                            YesterdayValue = sRPM,
+                            TodayValue = tRPM,
+                            Change = diffRpm,
+                            Description = desc,
+                            Factors = rpmFactors
+                        });
+                    }
+                }
+
+                result.VarianceReasons7Days = result.VarianceReasons7Days.OrderBy(v => Math.Abs(v.Change)).Reverse().ToList();
 
                 return Ok(result);
             }

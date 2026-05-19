@@ -23,6 +23,16 @@ interface DailyTrend { date: string; production: number; efficiency: number; }
 interface TwoDayComparison { day1Label: string; day1Production: number; day1Efficiency: number; day2Label: string; day2Production: number; day2Efficiency: number; }
 interface ShiftData { shift: string; production: number; efficiency: number; }
 
+interface ProductionVarianceReason {
+  loomNo: string;
+  type: string;
+  yesterdayValue: number;
+  todayValue: number;
+  change: number;
+  description: string;
+  factors?: string[];
+}
+
 interface SummaryReport {
   availableSheds: string[];
   rpm: { shed: string; avgRPM: number; targetRPM: number; variance: number; loomCount: number }[];
@@ -53,6 +63,8 @@ interface SummaryReport {
     avgEPI: number;
     totalPick: number;
   }[];
+  varianceReasons: ProductionVarianceReason[];
+  varianceReasons7Days: ProductionVarianceReason[];
 }
 
 export default function SummaryReportsPage() {
@@ -62,6 +74,7 @@ export default function SummaryReportsPage() {
   const [selectedShed, setSelectedShed] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
+  const [varianceTimeframe, setVarianceTimeframe] = useState<'daily' | 'weekly'>('daily');
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(getUtcNow()),
@@ -180,9 +193,11 @@ export default function SummaryReportsPage() {
   ];
 
   const ktgCols = [
-    { key: 'shed' as const, header: 'Shed' },
+    { key: 'shed' as const, header: 'Shed', render: (v: any) => v === 'TOTAL' ? <span className="font-bold text-primary">TOTAL</span> : v },
     { key: 'knotting' as const, header: 'Knotting (hrs)', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(1) },
+    { key: 'knottingCount' as const, header: 'Knotting Count', align: 'right' as const },
     { key: 'gaitting' as const, header: 'Gaitting (hrs)', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(1) },
+    { key: 'gaittingCount' as const, header: 'Gaitting Count', align: 'right' as const },
     { key: 'reedChange' as const, header: 'Reed Changes', align: 'right' as const },
     { key: 'totalHours' as const, header: 'Total (hrs)', align: 'right' as const, render: (v: unknown) => Number(v).toFixed(1) },
   ];
@@ -388,6 +403,99 @@ export default function SummaryReportsPage() {
                    </div>
                 </div>
 
+                {/* ── Production Variance & RPM Analysis ── */}
+                {((data.varianceReasons && data.varianceReasons.length > 0) || (data.varianceReasons7Days && data.varianceReasons7Days.length > 0)) && (
+                  <GlassCard className="p-5 border-l-4 border-l-amber-500 shadow-sm print:hidden">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+                      <h4 className="text-sm font-bold uppercase tracking-wider text-amber-500 flex items-center gap-2">
+                        <span className="h-2 w-2 bg-amber-500 rounded-full animate-pulse" />
+                        Loom Production Variance & RPM Analysis
+                      </h4>
+                      
+                      {/* Timeframe Selector Switch */}
+                      <div className="flex items-center bg-muted/65 p-0.5 rounded-lg border text-xs">
+                        <button
+                          onClick={() => setVarianceTimeframe('daily')}
+                          className={`px-3 py-1 rounded-md font-semibold transition-all duration-200 ${varianceTimeframe === 'daily' ? 'bg-amber-500 text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                        >
+                          Daily (24h)
+                        </button>
+                        <button
+                          onClick={() => setVarianceTimeframe('weekly')}
+                          className={`px-3 py-1 rounded-md font-semibold transition-all duration-200 ${varianceTimeframe === 'weekly' ? 'bg-amber-500 text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                        >
+                          Weekly (7D)
+                        </button>
+                      </div>
+                    </div>
+                    
+                    <p className="text-xs text-muted-foreground mb-4">
+                      {varianceTimeframe === 'daily' 
+                        ? "The most significant loom events and RPM changes that impacted today's production compared to yesterday:"
+                        : "The most significant loom events and RPM changes that impacted today's production compared to 7 days ago:"}
+                    </p>
+                    
+                    {(() => {
+                      const activeReasons = varianceTimeframe === 'daily' 
+                        ? data.varianceReasons 
+                        : (data.varianceReasons7Days || []);
+                      
+                      if (activeReasons.length === 0) {
+                        return (
+                          <div className="text-center py-6 border rounded-xl bg-muted/5">
+                            <p className="text-xs text-muted-foreground">No significant production deviations detected over this timeframe.</p>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[300px] overflow-y-auto pr-2 scrollbar-thin">
+                          {activeReasons.slice(0, 10).map((reason, idx) => {
+                            const isNegative = reason.change < 0;
+                            const isRpm = reason.type.toLowerCase().includes('rpm');
+                            const badgeColor = isNegative 
+                              ? 'bg-red-500/10 text-red-500 border-red-500/20' 
+                              : 'bg-green-500/10 text-green-500 border-green-500/20';
+
+                            return (
+                              <div key={idx} className="p-3 rounded-lg border bg-muted/5 hover:bg-muted/10 transition-colors flex items-start justify-between gap-3">
+                                <div className="space-y-2 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-bold text-sm text-foreground">Loom {reason.loomNo}</span>
+                                    <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${badgeColor}`}>
+                                      {reason.type}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-foreground/90 font-medium leading-relaxed">{reason.description}</p>
+                                  
+                                  {/* ── Contributory Factor Pills ── */}
+                                  {reason.factors && reason.factors.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5 pt-1">
+                                      {reason.factors.map((factor, fIdx) => (
+                                        <span 
+                                          key={fIdx} 
+                                          className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-muted border text-muted-foreground shadow-sm"
+                                        >
+                                          {factor}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="text-right whitespace-nowrap">
+                                  <span className={`text-xs font-bold ${isNegative ? 'text-red-500' : 'text-green-500'}`}>
+                                    {isNegative ? '' : '+'}{reason.change.toFixed(1)} {isRpm ? 'RPM' : 'm'}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
+                  </GlassCard>
+                )}
+
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 print:hidden">
                    <div className="space-y-2">
                      <h4 className="text-sm font-bold text-center text-muted-foreground uppercase">Shift-wise Production</h4>
@@ -492,11 +600,11 @@ export default function SummaryReportsPage() {
                       <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
                       <Tooltip contentStyle={tooltipStyle} />
                       <Legend />
-                      <Bar dataKey="knotting" stackId="a" fill="#3b82f6" name="Knotting (hrs)">
-                        <LabelList dataKey="knotting" position="center" fill="white" fontSize={10} formatter={(v: number) => v > 0 ? v.toFixed(1) : ''} />
+                      <Bar dataKey="knottingCount" stackId="a" fill="#3b82f6" name="Knotting (Count)">
+                        <LabelList dataKey="knottingCount" position="center" fill="white" fontSize={10} formatter={(v: number) => v > 0 ? v.toString() : ''} />
                       </Bar>
-                      <Bar dataKey="gaitting" stackId="a" fill="#f59e0b" radius={[4,4,0,0]} name="Gaitting (hrs)">
-                        <LabelList dataKey="gaitting" position="center" fill="white" fontSize={10} formatter={(v: number) => v > 0 ? v.toFixed(1) : ''} />
+                      <Bar dataKey="gaittingCount" stackId="a" fill="#f59e0b" radius={[4,4,0,0]} name="Gaitting (Count)">
+                        <LabelList dataKey="gaittingCount" position="center" fill="white" fontSize={10} formatter={(v: number) => v > 0 ? v.toString() : ''} />
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
@@ -610,10 +718,10 @@ export default function SummaryReportsPage() {
                           <BarChart data={chartData}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                             <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
-                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} />
-                            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted)/0.2)' }} />
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} axisLine={false} tickLine={false} tickFormatter={(v: number) => `${(v / 10000000).toFixed(2)} Cr`} />
+                            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted)/0.2)' }} formatter={(value: number, name: string) => name === "Total Pick" ? [`${(value / 10000000).toFixed(3)} Cr`, name] : [value, name]} />
                             <Bar dataKey="totalPick" fill="#a855f7" radius={[4, 4, 0, 0]} name="Total Pick">
-                               <LabelList dataKey="totalPick" position="top" fontSize={10} fill="hsl(var(--foreground))" formatter={(v: number) => v > 1000 ? (v/1000).toFixed(0)+'k' : v} />
+                               <LabelList dataKey="totalPick" position="top" fontSize={10} fill="hsl(var(--foreground))" formatter={(v: number) => `${(v / 10000000).toFixed(2)} Cr`} />
                             </Bar>
                           </BarChart>
                         </ResponsiveContainer>

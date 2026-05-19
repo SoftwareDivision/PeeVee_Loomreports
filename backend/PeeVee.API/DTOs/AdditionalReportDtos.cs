@@ -86,6 +86,19 @@ namespace PeeVee.API.DTOs
         public List<ShiftProductionDto> ShiftWiseData { get; set; } = new();
         public List<LoomComparisonDto> LoomComparison { get; set; } = new();
         public List<GroupWiseComparisonDto> DailyComparison { get; set; } = new();
+        public List<ProductionVarianceReasonDto> VarianceReasons { get; set; } = new();
+        public List<ProductionVarianceReasonDto> VarianceReasons7Days { get; set; } = new();
+    }
+
+    public class ProductionVarianceReasonDto
+    {
+        public string LoomNo { get; set; } = "";
+        public string Type { get; set; } = ""; // Drop, Increase, Stop, Start, RpmDrop, RpmIncrease
+        public decimal YesterdayValue { get; set; }
+        public decimal TodayValue { get; set; }
+        public decimal Change { get; set; }
+        public string Description { get; set; } = "";
+        public List<string> Factors { get; set; } = new();
     }
 
     public class DailyProductionTrendDto
@@ -166,6 +179,8 @@ namespace PeeVee.API.DTOs
         public decimal Gaitting { get; set; }
         public int ReedChange { get; set; }
         public decimal TotalHours { get; set; }
+        public int KnottingCount { get; set; }
+        public int GaittingCount { get; set; }
     }
 
     public class OverallMetricDto
