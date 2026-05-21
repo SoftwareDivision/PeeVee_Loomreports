@@ -99,6 +99,31 @@ namespace PeeVee.API.DTOs
         public decimal Change { get; set; }
         public string Description { get; set; } = "";
         public List<string> Factors { get; set; } = new();
+
+        // Mathematical attribution: meters lost/gained by each physical factor
+        public decimal? DowntimeLossMeters { get; set; }
+        public decimal? SpeedLossMeters { get; set; }
+        public decimal? EfficiencyLossMeters { get; set; }
+        public decimal? DensityLossMeters { get; set; }
+
+        // Per-category detention breakdown from DetentionData table
+        public List<DetentionCategoryDto> DetentionBreakdown { get; set; } = new();
+
+        // Knotting & Gaitting activity from KnottingGaittingData table
+        public decimal? KnottingHours { get; set; }
+        public decimal? GaittingHours { get; set; }
+        public string? KnottingRemarks { get; set; }
+        public string? GaittingRemarks { get; set; }
+
+        // Daily trend data for graphical sparklines/charts
+        public List<DailyProductionTrendDto> DailyTrend { get; set; } = new();
+    }
+
+    public class DetentionCategoryDto
+    {
+        public string Category { get; set; } = "";  // "Beam Knotting", "Beam Gaitting", "Reed Change", "Electrical", "Maintenance", "Other"
+        public decimal Minutes { get; set; }
+        public string? Remarks { get; set; }
     }
 
     public class DailyProductionTrendDto

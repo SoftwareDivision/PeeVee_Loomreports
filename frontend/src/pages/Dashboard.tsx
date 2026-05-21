@@ -304,24 +304,24 @@ export default function Dashboard() {
   // Prepare summary table rows
   const shiftSummaryRows = (stats.shiftPerformance || []).map(s => ({
     shift: `Shift ${s.shift}`,
-    production: `${(s.todayProduction ?? 0).toLocaleString(undefined, { maximumFractionDigits: 1 })} m`,
+    production: `${(s.todayProduction ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`,
     efficiency: `${(s.todayEfficiency ?? 0).toFixed(2)}%`,
-    mtdProduction: `${(s.mtdProduction ?? 0).toLocaleString(undefined, { maximumFractionDigits: 1 })} m`,
+    mtdProduction: `${(s.mtdProduction ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`,
     mtdEfficiency: `${(s.mtdEfficiency ?? 0).toFixed(2)}%`,
     trend: s.trend === 'up' ? '↗ Up' : s.trend === 'down' ? '↘ Down' : '→ Stable',
   }));
 
   const dateSummaryRows = (stats.dateWiseSummary || []).map(d => ({
     date: d.date,
-    production: `${(d.production ?? 0).toLocaleString(undefined, { maximumFractionDigits: 1 })} m`,
-    efficiency: `${(d.efficiency ?? 0).toFixed(1)}%`,
+    production: `${(d.production ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`,
+    efficiency: `${(d.efficiency ?? 0).toFixed(2)}%`,
     activeLooms: d.activeLooms,
   }));
 
   const monthSummaryRows = (stats.monthWiseSummary || []).map(m => ({
     month: m.month,
-    production: `${(m.production ?? 0).toLocaleString(undefined, { maximumFractionDigits: 1 })} m`,
-    efficiency: `${(m.efficiency ?? 0).toFixed(1)}%`,
+    production: `${(m.production ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`,
+    efficiency: `${(m.efficiency ?? 0).toFixed(2)}%`,
     activeLooms: m.activeLooms,
   }));
 
@@ -356,7 +356,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Period Output"
-          value={`${(stats.todayProduction ?? 0).toLocaleString()} m`}
+          value={`${(stats.todayProduction ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`}
           subtitle={`Production: ${getPeriodLabel()}`}
           icon={Factory}
           color="text-emerald-500"
@@ -380,7 +380,7 @@ export default function Dashboard() {
         />
         <StatCard
           title="Total Detention"
-          value={`${(stats.totalDetention ?? 0).toFixed(1)} hrs`}
+          value={`${(stats.totalDetention ?? 0).toFixed(2)} hrs`}
           subtitle="Stoppage Monitoring"
           icon={Clock}
           color="text-amber-500"
@@ -416,7 +416,7 @@ export default function Dashboard() {
         />
         <StatCard
           title="Avg EPI"
-          value={`${(stats.avgEPI ?? 0).toFixed(1)}`}
+          value={`${(stats.avgEPI ?? 0).toFixed(2)}`}
           subtitle="Warp Density"
           icon={Ruler}
           color="text-cyan-500"
@@ -424,7 +424,7 @@ export default function Dashboard() {
         />
         <StatCard
           title="Avg PPI"
-          value={`${(stats.avgPPI ?? 0).toFixed(1)}`}
+          value={`${(stats.avgPPI ?? 0).toFixed(2)}`}
           subtitle="Weft Density"
           icon={Layers}
           color="text-violet-500"
@@ -436,7 +436,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           title="Avg RPM"
-          value={`${(stats.avgRPM ?? 0).toFixed(1)}`}
+          value={`${(stats.avgRPM ?? 0).toFixed(2)}`}
           subtitle="Revolutions per minute"
           icon={Gauge}
           color="text-rose-500"
@@ -460,7 +460,7 @@ export default function Dashboard() {
         />
         <StatCard
           title="Avg Reed Space"
-          value={`${(stats.avgReedSpace ?? 0).toFixed(1)}`}
+          value={`${(stats.avgReedSpace ?? 0).toFixed(2)}`}
           subtitle="From sort master"
           icon={Ruler}
           color="text-sky-500"

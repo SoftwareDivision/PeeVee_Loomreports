@@ -23,6 +23,12 @@ interface DailyTrend { date: string; production: number; efficiency: number; }
 interface TwoDayComparison { day1Label: string; day1Production: number; day1Efficiency: number; day2Label: string; day2Production: number; day2Efficiency: number; }
 interface ShiftData { shift: string; production: number; efficiency: number; }
 
+interface DetentionCategory {
+  category: string;
+  minutes: number;
+  remarks?: string;
+}
+
 interface ProductionVarianceReason {
   loomNo: string;
   type: string;
@@ -31,6 +37,16 @@ interface ProductionVarianceReason {
   change: number;
   description: string;
   factors?: string[];
+  downtimeLossMeters?: number;
+  speedLossMeters?: number;
+  efficiencyLossMeters?: number;
+  densityLossMeters?: number;
+  detentionBreakdown?: DetentionCategory[];
+  knottingHours?: number;
+  gaittingHours?: number;
+  knottingRemarks?: string;
+  gaittingRemarks?: string;
+  dailyTrend?: { date: string; production: number; efficiency: number; }[];
 }
 
 interface SummaryReport {
@@ -75,6 +91,13 @@ export default function SummaryReportsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [date, setDate] = useState<Date>(subDays(getUtcNow(), 1));
   const [varianceTimeframe, setVarianceTimeframe] = useState<'daily' | 'weekly'>('daily');
+  const [expandedTrends, setExpandedTrends] = useState<Record<string, boolean>>({});
+  const toggleLoomTrend = (loomNo: string) => {
+    setExpandedTrends(prev => ({
+      ...prev,
+      [loomNo]: !prev[loomNo]
+    }));
+  };
   const [filterMode, setFilterMode] = useState<FilterMode>('current');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(getUtcNow()),
@@ -449,44 +472,196 @@ export default function SummaryReportsPage() {
                       }
 
                       return (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[300px] overflow-y-auto pr-2 scrollbar-thin">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[600px] overflow-y-auto pr-2 scrollbar-thin">
                           {activeReasons.slice(0, 10).map((reason, idx) => {
                             const isNegative = reason.change < 0;
                             const isRpm = reason.type.toLowerCase().includes('rpm');
                             const badgeColor = isNegative 
                               ? 'bg-red-500/10 text-red-500 border-red-500/20' 
                               : 'bg-green-500/10 text-green-500 border-green-500/20';
+                            const isTrendExpanded = !!expandedTrends[reason.loomNo];
 
                             return (
-                              <div key={idx} className="p-3 rounded-lg border bg-muted/5 hover:bg-muted/10 transition-colors flex items-start justify-between gap-3">
-                                <div className="space-y-2 flex-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-bold text-sm text-foreground">Loom {reason.loomNo}</span>
-                                    <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${badgeColor}`}>
-                                      {reason.type}
+                              <div key={idx} className="p-4 rounded-xl border bg-card hover:bg-muted/15 hover:shadow-md transition-all duration-200 flex flex-col gap-3">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="space-y-1">
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-bold text-sm text-foreground">Loom {reason.loomNo}</span>
+                                      <span className={`text-[10px] px-2.5 py-0.5 rounded-full border font-bold uppercase tracking-wider ${badgeColor}`}>
+                                        {reason.type}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs text-foreground/90 font-medium leading-relaxed mt-1">{reason.description}</p>
+                                  </div>
+                                  <div className="text-right whitespace-nowrap">
+                                    <span className={`text-sm font-extrabold ${isNegative ? 'text-red-500' : 'text-green-500'}`}>
+                                      {isNegative ? '' : '+'}{reason.change.toFixed(1)} {isRpm ? 'RPM' : 'm'}
                                     </span>
                                   </div>
-                                  <p className="text-xs text-foreground/90 font-medium leading-relaxed">{reason.description}</p>
-                                  
-                                  {/* ── Contributory Factor Pills ── */}
-                                  {reason.factors && reason.factors.length > 0 && (
-                                    <div className="flex flex-wrap gap-1.5 pt-1">
-                                      {reason.factors.map((factor, fIdx) => (
-                                        <span 
-                                          key={fIdx} 
-                                          className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-muted border text-muted-foreground shadow-sm"
+                                </div>
+
+                                {/* ── Contributory Factor Pills ── */}
+                                {reason.factors && reason.factors.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 border-t border-muted/50 pt-2">
+                                    {reason.factors.map((factor, fIdx) => (
+                                      <span 
+                                        key={fIdx} 
+                                        className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-muted/80 border text-muted-foreground shadow-sm"
+                                      >
+                                        {factor}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+
+                                {/* ── Loss/Gain Attribution Meters ── */}
+                                {(() => {
+                                  const attFactors = [
+                                    { label: 'Downtime Loss', val: reason.downtimeLossMeters, color: 'bg-rose-500' },
+                                    { label: 'Speed Loss', val: reason.speedLossMeters, color: 'bg-amber-500' },
+                                    { label: 'Efficiency Loss', val: reason.efficiencyLossMeters, color: 'bg-orange-500' },
+                                    { label: 'Density/Sort Factor', val: reason.densityLossMeters, color: 'bg-indigo-500' }
+                                  ].filter(f => f.val !== undefined && f.val !== null && Math.abs(f.val) > 0.05);
+
+                                  if (attFactors.length === 0) return null;
+
+                                  return (
+                                    <div className="space-y-2 bg-muted/30 p-2.5 rounded-lg border border-muted/40 mt-1">
+                                      <div className="text-[10px] font-extrabold text-muted-foreground uppercase tracking-widest flex justify-between">
+                                        <span>Attributed Variance Factors</span>
+                                        <span>Impact (Meters)</span>
+                                      </div>
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2 pt-1">
+                                        {attFactors.map((f, fIdx) => {
+                                          const val = f.val!;
+                                          const isNeg = val < 0;
+                                          return (
+                                            <div key={fIdx} className="space-y-1">
+                                              <div className="flex items-center justify-between text-[10px]">
+                                                <span className="text-muted-foreground flex items-center gap-1.5 font-medium">
+                                                  <span className={`w-1.5 h-1.5 rounded-full ${f.color}`} />
+                                                  {f.label}
+                                                </span>
+                                                <span className={`font-bold ${isNeg ? 'text-red-500' : 'text-green-500'}`}>
+                                                  {isNeg ? '' : '+'}{val.toFixed(1)} m
+                                                </span>
+                                              </div>
+                                              <div className="h-1 w-full bg-muted rounded-full overflow-hidden">
+                                                <div 
+                                                  className={`h-full ${f.color} rounded-full`}
+                                                  style={{ width: `${Math.min(100, Math.abs(val) * 2)}%` }}
+                                                />
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
+
+                                {/* ── Detention Breakdown Pills ── */}
+                                {reason.detentionBreakdown && reason.detentionBreakdown.length > 0 && (
+                                  <div className="flex flex-col gap-1.5 mt-1 border-t border-muted/50 pt-2">
+                                    <span className="text-[9px] font-extrabold text-muted-foreground uppercase tracking-widest">Downtime Detention Breakdown</span>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {reason.detentionBreakdown.map((det, dIdx) => (
+                                        <div 
+                                          key={dIdx}
+                                          title={det.remarks || undefined}
+                                          className="group relative flex items-center gap-1 text-[10px] font-medium bg-rose-500/5 text-foreground border border-rose-500/10 rounded-full px-2.5 py-0.5 hover:bg-rose-500/10 transition-colors"
                                         >
-                                          {factor}
-                                        </span>
+                                          <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                                          <span className="font-bold text-rose-500">{det.category}:</span> {det.minutes.toFixed(0)}m
+                                          {det.remarks && (
+                                            <span className="text-[9px] text-muted-foreground italic max-w-[120px] truncate ml-1 group-hover:max-w-none group-hover:whitespace-normal transition-all">
+                                              ({det.remarks})
+                                            </span>
+                                          )}
+                                        </div>
                                       ))}
                                     </div>
-                                  )}
-                                </div>
-                                <div className="text-right whitespace-nowrap">
-                                  <span className={`text-xs font-bold ${isNegative ? 'text-red-500' : 'text-green-500'}`}>
-                                    {isNegative ? '' : '+'}{reason.change.toFixed(1)} {isRpm ? 'RPM' : 'm'}
-                                  </span>
-                                </div>
+                                  </div>
+                                )}
+
+                                {/* ── Knotting & Gaitting Activity context ── */}
+                                {((reason.knottingHours && reason.knottingHours > 0) || (reason.gaittingHours && reason.gaittingHours > 0)) && (
+                                  <div className="flex flex-col gap-1.5 mt-1 border-t border-muted/50 pt-2">
+                                    <span className="text-[9px] font-extrabold text-muted-foreground uppercase tracking-widest">Knotting / Gaitting Activities</span>
+                                    <div className="flex flex-wrap gap-2">
+                                      {reason.knottingHours && reason.knottingHours > 0 && (
+                                        <div 
+                                          title={reason.knottingRemarks || undefined}
+                                          className="flex items-center gap-1.5 text-[10px] font-semibold bg-blue-500/5 text-blue-500 border border-blue-500/10 rounded px-2.5 py-0.5 hover:bg-blue-500/10 transition-colors"
+                                        >
+                                          <span className="w-1.5 h-1.5 bg-blue-500 rounded-full" />
+                                          Knotting: {reason.knottingHours.toFixed(1)}h
+                                          {reason.knottingRemarks && <span className="text-[9px] font-normal text-muted-foreground italic ml-1">({reason.knottingRemarks})</span>}
+                                        </div>
+                                      )}
+                                      {reason.gaittingHours && reason.gaittingHours > 0 && (
+                                        <div 
+                                          title={reason.gaittingRemarks || undefined}
+                                          className="flex items-center gap-1.5 text-[10px] font-semibold bg-purple-500/5 text-purple-500 border border-purple-500/10 rounded px-2.5 py-0.5 hover:bg-purple-500/10 transition-colors"
+                                        >
+                                          <span className="w-1.5 h-1.5 bg-purple-500 rounded-full" />
+                                          Gaitting: {reason.gaittingHours.toFixed(1)}h
+                                          {reason.gaittingRemarks && <span className="text-[9px] font-normal text-muted-foreground italic ml-1">({reason.gaittingRemarks})</span>}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* ── 7-Day Performance Trend Graph ── */}
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleLoomTrend(reason.loomNo);
+                                  }}
+                                  className={`mt-2 flex items-center justify-center gap-1.5 w-full py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg border transition-all duration-200 ${
+                                    isTrendExpanded 
+                                      ? 'text-amber-600 bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/20' 
+                                      : 'text-amber-500 bg-amber-500/5 hover:bg-amber-500/10 border-amber-500/10'
+                                  }`}
+                                >
+                                  {isTrendExpanded ? 'Hide 7D Trend Graph' : 'View 7D Trend Graph'}
+                                  <span className={`transition-transform duration-200 ${isTrendExpanded ? 'rotate-180' : ''}`}>▼</span>
+                                </button>
+
+                                {isTrendExpanded && reason.dailyTrend && reason.dailyTrend.length > 0 && (
+                                  <div className="mt-2 p-2 bg-muted/20 border border-muted/50 rounded-lg space-y-2">
+                                    <div className="text-[10px] font-extrabold text-muted-foreground uppercase tracking-widest text-center">
+                                      7-Day Loom Performance History (Meters & Eff%)
+                                    </div>
+                                    <div className="h-[150px] w-full">
+                                      <ResponsiveContainer width="100%" height="100%">
+                                        <ComposedChart data={reason.dailyTrend} margin={{ top: 10, right: -5, left: -15, bottom: 0 }}>
+                                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                                          <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={9} tickLine={false} />
+                                          <YAxis yAxisId="left" stroke="#f59e0b" fontSize={9} tickLine={false} axisLine={false} />
+                                          <YAxis yAxisId="right" orientation="right" domain={[0, 100]} stroke="#10b981" fontSize={9} tickLine={false} axisLine={false} />
+                                          <Tooltip 
+                                            contentStyle={{ 
+                                              backgroundColor: 'hsl(var(--card))', 
+                                              border: '1px solid hsl(var(--border))', 
+                                              borderRadius: 8,
+                                              fontSize: 10
+                                            }} 
+                                          />
+                                          <Area yAxisId="left" type="monotone" dataKey="production" fill={`url(#colorProd-${reason.loomNo})`} stroke="#f59e0b" strokeWidth={1.5} name="Production (m)" />
+                                          <Line yAxisId="right" type="monotone" dataKey="efficiency" stroke="#10b981" strokeWidth={2} dot={{ r: 2 }} name="Efficiency (%)" />
+                                          <defs>
+                                            <linearGradient id={`colorProd-${reason.loomNo}`} x1="0" y1="0" x2="0" y2="1">
+                                              <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.2}/>
+                                              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/>
+                                            </linearGradient>
+                                          </defs>
+                                        </ComposedChart>
+                                      </ResponsiveContainer>
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             );
                           })}
