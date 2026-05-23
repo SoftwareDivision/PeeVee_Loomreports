@@ -776,11 +776,6 @@
 /* HUB PRINT SETTINGS — 1 report per page, legal landscape */
 @media print {
 
-  /* ── Shared company header hidden; each report has its own ── */
-  .print-company-header {
-    display: none !important;
-  }
-
   .print-reports-grid {
     display: block !important;
     width: 100% !important;
