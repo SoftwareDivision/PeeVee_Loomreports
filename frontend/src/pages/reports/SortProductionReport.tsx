@@ -302,15 +302,14 @@ export default function SortProductionReport({ date: propDate, shift: propShift,
                     <td className="text-right">{Number(row.totalMeters || 0).toLocaleString()}</td>
                   </tr>
                 ))}
-              </tbody>
-              <tfoot>
+                {/* Render Grand Total inside tbody at the end so it only appears on the last page */}
                 <tr className="bg-gray-100 font-bold">
                   <td colSpan={3} className="text-right uppercase">Total Production:</td>
                   <td className="text-right bg-yellow-100">
                     {filteredData.reduce((acc, curr) => acc + (curr.totalMeters || 0), 0).toLocaleString()}
                   </td>
                 </tr>
-              </tfoot>
+              </tbody>
             </table>
           </div>
 

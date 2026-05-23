@@ -610,7 +610,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
       onExport={handleExport}
       onPrint={handlePrint}
     >
-      <div className="mb-6">
+      <div className="mb-6 no-print">
         <ReportFilterBar
           filterMode={filterMode}
           onFilterModeChange={isPrintHub ? undefined : setFilterMode}
@@ -1630,112 +1630,6 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
             [class*="ReportContainer"] div.print\\:block { margin-top: 0.1cm !important; }
           }
         `}} />
-
-        <div className="bg-gray-100 text-center py-1 mb-1 font-bold print-text uppercase border border-black">
-          Plant-wide Summary Overview
-        </div>
-
-        <div className="grid grid-cols-3 gap-1 mb-2">
-          <table className="print-table print-text">
-            <thead>
-              <tr className="bg-gray-200">
-                <th className="text-left w-6">Shift</th>
-                <th className="text-right">Today's Prod</th>
-                <th className="text-right">Upto Date Prod</th>
-                <th className="text-right">Today's Effi</th>
-                <th className="text-right">Upto Dt Effi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.shiftSummary.map(s => (
-                <tr key={s.shift}>
-                  <td className="font-bold text-center bg-gray-50">{s.shift}</td>
-                  <td className="text-right">{s.production.today.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
-                  <td className="text-right">{s.production.upToDate.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
-                  <td className="text-right font-bold">{s.efficiency.today.toFixed(2)}</td>
-                  <td className="text-right">{s.efficiency.upToDate.toFixed(2)}</td>
-                </tr>
-              ))}
-              {data?.shiftSummary && data.shiftSummary.length > 0 && (
-                <tr className="bg-gray-100 font-bold">
-                  <td className="text-center">Total</td>
-                  <td className="text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.today, 0) || 0).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
-                  <td className="text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.production.upToDate, 0) || 0).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
-                  <td className="text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.efficiency.today, 0) / (data?.shiftSummary.length || 1) || 0).toFixed(2)}</td>
-                  <td className="text-right">{(data?.shiftSummary.reduce((acc, s) => acc + s.efficiency.upToDate, 0) / (data?.shiftSummary.length || 1) || 0).toFixed(2)}</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-
-          <table className="print-table print-text">
-            <thead>
-              <tr className="bg-gray-200">
-                <th className="text-left">Plant Averages</th>
-                <th className="text-right">Today's</th>
-                <th className="text-right">Upto Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="font-medium bg-gray-50">Avg Pick</td>
-                <td className="text-right font-bold">{data?.plantAvg.avgPick.today.toFixed(2)}</td>
-                <td className="text-right">{data?.plantAvg.avgPick.upToDate.toFixed(2)}</td>
-              </tr>
-              <tr>
-                <td className="font-medium bg-gray-50">Avg EPI</td>
-                <td className="text-right font-bold">{data?.plantAvg.avgEPI.today.toFixed(2)}</td>
-                <td className="text-right">{data?.plantAvg.avgEPI.upToDate.toFixed(2)}</td>
-              </tr>
-              <tr>
-                <td className="font-medium bg-gray-50">Avg RPM</td>
-                <td className="text-right font-bold">{data?.plantAvg.avgRPM.today.toFixed(2)}</td>
-                <td className="text-right">{data?.plantAvg.avgRPM.upToDate.toFixed(2)}</td>
-              </tr>
-              <tr className="bg-gray-100 font-bold">
-                <td>Total Pick</td>
-                <td className="text-right">{data?.plantAvg.totalPick.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
-                <td className="text-right">{data?.plantAvg.totalPick.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <table className="print-table print-text">
-            <thead>
-              <tr className="bg-gray-200">
-                <th className="text-left">Major Detentions</th>
-                <th className="text-right">Today</th>
-                <th className="text-right">Upto Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              {getGlobalDetentions().filter(m => !m.excludeFromTotal).map((m, i) => (
-                <tr key={i}>
-                  <td className="uppercase">{m.reason}</td>
-                  <td className="text-right">{formatMinsToTime(m.today)}</td>
-                  <td className="text-right">{formatMinsToTime(m.upToDate)}</td>
-                </tr>
-              ))}
-              <tr className="bg-gray-100 font-bold">
-                <td className="">Total</td>
-                <td className="text-right">
-                  {formatMinsToTime(getGlobalDetentions().filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (curr.today || 0), 0))}
-                </td>
-                <td className="text-right">
-                  {formatMinsToTime(getGlobalDetentions().filter(m => !m.excludeFromTotal).reduce((acc, curr) => acc + (curr.upToDate || 0), 0))}
-                </td>
-              </tr>
-              {getGlobalDetentions().filter(m => m.excludeFromTotal).map((m, i) => (
-                <tr key={`exc-${i}`} className="italic text-gray-700">
-                  <td>{m.reason}</td>
-                  <td className="text-right">{m.today}</td>
-                  <td className="text-right">{m.upToDate}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
         {/* Global Remarks Row - Full Width at TOP */}
         {data?.remarks && (
           <div className="border border-black px-2 py-1 mb-2 print-text leading-tight w-full bg-gray-50/50 flex gap-2">
@@ -1746,7 +1640,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
 
         <div className="space-y-6">
           {(selectedGroupName === 'all' || !selectedGroupName ? filteredGroups : filteredGroups.filter(g => g.groupName === selectedGroupName)).map((group, idx) => (
-            <div key={idx} className="border border-black/20 p-2 relative break-inside-avoid">
+            <div key={idx} className="border border-black/20 p-2 relative">
               <div className="absolute top-[-10px] left-2 bg-white px-2 print-text font-bold z-10 border border-black text-sm">
                 {group.groupName} ({group.loomRanges})
               </div>

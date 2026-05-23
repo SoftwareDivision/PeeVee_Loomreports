@@ -228,6 +228,8 @@ export default function MonthlyLoomReport({ date: propDate, shift: propShift, is
 
   const handleExport = () => {
     if (!filteredData.length) return;
+    const year = format(date, 'yyyy');
+    const month = format(date, 'MM');
     const csvHeader = ['Loom No', 'Total Production (mtrs)', 'Average Efficiency (%)'].join(',');
     const csvRows = filteredData.map(r => {
       return `${r.loomNo},${r.totalProduction},${formatEfficiency(r.averageEfficiency)}`;
