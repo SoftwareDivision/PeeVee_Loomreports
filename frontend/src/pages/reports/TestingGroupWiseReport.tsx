@@ -124,6 +124,9 @@ export default function TestingGroupWiseReport() {
   const [shift, setShift] = useState<string>('All');
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [prodSearch, setProdSearch] = useState('');
+  const [prodShiftFilter, setProdShiftFilter] = useState('All');
+  const [prodLoomFilter, setProdLoomFilter] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -210,6 +213,24 @@ export default function TestingGroupWiseReport() {
       filename: `testing-report-${format(date, 'yyyy-MM-dd')}`,
     });
   };
+
+  const filteredProdRecords = data?.rawData.productionRecords.filter(r => {
+    const matchesSearch = 
+      prodSearch === '' || 
+      r.loomNo.toLowerCase().includes(prodSearch.toLowerCase()) || 
+      (r.sortNo && r.sortNo.toLowerCase().includes(prodSearch.toLowerCase())) || 
+      (r.beamNo && r.beamNo.toLowerCase().includes(prodSearch.toLowerCase()));
+      
+    const matchesShift = 
+      prodShiftFilter === 'All' || 
+      r.shiftName.toLowerCase() === prodShiftFilter.toLowerCase();
+      
+    const matchesLoom = 
+      prodLoomFilter === '' || 
+      r.loomNo.includes(prodLoomFilter);
+
+    return matchesSearch && matchesShift && matchesLoom;
+  }) ?? [];
 
   return (
     <ReportContainer
@@ -325,6 +346,7 @@ export default function TestingGroupWiseReport() {
                 <TableRow>
                   <TableHead>Parameter</TableHead>
                   <TableHead className="text-right">Today</TableHead>
+                  <TableHead className="text-right">Upto Date</TableHead>
                   <TableHead className="w-[40px]"></TableHead>
                 </TableRow>
               </TableHeader>
@@ -332,29 +354,33 @@ export default function TestingGroupWiseReport() {
                 {data?.plantAverages.map((p, idx) => (
                   <React.Fragment key={`avg-${idx}`}>
                     <TableRow className="hover:bg-muted/30">
-                      <TableCell className="font-medium">Avg RPM</TableCell>
-                      <TableCell className="text-right font-mono">{p.avgRPM.toFixed(2)}</TableCell>
+                      <TableCell className="font-medium">Avg Pick</TableCell>
+                      <TableCell className="text-right font-mono">{(p.avgPPI ?? 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-mono">{(p.mtdAvgPPI ?? 0).toFixed(2)}</TableCell>
                       <TableCell rowSpan={4} className="align-top">
                         <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => toggleGroup(p.date, p.groupName, p.shift, p.loomNo, p.sortNo)}>
                           {expandedGroups[`${p.date}-${p.groupName}-${p.shift}-${p.loomNo}-${p.sortNo}`] ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                         </Button>
                       </TableCell>
                     </TableRow>
-                    <TableRow>
-                      <TableCell className="font-medium">Avg PPI</TableCell>
-                      <TableCell className="text-right font-mono">{p.avgPPI.toFixed(2)}</TableCell>
+                    <TableRow className="hover:bg-muted/30">
+                      <TableCell className="font-medium">Avg EPI</TableCell>
+                      <TableCell className="text-right font-mono">{(p.avgEPI ?? 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-mono">{(p.mtdAvgEPI ?? 0).toFixed(2)}</TableCell>
                     </TableRow>
-                    <TableRow>
-                      <TableCell className="font-medium">Actual Prod</TableCell>
-                      <TableCell className="text-right font-mono">{p.actualProduction.toFixed(2)}</TableCell>
+                    <TableRow className="hover:bg-muted/30">
+                      <TableCell className="font-medium">Avg RPM</TableCell>
+                      <TableCell className="text-right font-mono">{(p.avgRPM ?? 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-mono">{(p.mtdAvgRPM ?? 0).toFixed(2)}</TableCell>
                     </TableRow>
-                    <TableRow>
-                      <TableCell className="font-medium">Total Plant Eff %</TableCell>
-                      <TableCell className="text-right font-mono font-bold text-emerald-600">{p.efficiency.toFixed(2)}%</TableCell>
+                    <TableRow className="hover:bg-muted/30">
+                      <TableCell className="font-medium">Total Pick</TableCell>
+                      <TableCell className="text-right font-mono text-blue-600 font-bold">{(p.totalPick ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</TableCell>
+                      <TableCell className="text-right font-mono text-blue-600 font-bold">{(p.mtdTotalPick ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</TableCell>
                     </TableRow>
                     {expandedGroups[`${p.date}-${p.groupName}-${p.shift}-${p.loomNo}-${p.sortNo}`] && (
                       <TableRow className="bg-muted/20">
-                        <TableCell colSpan={3} className="p-4">
+                        <TableCell colSpan={4} className="p-4">
                           <AuditWalkthrough steps={p.steps} />
                         </TableCell>
                       </TableRow>
@@ -729,32 +755,107 @@ export default function TestingGroupWiseReport() {
                       <div className="space-y-4">
                         <div className="flex items-center justify-between">
                           <h4 className="text-xs font-bold uppercase text-muted-foreground">Source: [DailyProduction] Table</h4>
-                          <Badge variant="secondary" className="text-[10px] uppercase font-bold">{data.rawData.productionRecords.length} Records</Badge>
+                          <Badge variant="secondary" className="text-[10px] uppercase font-bold">
+                            {filteredProdRecords.length === data.rawData.productionRecords.length 
+                              ? `${data.rawData.productionRecords.length} Records` 
+                              : `${filteredProdRecords.length} of ${data.rawData.productionRecords.length} Filtered`}
+                          </Badge>
                         </div>
-                        <ScrollArea className="h-[400px] rounded-md border border-border/40">
-                          <Table>
-                            <TableHeader className="bg-muted/50 sticky top-0 z-10">
-                              <TableRow>
-                                <TableHead className="text-xs font-bold uppercase">Loom No</TableHead>
-                                <TableHead className="text-xs font-bold uppercase">Shift</TableHead>
-                                <TableHead className="text-xs font-bold uppercase text-right">RPM</TableHead>
-                                <TableHead className="text-xs font-bold uppercase text-right">Meters</TableHead>
-                                <TableHead className="text-xs font-bold uppercase text-right">Date</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {data.rawData.productionRecords.map((r, i) => (
-                                <TableRow key={i} className="hover:bg-muted/20 transition-colors">
-                                  <TableCell className="font-mono">{r.loomNo}</TableCell>
-                                  <TableCell className="font-mono uppercase">{r.shiftName}</TableCell>
-                                  <TableCell className="text-right font-mono">{r.rpm}</TableCell>
-                                  <TableCell className="text-right font-mono text-emerald-600 font-medium">{(r.productionMeters ?? 0).toFixed(2)}</TableCell>
-                                  <TableCell className="text-right font-mono text-muted-foreground">{r.productionDate}</TableCell>
+
+                        {/* Search & Filter Controls */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-muted/20 border border-border/30 rounded-lg">
+                          <div className="space-y-1">
+                            <label className="text-[10px] uppercase font-bold text-muted-foreground">Search Records</label>
+                            <input
+                              type="text"
+                              placeholder="Search by Loom, Sort, or Beam..."
+                              value={prodSearch}
+                              onChange={e => setProdSearch(e.target.value)}
+                              className="flex h-9 w-full rounded-md border border-border/60 bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary placeholder:text-muted-foreground/60"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] uppercase font-bold text-muted-foreground">Shift Filter</label>
+                            <select
+                              value={prodShiftFilter}
+                              onChange={e => setProdShiftFilter(e.target.value)}
+                              className="h-9 w-full rounded-md border border-border/60 bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                            >
+                              <option value="All">All Shifts</option>
+                              <option value="A">Shift A</option>
+                              <option value="B">Shift B</option>
+                              <option value="C">Shift C</option>
+                            </select>
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] uppercase font-bold text-muted-foreground">Loom No Filter</label>
+                            <input
+                              type="text"
+                              placeholder="Filter by Loom No..."
+                              value={prodLoomFilter}
+                              onChange={e => setProdLoomFilter(e.target.value)}
+                              className="flex h-9 w-full rounded-md border border-border/60 bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary placeholder:text-muted-foreground/60"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Scrolling Container */}
+                        <div className="max-h-[400px] overflow-y-auto overflow-x-auto rounded-md border border-border/40">
+                          <div className="min-w-[1400px]">
+                            <Table>
+                              <TableHeader className="bg-muted/50 sticky top-0 z-10">
+                                <TableRow>
+                                  <TableHead className="text-xs font-bold uppercase">Date</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase">Loom No</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase">Shift</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase">Sort No</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase">Beam No</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase text-right">RPM</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase text-right">Meters</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase text-right">EPI</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase text-right">PPI</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase text-right">Warp Cmpx</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase text-right">Weft Cmpx</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase text-right">Total Cmpx</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase text-right">Pick</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase text-right">Run Min</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase text-right">Stop Min</TableHead>
+                                  <TableHead className="text-xs font-bold uppercase text-right">Eff %</TableHead>
                                 </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </ScrollArea>
+                              </TableHeader>
+                              <TableBody>
+                                {filteredProdRecords.length === 0 ? (
+                                  <TableRow>
+                                    <TableCell colSpan={16} className="h-24 text-center text-muted-foreground font-semibold">
+                                      No raw records found matching the search/filter criteria.
+                                    </TableCell>
+                                  </TableRow>
+                                ) : (
+                                  filteredProdRecords.map((r, i) => (
+                                    <TableRow key={i} className="hover:bg-muted/20 transition-colors">
+                                      <TableCell className="font-mono text-muted-foreground whitespace-nowrap">{r.productionDate}</TableCell>
+                                      <TableCell className="font-mono font-bold text-blue-600">{r.loomNo}</TableCell>
+                                      <TableCell className="font-mono uppercase">{r.shiftName}</TableCell>
+                                      <TableCell className="font-mono text-xs whitespace-nowrap">{r.sortNo ?? '-'}</TableCell>
+                                      <TableCell className="font-mono text-xs whitespace-nowrap">{r.beamNo ?? '-'}</TableCell>
+                                      <TableCell className="text-right font-mono">{r.rpm ?? '-'}</TableCell>
+                                      <TableCell className="text-right font-mono text-emerald-600 font-medium">{(r.productionMeters ?? 0).toFixed(2)}</TableCell>
+                                      <TableCell className="text-right font-mono">{(r.epi ?? 0).toFixed(2)}</TableCell>
+                                      <TableCell className="text-right font-mono">{(r.ppi ?? 0).toFixed(2)}</TableCell>
+                                      <TableCell className="text-right font-mono">{(r.warpCmpx ?? 0).toFixed(2)}</TableCell>
+                                      <TableCell className="text-right font-mono">{(r.weftCmpx ?? 0).toFixed(2)}</TableCell>
+                                      <TableCell className="text-right font-mono">{(r.totalCmpx ?? 0).toFixed(2)}</TableCell>
+                                      <TableCell className="text-right font-mono">{r.productionPick ?? '-'}</TableCell>
+                                      <TableCell className="text-right font-mono">{(r.runMinutes ?? 0).toFixed(0)}</TableCell>
+                                      <TableCell className="text-right font-mono">{(r.stopMinutes ?? 0).toFixed(0)}</TableCell>
+                                      <TableCell className="text-right font-mono">{(r.efficiency ?? 0).toFixed(2)}%</TableCell>
+                                    </TableRow>
+                                  ))
+                                )}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        </div>
                       </div>
                     </TabsContent>
 

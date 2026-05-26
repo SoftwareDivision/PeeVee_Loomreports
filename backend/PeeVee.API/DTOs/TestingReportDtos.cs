@@ -48,6 +48,8 @@ namespace PeeVee.API.DTOs
         public decimal MtdAvgPPI { get; set; }
         public decimal MtdCalculatedProduction { get; set; }
         public decimal MtdEfficiency { get; set; }
+        public decimal TotalPick { get; set; }
+        public decimal MtdTotalPick { get; set; }
         
         // Step-by-Step Breakdown
         public List<CalculationStepDto> Steps { get; set; } = new();
