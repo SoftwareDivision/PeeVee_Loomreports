@@ -19,7 +19,10 @@ export const uploadProductionData = async (fileName: string, data: ProductionLog
         runMinutes: log.runMinutes || (log.timeRunningHours * 60),
         stopMinutes: log.stopMinutes || 0,
         productionPick: log.pick,
-        productionMeters: log.meter
+        productionMeters: log.meter,
+        warpCmpx: log.warpCmpx,
+        weftCmpx: log.weftCmpx,
+        totalCmpx: log.totalCmpx
     }));
 
     const response = await api.post('/api/Production/upload', {
@@ -65,7 +68,10 @@ export const uploadBulkProductionData = async (files: { fileName: string, data: 
             runMinutes: log.runMinutes || (log.timeRunningHours * 60),
             stopMinutes: log.stopMinutes || 0,
             productionPick: log.pick,
-            productionMeters: log.meter
+            productionMeters: log.meter,
+            warpCmpx: log.warpCmpx,
+            weftCmpx: log.weftCmpx,
+            totalCmpx: log.totalCmpx
         }))
     }));
 

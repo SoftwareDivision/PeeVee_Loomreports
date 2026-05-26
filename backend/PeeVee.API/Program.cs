@@ -187,9 +187,27 @@ using (var scope = app.Services.CreateScope())
             await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'Efficiency') ALTER TABLE [DailyProduction] ADD [Efficiency] DECIMAL(18, 2) NULL;");
             await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'EPI') ALTER TABLE [DailyProduction] ADD [EPI] DECIMAL(18, 2) NULL;");
             await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'PPI') ALTER TABLE [DailyProduction] ADD [PPI] DECIMAL(18, 2) NULL;");
-            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WarpCmpf') ALTER TABLE [DailyProduction] ADD [WarpCmpf] DECIMAL(18, 2) NULL;");
-            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WeftCmpf') ALTER TABLE [DailyProduction] ADD [WeftCmpf] DECIMAL(18, 2) NULL;");
-            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'TotalCmpf') ALTER TABLE [DailyProduction] ADD [TotalCmpf] DECIMAL(18, 2) NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WarpCmpx') ALTER TABLE [DailyProduction] ADD [WarpCmpx] DECIMAL(18, 2) NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WeftCmpx') ALTER TABLE [DailyProduction] ADD [WeftCmpx] DECIMAL(18, 2) NULL;");
+            await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'TotalCmpx') ALTER TABLE [DailyProduction] ADD [TotalCmpx] DECIMAL(18, 2) NULL;");
+            
+            // Safe copy of existing CMPF data to CMPX before dropping old columns
+            try {
+                await context.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WarpCmpf') AND EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WarpCmpx') EXEC('UPDATE [DailyProduction] SET [WarpCmpx] = [WarpCmpf] WHERE [WarpCmpx] IS NULL AND [WarpCmpf] IS NOT NULL');");
+                await context.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WeftCmpf') AND EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WeftCmpx') EXEC('UPDATE [DailyProduction] SET [WeftCmpx] = [WeftCmpf] WHERE [WeftCmpx] IS NULL AND [WeftCmpf] IS NOT NULL');");
+                await context.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'TotalCmpf') AND EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'TotalCmpx') EXEC('UPDATE [DailyProduction] SET [TotalCmpx] = [TotalCmpf] WHERE [TotalCmpx] IS NULL AND [TotalCmpf] IS NOT NULL');");
+            } catch (Exception) {
+                // Ignore copy errors
+            }
+
+            // Drop old CMPF columns from the database
+            try {
+                await context.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WarpCmpf') ALTER TABLE [DailyProduction] DROP COLUMN [WarpCmpf];");
+                await context.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'WeftCmpf') ALTER TABLE [DailyProduction] DROP COLUMN [WeftCmpf];");
+                await context.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DailyProduction]') AND name = N'TotalCmpf') ALTER TABLE [DailyProduction] DROP COLUMN [TotalCmpf];");
+            } catch (Exception) {
+                // Ignore drop errors
+            }
             
             // Fix for missing columns in DetentionData
             await context.Database.ExecuteSqlRawAsync("IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[DetentionData]') AND name = N'Shift') ALTER TABLE [DetentionData] ADD [Shift] NVARCHAR(MAX) DEFAULT '' NOT NULL;");

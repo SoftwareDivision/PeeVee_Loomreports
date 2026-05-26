@@ -33,13 +33,13 @@ namespace PeeVee.API.Models.Domain
         public decimal? PPI { get; set; }
 
         [Column(TypeName = "decimal(18, 2)")]
-        public decimal? WarpCmpf { get; set; }
+        public decimal? WarpCmpx { get; set; }
 
         [Column(TypeName = "decimal(18, 2)")]
-        public decimal? WeftCmpf { get; set; }
+        public decimal? WeftCmpx { get; set; }
 
         [Column(TypeName = "decimal(18, 2)")]
-        public decimal? TotalCmpf { get; set; }
+        public decimal? TotalCmpx { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }

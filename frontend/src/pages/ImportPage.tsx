@@ -67,9 +67,9 @@ export default function ImportPage() {
     productionPick: '',
     epi: '',
     ppi: '',
-    warpCmpf: '',
-    weftCmpf: '',
-    totalCmpf: ''
+    warpCmpx: '',
+    weftCmpx: '',
+    totalCmpx: ''
   });
 
   const handleFilterChange = (field: string, value: string) => {
@@ -176,9 +176,9 @@ export default function ImportPage() {
         'Efficiency': prod.efficiency ? Number(prod.efficiency.toFixed(2)) : 0,
         'Pick': prod.productionPick || 0,
         'Time': prod.runMinutes ? Number((prod.runMinutes / 60).toFixed(2)) : 0,
-        'Warp CMPF': prod.warpCmpf !== undefined && prod.warpCmpf !== null ? Number(prod.warpCmpf.toFixed(2)) : '',
-        'Weft CMPF': prod.weftCmpf !== undefined && prod.weftCmpf !== null ? Number(prod.weftCmpf.toFixed(2)) : '',
-        'Total CMPF': prod.totalCmpf !== undefined && prod.totalCmpf !== null ? Number(prod.totalCmpf.toFixed(2)) : ''
+        'Warp CMPX': prod.warpCmpx !== undefined && prod.warpCmpx !== null ? Number(prod.warpCmpx.toFixed(2)) : '',
+        'Weft CMPX': prod.weftCmpx !== undefined && prod.weftCmpx !== null ? Number(prod.weftCmpx.toFixed(2)) : '',
+        'Total CMPX': prod.totalCmpx !== undefined && prod.totalCmpx !== null ? Number(prod.totalCmpx.toFixed(2)) : ''
       }));
 
       // Create Worksheet
@@ -192,9 +192,9 @@ export default function ImportPage() {
         { wch: 12 }, // Efficiency
         { wch: 12 }, // Pick
         { wch: 10 }, // Time
-        { wch: 12 }, // Warp CMPF
-        { wch: 12 }, // Weft CMPF
-        { wch: 12 }  // Total CMPF
+        { wch: 12 }, // Warp CMPX
+        { wch: 12 }, // Weft CMPX
+        { wch: 12 }  // Total CMPX
       ];
       ws['!cols'] = wscols;
 
@@ -352,9 +352,9 @@ export default function ImportPage() {
                         <TableHead className="py-2 px-2 text-xs font-semibold">Picks</TableHead>
                         <TableHead className="py-2 px-2 text-xs font-semibold">EPI</TableHead>
                         <TableHead className="py-2 px-2 text-xs font-semibold">PPI</TableHead>
-                        <TableHead className="py-2 px-2 text-xs font-semibold">Warp CMPF</TableHead>
-                        <TableHead className="py-2 px-2 text-xs font-semibold">Weft CMPF</TableHead>
-                        <TableHead className="py-2 px-2 text-xs font-semibold">Total CMPF</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">Warp CMPX</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">Weft CMPX</TableHead>
+                        <TableHead className="py-2 px-2 text-xs font-semibold">Total CMPX</TableHead>
                         <TableHead className="text-right py-2 px-2 text-xs font-semibold">Actions</TableHead>
                       </TableRow>
                       {/* Filter Row */}
@@ -434,24 +434,24 @@ export default function ImportPage() {
                         <TableCell className="py-1 px-1.5">
                           <Input 
                             placeholder="Warp..." 
-                            value={columnFilters.warpCmpf}
-                            onChange={(e) => handleFilterChange('warpCmpf', e.target.value)}
+                            value={columnFilters.warpCmpx}
+                            onChange={(e) => handleFilterChange('warpCmpx', e.target.value)}
                             className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
                           />
                         </TableCell>
                         <TableCell className="py-1 px-1.5">
                           <Input 
                             placeholder="Weft..." 
-                            value={columnFilters.weftCmpf}
-                            onChange={(e) => handleFilterChange('weftCmpf', e.target.value)}
+                            value={columnFilters.weftCmpx}
+                            onChange={(e) => handleFilterChange('weftCmpx', e.target.value)}
                             className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
                           />
                         </TableCell>
                         <TableCell className="py-1 px-1.5">
                           <Input 
                             placeholder="Total..." 
-                            value={columnFilters.totalCmpf}
-                            onChange={(e) => handleFilterChange('totalCmpf', e.target.value)}
+                            value={columnFilters.totalCmpx}
+                            onChange={(e) => handleFilterChange('totalCmpx', e.target.value)}
                             className="h-7 text-[10px] bg-background/40 border-none shadow-none focus-visible:ring-1 px-2"
                           />
                         </TableCell>
@@ -463,7 +463,7 @@ export default function ImportPage() {
                             onClick={() => setColumnFilters({
                               loomNo: '', shiftName: '', sortNo: '', rpm: '', efficiency: '',
                               productionMeters: '', productionPick: '', epi: '', ppi: '',
-                              warpCmpf: '', weftCmpf: '', totalCmpf: ''
+                              warpCmpx: '', weftCmpx: '', totalCmpx: ''
                             })}
                             title="Clear all filters"
                           >
@@ -561,8 +561,8 @@ export default function ImportPage() {
                                   <Input
                                     type="number"
                                     step="0.01"
-                                    value={editForm?.warpCmpf !== undefined && editForm?.warpCmpf !== null ? editForm.warpCmpf : ''}
-                                    onChange={(e) => handleInputChange('warpCmpf', e.target.value === '' ? null : parseFloat(e.target.value))}
+                                    value={editForm?.warpCmpx !== undefined && editForm?.warpCmpx !== null ? editForm.warpCmpx : ''}
+                                    onChange={(e) => handleInputChange('warpCmpx', e.target.value === '' ? null : parseFloat(e.target.value))}
                                     className="w-16 h-8"
                                     placeholder="Warp"
                                   />
@@ -571,8 +571,8 @@ export default function ImportPage() {
                                   <Input
                                     type="number"
                                     step="0.01"
-                                    value={editForm?.weftCmpf !== undefined && editForm?.weftCmpf !== null ? editForm.weftCmpf : ''}
-                                    onChange={(e) => handleInputChange('weftCmpf', e.target.value === '' ? null : parseFloat(e.target.value))}
+                                    value={editForm?.weftCmpx !== undefined && editForm?.weftCmpx !== null ? editForm.weftCmpx : ''}
+                                    onChange={(e) => handleInputChange('weftCmpx', e.target.value === '' ? null : parseFloat(e.target.value))}
                                     className="w-16 h-8"
                                     placeholder="Weft"
                                   />
@@ -581,8 +581,8 @@ export default function ImportPage() {
                                   <Input
                                     type="number"
                                     step="0.01"
-                                    value={editForm?.totalCmpf !== undefined && editForm?.totalCmpf !== null ? editForm.totalCmpf : ''}
-                                    onChange={(e) => handleInputChange('totalCmpf', e.target.value === '' ? null : parseFloat(e.target.value))}
+                                    value={editForm?.totalCmpx !== undefined && editForm?.totalCmpx !== null ? editForm.totalCmpx : ''}
+                                    onChange={(e) => handleInputChange('totalCmpx', e.target.value === '' ? null : parseFloat(e.target.value))}
                                     className="w-16 h-8"
                                     placeholder="Total"
                                   />
@@ -616,9 +616,9 @@ export default function ImportPage() {
                                 <TableCell className="py-2 px-2 text-xs">{row.productionPick?.toLocaleString()}</TableCell>
                                 <TableCell className="py-2 px-2 text-xs">{(row.epi !== null && row.epi !== undefined) ? row.epi : '-'}</TableCell>
                                 <TableCell className="py-2 px-2 text-xs">{(row.ppi !== null && row.ppi !== undefined) ? row.ppi : '-'}</TableCell>
-                                <TableCell className="py-2 px-2 text-xs">{(row.warpCmpf !== null && row.warpCmpf !== undefined) ? row.warpCmpf : '-'}</TableCell>
-                                <TableCell className="py-2 px-2 text-xs">{(row.weftCmpf !== null && row.weftCmpf !== undefined) ? row.weftCmpf : '-'}</TableCell>
-                                <TableCell className="py-2 px-2 text-xs">{(row.totalCmpf !== null && row.totalCmpf !== undefined) ? row.totalCmpf : '-'}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{(row.warpCmpx !== null && row.warpCmpx !== undefined) ? row.warpCmpx : '-'}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{(row.weftCmpx !== null && row.weftCmpx !== undefined) ? row.weftCmpx : '-'}</TableCell>
+                                <TableCell className="py-2 px-2 text-xs">{(row.totalCmpx !== null && row.totalCmpx !== undefined) ? row.totalCmpx : '-'}</TableCell>
                                 <TableCell className="text-right py-2 px-2">
                                   <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleEdit(row)}>
                                     <Edit2 className="h-4 w-4" />
@@ -703,7 +703,7 @@ export default function ImportPage() {
                             <span className="text-muted-foreground">{col}</span>
                           </li>
                         ))}
-                        {['warp_cmpf (optional)', 'weft_cmpf (optional)', 'total_cmpf (optional)'].map((col) => (
+                        {['warp_cmpx (optional)', 'weft_cmpx (optional)', 'total_cmpx (optional)'].map((col) => (
                           <li key={col} className="flex items-center gap-2">
                             <CheckCircle2 className="h-3 w-3 text-primary/80" />
                             <span className="text-muted-foreground italic">{col}</span>
@@ -720,7 +720,7 @@ export default function ImportPage() {
                             <span className="text-muted-foreground">{col}</span>
                           </li>
                         ))}
-                        {['Warp CMPF (optional)', 'Weft CMPF (optional)', 'Total CMPF (optional)'].map((col) => (
+                        {['Warp CMPX (optional)', 'Weft CMPX (optional)', 'Total CMPX (optional)'].map((col) => (
                           <li key={col} className="flex items-center gap-2">
                             <CheckCircle2 className="h-3 w-3 text-primary/80" />
                             <span className="text-muted-foreground italic">{col}</span>

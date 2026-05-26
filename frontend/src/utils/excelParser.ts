@@ -67,11 +67,11 @@ async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string
     };
   }
 
-  // Find optional CMPF headers dynamically
+  // Find optional CMPX headers dynamically
   const headers = (data[HEADER_ROW_IDX] as unknown[] || []).map(h => String(h || '').toLowerCase().trim());
-  const warpCmpfIdx = headers.findIndex(h => h.includes('warp_cmpf') || h.includes('warp cmpf'));
-  const weftCmpfIdx = headers.findIndex(h => h.includes('weft_cmpf') || h.includes('weft cmpf'));
-  const totalCmpfIdx = headers.findIndex(h => h.includes('total_cmpf') || h.includes('total cmpf'));
+  const warpCmpxIdx = headers.findIndex(h => h.includes('warp_cmpx') || h.includes('warp cmpx') || h.includes('warp_cmpf') || h.includes('warp cmpf'));
+  const weftCmpxIdx = headers.findIndex(h => h.includes('weft_cmpx') || h.includes('weft cmpx') || h.includes('weft_cmpf') || h.includes('weft cmpf'));
+  const totalCmpxIdx = headers.findIndex(h => h.includes('total_cmpx') || h.includes('total cmpx') || h.includes('total_cmpf') || h.includes('total cmpf'));
 
   // Iterate data rows starting from row 7
   for (let i = HEADER_ROW_IDX + 1; i < data.length; i++) {
@@ -102,10 +102,10 @@ async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string
       const productionPickThousand = Number(row[9]);
       const productionMeters = Number(row[10]);
 
-      // Dynamic CMPF columns if present
-      const warpCmpf = warpCmpfIdx !== -1 && row[warpCmpfIdx] !== undefined && row[warpCmpfIdx] !== null && row[warpCmpfIdx] !== '' ? Number(row[warpCmpfIdx]) : undefined;
-      const weftCmpf = weftCmpfIdx !== -1 && row[weftCmpfIdx] !== undefined && row[weftCmpfIdx] !== null && row[weftCmpfIdx] !== '' ? Number(row[weftCmpfIdx]) : undefined;
-      const totalCmpf = totalCmpfIdx !== -1 && row[totalCmpfIdx] !== undefined && row[totalCmpfIdx] !== null && row[totalCmpfIdx] !== '' ? Number(row[totalCmpfIdx]) : undefined;
+      // Dynamic CMPX columns if present
+      const warpCmpx = warpCmpxIdx !== -1 && row[warpCmpxIdx] !== undefined && row[warpCmpxIdx] !== null && row[warpCmpxIdx] !== '' ? Number(row[warpCmpxIdx]) : undefined;
+      const weftCmpx = weftCmpxIdx !== -1 && row[weftCmpxIdx] !== undefined && row[weftCmpxIdx] !== null && row[weftCmpxIdx] !== '' ? Number(row[weftCmpxIdx]) : undefined;
+      const totalCmpx = totalCmpxIdx !== -1 && row[totalCmpxIdx] !== undefined && row[totalCmpxIdx] !== null && row[totalCmpxIdx] !== '' ? Number(row[totalCmpxIdx]) : undefined;
 
       // Validation
       if (isNaN(loomNo) || loomNo <= 0) {
@@ -146,9 +146,9 @@ async function parseShiftReportExcel(worksheet: XLSX.WorkSheet, filename: string
         beamNo,
         runMinutes,
         stopMinutes,
-        warpCmpf,
-        weftCmpf,
-        totalCmpf
+        warpCmpx,
+        weftCmpx,
+        totalCmpx
       });
     } catch (err) {
       errors.push({ row: i + 1, message: 'Unexpected error parsing row' });
@@ -260,9 +260,9 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
       else if (key.includes('effic')) colIndex['efficiency'] = i;
       else if (key.includes('pick')) colIndex['pick'] = i;
       else if (key.includes('time')) colIndex['time'] = i;
-      else if (key.includes('warp_cmpf') || key.includes('warp cmpf')) colIndex['warpCmpf'] = i;
-      else if (key.includes('weft_cmpf') || key.includes('weft cmpf')) colIndex['weftCmpf'] = i;
-      else if (key.includes('total_cmpf') || key.includes('total cmpf')) colIndex['totalCmpf'] = i;
+      else if (key.includes('warp_cmpx') || key.includes('warp cmpx') || key.includes('warp_cmpf') || key.includes('warp cmpf')) colIndex['warpCmpx'] = i;
+      else if (key.includes('weft_cmpx') || key.includes('weft cmpx') || key.includes('weft_cmpf') || key.includes('weft cmpf')) colIndex['weftCmpx'] = i;
+      else if (key.includes('total_cmpx') || key.includes('total cmpx') || key.includes('total_cmpf') || key.includes('total cmpf')) colIndex['totalCmpx'] = i;
     });
 
     // Parse data rows
@@ -279,9 +279,9 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
         const pick = Number(row[colIndex['pick']]);
         const time = Number(row[colIndex['time']]);
         
-        const warpCmpf = colIndex['warpCmpf'] !== undefined && row[colIndex['warpCmpf']] !== undefined && row[colIndex['warpCmpf']] !== null && row[colIndex['warpCmpf']] !== '' ? Number(row[colIndex['warpCmpf']]) : undefined;
-        const weftCmpf = colIndex['weftCmpf'] !== undefined && row[colIndex['weftCmpf']] !== undefined && row[colIndex['weftCmpf']] !== null && row[colIndex['weftCmpf']] !== '' ? Number(row[colIndex['weftCmpf']]) : undefined;
-        const totalCmpf = colIndex['totalCmpf'] !== undefined && row[colIndex['totalCmpf']] !== undefined && row[colIndex['totalCmpf']] !== null && row[colIndex['totalCmpf']] !== '' ? Number(row[colIndex['totalCmpf']]) : undefined;
+        const warpCmpx = colIndex['warpCmpx'] !== undefined && row[colIndex['warpCmpx']] !== undefined && row[colIndex['warpCmpx']] !== null && row[colIndex['warpCmpx']] !== '' ? Number(row[colIndex['warpCmpx']]) : undefined;
+        const weftCmpx = colIndex['weftCmpx'] !== undefined && row[colIndex['weftCmpx']] !== undefined && row[colIndex['weftCmpx']] !== null && row[colIndex['weftCmpx']] !== '' ? Number(row[colIndex['weftCmpx']]) : undefined;
+        const totalCmpx = colIndex['totalCmpx'] !== undefined && row[colIndex['totalCmpx']] !== undefined && row[colIndex['totalCmpx']] !== null && row[colIndex['totalCmpx']] !== '' ? Number(row[colIndex['totalCmpx']]) : undefined;
 
         // Validation
         if (isNaN(loomNo) || loomNo <= 0) {
@@ -325,9 +325,9 @@ export async function parseExcelFile(file: File): Promise<ExcelImportResult> {
           pick,
           rpmCalculated: calculateRPM(pick, meter, normalizedEfficiency, time),
           timeRunningHours: time,
-          warpCmpf,
-          weftCmpf,
-          totalCmpf
+          warpCmpx,
+          weftCmpx,
+          totalCmpx
         });
       } catch (err) {
         errors.push({ row: i + 1, message: 'Failed to parse row data' });

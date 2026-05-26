@@ -151,9 +151,13 @@ export async function parseCSVFile(file: File, expectedColumns?: string[]): Prom
                 const prodPick = Number(row[colIndex['prodpick']]);
                 const production = Number(row[colIndex['production']]);
                 
-                const warpCmpf = colIndex['warp_cmpf'] !== undefined && row[colIndex['warp_cmpf']] !== undefined && row[colIndex['warp_cmpf']] !== null && row[colIndex['warp_cmpf']] !== '' ? Number(row[colIndex['warp_cmpf']]) : undefined;
-                const weftCmpf = colIndex['weft_cmpf'] !== undefined && row[colIndex['weft_cmpf']] !== undefined && row[colIndex['weft_cmpf']] !== null && row[colIndex['weft_cmpf']] !== '' ? Number(row[colIndex['weft_cmpf']]) : undefined;
-                const totalCmpf = colIndex['total_cmpf'] !== undefined && row[colIndex['total_cmpf']] !== undefined && row[colIndex['total_cmpf']] !== null && row[colIndex['total_cmpf']] !== '' ? Number(row[colIndex['total_cmpf']]) : undefined;
+                const warpIdx = colIndex['warp_cmpx'] !== undefined ? colIndex['warp_cmpx'] : colIndex['warp_cmpf'];
+                const weftIdx = colIndex['weft_cmpx'] !== undefined ? colIndex['weft_cmpx'] : colIndex['weft_cmpf'];
+                const totalIdx = colIndex['total_cmpx'] !== undefined ? colIndex['total_cmpx'] : colIndex['total_cmpf'];
+
+                const warpCmpx = warpIdx !== undefined && row[warpIdx] !== undefined && row[warpIdx] !== null && row[warpIdx] !== '' ? Number(row[warpIdx]) : undefined;
+                const weftCmpx = weftIdx !== undefined && row[weftIdx] !== undefined && row[weftIdx] !== null && row[weftIdx] !== '' ? Number(row[weftIdx]) : undefined;
+                const totalCmpx = totalIdx !== undefined && row[totalIdx] !== undefined && row[totalIdx] !== null && row[totalIdx] !== '' ? Number(row[totalIdx]) : undefined;
 
                 // Validation
                 if (isNaN(loomNo) || loomNo <= 0) {
@@ -190,9 +194,9 @@ export async function parseCSVFile(file: File, expectedColumns?: string[]): Prom
                     beamNo: beam,
                     runMinutes: runTime,
                     stopMinutes: stopTime,
-                    warpCmpf,
-                    weftCmpf,
-                    totalCmpf
+                    warpCmpx,
+                    weftCmpx,
+                    totalCmpx
                 });
             } catch (err) {
                 errors.push({ row: i + 1, message: 'Failed to parse row data' });
