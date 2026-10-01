@@ -21,6 +21,7 @@ namespace PeeVee.API.Models.Domain
         public decimal? ReedChange { get; set; }
         public decimal? Electrical { get; set; }
         public decimal? Maintenance { get; set; }
+        public decimal? ReKnotting { get; set; }
         public decimal? Other { get; set; }
 
         public decimal TotalDetention { get; set; } // Calculated

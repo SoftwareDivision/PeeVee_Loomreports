@@ -175,7 +175,7 @@ namespace PeeVee.API.Models.PPC
         public string? month { get; set; }
         public string? quarter { get; set; }
         public string? genyear { get; set; }
-        public DateTime? mfgdt { get; set; }
+        public string? mfgdt { get; set; }
         public string? mfgtime { get; set; }
     }
 
@@ -206,7 +206,7 @@ namespace PeeVee.API.Models.PPC
         public string? month { get; set; }
         public string? quarter { get; set; }
         public string? genyear { get; set; }
-        public DateTime? mfgdt { get; set; }
+        public string? mfgdt { get; set; }
         public string? mfgtime { get; set; }
     }
 

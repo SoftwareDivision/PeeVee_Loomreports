@@ -98,6 +98,7 @@ interface GroupProductionDto {
   detentions: DetentionMetric[];
   sortProduction: SortProductionItem[];
   loomDetails: LoomDetailItem[];
+  shiftSummary?: ShiftSummary[];
 }
 
 interface ShiftSummary {
@@ -1467,25 +1468,33 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                           </tr>
                         </thead>
                         <tbody>
-                          {[
-                            { name: 'A', data: group.shiftA },
-                            { name: 'B', data: group.shiftB },
-                            { name: 'C', data: group.shiftC }
-                          ].map((s) => (
-                            <tr key={s.name} className="border-b border-slate-100 dark:border-slate-900">
-                              <td className="p-1.5 font-bold text-center border-r border-slate-200 dark:border-slate-800">{s.name}</td>
-                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{s.data.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
-                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{s.data.production.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
-                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{s.data.efficiency.toFixed(2)}</td>
-                              <td className="p-1.5 text-right font-mono">{s.data.efficiency.toFixed(2)}</td>
+                          {(group.shiftSummary && group.shiftSummary.length > 0 ? group.shiftSummary : [
+                            { shift: 'A', production: { today: group.shiftA.production, upToDate: group.shiftA.production }, efficiency: { today: group.shiftA.totalEfficiency, upToDate: group.shiftA.totalEfficiency } },
+                            { shift: 'B', production: { today: group.shiftB.production, upToDate: group.shiftB.production }, efficiency: { today: group.shiftB.totalEfficiency, upToDate: group.shiftB.totalEfficiency } },
+                            { shift: 'C', production: { today: group.shiftC.production, upToDate: group.shiftC.production }, efficiency: { today: group.shiftC.totalEfficiency, upToDate: group.shiftC.totalEfficiency } }
+                          ]).map((s) => (
+                            <tr key={s.shift} className="border-b border-slate-100 dark:border-slate-900">
+                              <td className="p-1.5 font-bold text-center border-r border-slate-200 dark:border-slate-800">{s.shift}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{s.production.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{s.production.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                              <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{s.efficiency.today.toFixed(2)}</td>
+                              <td className="p-1.5 text-right font-mono">{s.efficiency.upToDate.toFixed(2)}</td>
                             </tr>
                           ))}
                           <tr className="bg-slate-50/50 dark:bg-slate-900/20 font-bold">
                             <td className="p-1.5 text-center border-r border-slate-200 dark:border-slate-800">Total</td>
-                            <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.totalMeters.today.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
-                            <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.totalMeters.upToDate.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
-                            <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{group.averageEfficiency.today.toFixed(2)}</td>
-                            <td className="p-1.5 text-right font-mono">{group.averageEfficiency.upToDate.toFixed(2)}</td>
+                            <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">
+                              {(group.shiftSummary?.reduce((acc, s) => acc + s.production.today, 0) ?? group.totalMeters.today).toLocaleString(undefined, { maximumFractionDigits: 1 })}
+                            </td>
+                            <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">
+                              {(group.shiftSummary?.reduce((acc, s) => acc + s.production.upToDate, 0) ?? group.totalMeters.upToDate).toLocaleString(undefined, { maximumFractionDigits: 1 })}
+                            </td>
+                            <td className="p-1.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">
+                              {group.averageEfficiency.today.toFixed(2)}
+                            </td>
+                            <td className="p-1.5 text-right font-mono">
+                              {group.averageEfficiency.upToDate.toFixed(2)}
+                            </td>
                           </tr>
                         </tbody>
                       </table>
@@ -1619,33 +1628,49 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
           __html: `
           @media print {
             * { overflow: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box !important; }
-            body, html { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
-            .print\\:block { display: block !important; }
-            .break-inside-avoid { break-inside: avoid !important; }
-            @page { size: landscape !important; margin: 0.1cm !important; }
-            .print-text { font-size: 5.5pt !important; }
-            .print-table { border-collapse: collapse; width: 100%; border: 0.5pt solid black; }
-            .print-table th, .print-table td { border: 0.5pt solid black; padding: 1px 2px; line-height: 1.1; }
-            .space-y-6 > * + * { margin-top: 0 !important; }
-            [class*="ReportContainer"] div.print\\:block { margin-top: 0.1cm !important; }
+            body, html, #root, main, .min-h-screen, [class*="min-h-screen"], #root > div { 
+              height: auto !important; 
+              min-height: 0 !important; 
+              min-height: auto !important; 
+              margin: 0 !important; 
+              padding: 0 !important; 
+            }
+            .glass-card, [class*="ReportContainer"] {
+              border: none !important;
+              box-shadow: none !important;
+              background: transparent !important;
+              padding: 0 !important;
+              margin: 0 !important;
+            }
+            .print\\:block { display: block !important; margin-top: 0 !important; padding-top: 0 !important; }
+            @page { size: landscape !important; margin: 4mm !important; }
+            .print\\:text-lg { font-size: 12pt !important; }
+            .print-text { font-size: 11.5pt !important; line-height: 1.3 !important; }
+            .print-table { border-collapse: collapse; width: 100%; border: 0.75pt solid black; }
+            .print-table th, .print-table td { border: 0.75pt solid black; padding: 3px 5px; line-height: 1.25; font-size: 11.5pt; }
+            .print-table th { font-weight: bold; background-color: #f3f4f6 !important; font-size: 12pt; }
+            thead { display: table-header-group !important; }
+            tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+            .space-y-4 > * + * { margin-top: 10px !important; }
+            [class*="ReportContainer"] div.print\\:block { margin-top: 0 !important; }
           }
         `}} />
         {/* Global Remarks Row - Full Width at TOP */}
         {data?.remarks && (
-          <div className="border border-black px-2 py-1 mb-2 print-text leading-tight w-full bg-gray-50/50 flex gap-2">
-            <span className="font-bold uppercase text-[6.5pt]">Remarks:</span> 
-            <span className="text-[6.5pt] italic">{data.remarks}</span>
+          <div className="border border-black px-3 py-1.5 mb-2 print-text leading-tight w-full bg-gray-50/50 flex gap-2">
+            <span className="font-bold uppercase text-[10pt]">Remarks:</span> 
+            <span className="text-[10pt] italic">{data.remarks}</span>
           </div>
         )}
 
-        <div className="space-y-6">
+        <div className="space-y-4">
           {(selectedGroupName === 'all' || !selectedGroupName ? filteredGroups : filteredGroups.filter(g => g.groupName === selectedGroupName)).map((group, idx) => (
-            <div key={idx} className="border border-black/20 p-2 relative">
-              <div className="absolute top-[-10px] left-2 bg-white px-2 print-text font-bold z-10 border border-black text-sm">
+            <div key={idx} className="border border-black/30 p-2.5 pt-3.5 relative mb-4">
+              <div className="absolute top-[-12px] left-2 bg-white px-2 font-bold z-10 border border-black text-[12pt]">
                 {group.groupName} ({group.loomRanges})
               </div>
 
-              <div className="flex flex-row flex-wrap items-start gap-4 mt-2 w-full">
+              <div className="flex flex-row flex-wrap items-start gap-3 mt-2 w-full">
                 <table className="print-table print-text self-start min-w-[150px] max-w-fit">
                   <thead>
                     <tr className="bg-gray-50">
@@ -1720,71 +1745,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                   </tbody>
                 </table>
 
-                {group.sortProduction && group.sortProduction.length > 0 && (() => {
-                  const ROWS_PER_COL = 10;
-                  const chunks: any[][] = [];
-                  for (let i = 0; i < group.sortProduction.length; i += ROWS_PER_COL) {
-                    chunks.push(group.sortProduction.slice(i, i + ROWS_PER_COL));
-                  }
-                  
-                  return (
-                    <div className="w-full">
-                      <table className="print-table print-text self-start mt-2">
-                        <thead>
-                          <tr className="bg-gray-50">
-                            {chunks.map((_, chunkIdx) => [
-                              <th key={`th1-${chunkIdx}`} className="text-left w-24 overflow-hidden text-ellipsis whitespace-nowrap">Sort</th>,
-                              <th key={`th2-${chunkIdx}`} className="text-right">Spd</th>,
-                              <th key={`th3-${chunkIdx}`} className="text-right">Tdy</th>,
-                              <th key={`th4-${chunkIdx}`} className="text-right">UPDT</th>
-                            ])}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {Array.from({ length: Math.min(ROWS_PER_COL, Math.max(...chunks.map(c => c.length))) }).map((_, rowIdx) => (
-                            <tr key={`tr-${rowIdx}`}>
-                              {chunks.map((chunk, chunkIdx) => {
-                                const s = chunk[rowIdx];
-                                if (s) {
-                                  return [
-                                    <td key={`td1-${chunkIdx}-${rowIdx}`} className="w-24 max-w-[96px] overflow-hidden text-ellipsis whitespace-nowrap" title={s.sortName}>{s.sortName}</td>,
-                                    <td key={`td2-${chunkIdx}-${rowIdx}`} className="text-right">{s.avgSpeed}</td>,
-                                    <td key={`td3-${chunkIdx}-${rowIdx}`} className="text-right font-bold">{s.todayMeters.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>,
-                                    <td key={`td4-${chunkIdx}-${rowIdx}`} className="text-right">{s.upToDateMeters.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
-                                  ];
-                                } else {
-                                  return [
-                                    <td key={`tde1-${chunkIdx}-${rowIdx}`}></td>,
-                                    <td key={`tde2-${chunkIdx}-${rowIdx}`}></td>,
-                                    <td key={`tde3-${chunkIdx}-${rowIdx}`}></td>,
-                                    <td key={`tde4-${chunkIdx}-${rowIdx}`}></td>
-                                  ];
-                                }
-                              })}
-                            </tr>
-                          ))}
-                          <tr className="bg-gray-100 font-bold">
-                            {chunks.map((_, chunkIdx) => {
-                              if (chunkIdx === chunks.length - 1) {
-                                return [
-                                  <td key={`total1-${chunkIdx}`} colSpan={2}>Total</td>,
-                                  <td key={`total2-${chunkIdx}`} className="text-right">{group.sortProduction.reduce((acc, s) => acc + s.todayMeters, 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>,
-                                  <td key={`total3-${chunkIdx}`} className="text-right">{group.sortProduction.reduce((acc, s) => acc + s.upToDateMeters, 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
-                                ];
-                              } else {
-                                return [
-                                  <td key={`totale1-${chunkIdx}`} colSpan={4}></td>
-                                ];
-                              }
-                            })}
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  );
-                })()}
-
-                {/* Table 4: Major Detentions */}
+                {/* Table 3: Major Detentions (Reason) */}
                 {group.detentions && group.detentions.length > 0 && (
                   <table className="print-table print-text self-start min-w-[150px] max-w-fit">
                     <thead>
@@ -1825,22 +1786,100 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                     </tbody>
                   </table>
                 )}
+
+                {/* Table 4: Sort Production */}
+                {group.sortProduction && group.sortProduction.length > 0 && (() => {
+                  const ROWS_PER_COL = 10;
+                  const MAX_CHUNKS_PER_TABLE = 4;
+                  const allChunks: any[][] = [];
+                  for (let i = 0; i < group.sortProduction.length; i += ROWS_PER_COL) {
+                    allChunks.push(group.sortProduction.slice(i, i + ROWS_PER_COL));
+                  }
+
+                  const tablesOfChunks: any[][][] = [];
+                  for (let i = 0; i < allChunks.length; i += MAX_CHUNKS_PER_TABLE) {
+                    tablesOfChunks.push(allChunks.slice(i, i + MAX_CHUNKS_PER_TABLE));
+                  }
+                  
+                  return (
+                    <div className="w-full space-y-2">
+                      {tablesOfChunks.map((chunks, tableIdx) => {
+                        const isLastTable = tableIdx === tablesOfChunks.length - 1;
+                        return (
+                          <table key={`table-${tableIdx}`} className="print-table print-text self-start mt-2">
+                            <thead>
+                              <tr className="bg-gray-50">
+                                {chunks.map((_, chunkIdx) => [
+                                  <th key={`th1-${chunkIdx}`} className="text-left whitespace-nowrap px-1">Sort</th>,
+                                  <th key={`th2-${chunkIdx}`} className="text-right px-1">Spd</th>,
+                                  <th key={`th3-${chunkIdx}`} className="text-right px-1">Tdy</th>,
+                                  <th key={`th4-${chunkIdx}`} className="text-right px-1">UPDT</th>
+                                ])}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {Array.from({ length: Math.min(ROWS_PER_COL, Math.max(...chunks.map(c => c.length))) }).map((_, rowIdx) => (
+                                <tr key={`tr-${rowIdx}`}>
+                                  {chunks.map((chunk, chunkIdx) => {
+                                    const s = chunk[rowIdx];
+                                    if (s) {
+                                      return [
+                                        <td key={`td1-${chunkIdx}-${rowIdx}`} className="whitespace-nowrap px-1 font-medium" title={s.sortName}>{s.sortName}</td>,
+                                        <td key={`td2-${chunkIdx}-${rowIdx}`} className="text-right px-1">{s.avgSpeed}</td>,
+                                        <td key={`td3-${chunkIdx}-${rowIdx}`} className="text-right px-1 font-bold">{s.todayMeters.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>,
+                                        <td key={`td4-${chunkIdx}-${rowIdx}`} className="text-right px-1">{s.upToDateMeters.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                                      ];
+                                    } else {
+                                      return [
+                                        <td key={`tde1-${chunkIdx}-${rowIdx}`}></td>,
+                                        <td key={`tde2-${chunkIdx}-${rowIdx}`}></td>,
+                                        <td key={`tde3-${chunkIdx}-${rowIdx}`}></td>,
+                                        <td key={`tde4-${chunkIdx}-${rowIdx}`}></td>
+                                      ];
+                                    }
+                                  })}
+                                </tr>
+                              ))}
+                              {isLastTable && (
+                                <tr className="bg-gray-100 font-bold">
+                                  {chunks.map((_, chunkIdx) => {
+                                    if (chunkIdx === chunks.length - 1) {
+                                      return [
+                                        <td key={`total1-${chunkIdx}`} colSpan={2}>Total</td>,
+                                        <td key={`total2-${chunkIdx}`} className="text-right px-1">{group.sortProduction.reduce((acc, s) => acc + s.todayMeters, 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>,
+                                        <td key={`total3-${chunkIdx}`} className="text-right px-1">{group.sortProduction.reduce((acc, s) => acc + s.upToDateMeters, 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+                                      ];
+                                    } else {
+                                      return [
+                                        <td key={`totale1-${chunkIdx}`} colSpan={4}></td>
+                                      ];
+                                    }
+                                  })}
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
                 {/* Table 5: Machine Wise Matrix (Compact) */}
                 {group.loomDetails && group.loomDetails.length > 0 && (
                   <div className="w-full mt-2">
-                    <div className="bg-gray-100 font-bold px-2 py-0.5 print-text border border-black mb-1 text-center">
+                    <div className="bg-gray-100 font-bold px-2 py-1 text-[11.5pt] border border-black mb-1 text-center">
                       Machine Wise Details (RPM: A-{group.shiftA.rpm} | B-{group.shiftB.rpm} | C-{group.shiftC.rpm})
                     </div>
                     <table className="print-table print-text w-full">
                       <thead>
-                        <tr className="bg-gray-50">
-                          <th rowSpan={2}>Loom</th>
-                          <th colSpan={3}>Shift A</th>
-                          <th colSpan={3}>Shift B</th>
-                          <th colSpan={3}>Shift C</th>
-                          <th colSpan={2}>Average</th>
+                        <tr className="bg-gray-100 text-[11.5pt]">
+                          <th rowSpan={2} className="px-2 py-1 font-bold">Loom</th>
+                          <th colSpan={3} className="px-2 py-1 font-bold">Shift A</th>
+                          <th colSpan={3} className="px-2 py-1 font-bold">Shift B</th>
+                          <th colSpan={3} className="px-2 py-1 font-bold">Shift C</th>
+                          <th colSpan={2} className="px-2 py-1 font-bold">Average</th>
                         </tr>
-                        <tr className="bg-gray-50 text-[5pt]">
+                        <tr className="bg-gray-50 text-[10pt] font-bold">
                           <th>V/P</th><th>Mtr</th><th>Eff</th>
                           <th>V/P</th><th>Mtr</th><th>Eff</th>
                           <th>V/P</th><th>Mtr</th><th>Eff</th>
@@ -1850,7 +1889,7 @@ export default function EShedJacquardReport({ date: propDate, shift: propShift, 
                       <tbody>
                         {[...(group.loomDetails || [])].sort((a, b) => (parseInt(a.loomNo) || 0) - (parseInt(b.loomNo) || 0)).map((l) => (
                           <tr key={l.loomNo}>
-                            <td className="font-bold text-center bg-gray-50">{l.loomNo}</td>
+                            <td className="font-bold text-center bg-gray-50 text-[11.5pt]">{l.loomNo}</td>
                             <td className="text-center">{l.varietyPickA}</td><td className="text-right">{l.meterA.toFixed(1)}</td><td className="text-right font-bold">{l.effA.toFixed(1)}</td>
                             <td className="text-center">{l.varietyPickB}</td><td className="text-right">{l.meterB.toFixed(1)}</td><td className="text-right font-bold">{l.effB.toFixed(1)}</td>
                             <td className="text-center">{l.varietyPickC}</td><td className="text-right">{l.meterC.toFixed(1)}</td><td className="text-right font-bold">{l.effC.toFixed(1)}</td>

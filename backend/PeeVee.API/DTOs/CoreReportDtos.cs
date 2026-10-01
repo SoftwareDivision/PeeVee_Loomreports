@@ -53,6 +53,7 @@ namespace PeeVee.API.DTOs
         public MetricPairDto AvgRPM { get; set; } = new();
         
         // Detailed breakdowns for this group
+        public List<ShiftSummaryDto> ShiftSummary { get; set; } = new();
         public List<DetentionSummaryMetricDto> Detentions { get; set; } = new();
         public List<SortProductionItemDto> SortProduction { get; set; } = new();
         public List<LoomSortProductionDto> LoomDetails { get; set; } = new();
@@ -230,6 +231,12 @@ namespace PeeVee.API.DTOs
         public List<SortWiseProductionItemDto> Data { get; set; } = new();
         public decimal TotalTodayMeters { get; set; }
         public decimal TotalUpToDateMeters { get; set; }
+        public int TotalLoomCount { get; set; }
+        public int RunningSortCount { get; set; }
+        public int StoppedSortCount { get; set; }
+        public int TotalSortCount { get; set; }
+        public decimal AvgSpeed { get; set; }
+        public decimal AvgEfficiency { get; set; }
         public List<SortWiseComparisonDto> GroupWiseComparison { get; set; } = new();
         public List<SortWiseComparisonDto> ShedWiseComparison { get; set; } = new();
         public string? Message { get; set; }
@@ -252,6 +259,7 @@ namespace PeeVee.API.DTOs
         public int SortCount { get; set; }
         public int LoomCount { get; set; }
         public decimal TotalMeters { get; set; }
+        public decimal UpToDateMeters { get; set; }
         public decimal AvgEfficiency { get; set; }
     }
 

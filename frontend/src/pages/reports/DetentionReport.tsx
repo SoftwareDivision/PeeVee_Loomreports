@@ -35,6 +35,7 @@ interface DetentionData {
   reedChange: number;
   electrical: number;
   maintenance: number;
+  reKnotting: number;
   other: number;
   totalDetention: number;
   remarks: string;
@@ -159,6 +160,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
       reedChange: (row.reedChange / 60).toFixed(1),
       electrical: (row.electrical / 60).toFixed(1),
       maintenance: (row.maintenance / 60).toFixed(1),
+      reKnotting: ((row.reKnotting || 0) / 60).toFixed(1),
       remarks: row.remarks || ""
     }));
 
@@ -170,6 +172,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
       reedChange: (aggregatedData.reduce((s, r) => s + r.reedChange, 0) / 60).toFixed(1),
       electrical: (aggregatedData.reduce((s, r) => s + r.electrical, 0) / 60).toFixed(1),
       maintenance: (aggregatedData.reduce((s, r) => s + r.maintenance, 0) / 60).toFixed(1),
+      reKnotting: (aggregatedData.reduce((s, r) => s + (r.reKnotting || 0), 0) / 60).toFixed(1),
       remarks: ''
     };
     exportData.push(totalRow);
@@ -183,6 +186,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
         { key: 'reedChange', header: 'Reed (Hrs)' },
         { key: 'electrical', header: 'Elec. (Hrs)' },
         { key: 'maintenance', header: 'Maint. (Hrs)' },
+        { key: 'reKnotting', header: 'Re-Ktg (Hrs)' },
         { key: 'remarks', header: 'Remarks' },
       ],
       filename: `monthly-detention-report-${format(date, 'yyyy-MM-dd')}`,
@@ -229,6 +233,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
         const reed = d.reedChange || d['Reed (Hrs)'] || d['Reed Change'];
         const elec = d.electrical || d['Elec. (Hrs)'] || d.Electrical;
         const maint = d.maintenance || d['Maint. (Hrs)'] || d.Maintenance;
+        const rektg = d.reKnotting || d['Re-Ktg (Hrs)'] || d['Re-Ktg'] || d['Re-Knotting'] || d.ReKnotting || d['ReKtg (Hrs)'] || d.ReKtg;
         const other = d.other || d['Other (Hrs)'] || d.Other;
 
         return {
@@ -239,6 +244,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
           reedChange: Math.round(Number(reed || 0) * 60),
           electrical: Math.round(Number(elec || 0) * 60),
           maintenance: Math.round(Number(maint || 0) * 60),
+          reKnotting: Math.round(Number(rektg || 0) * 60),
           other: Math.round(Number(other || 0) * 60),
           remarks: d.remarks || d.Remarks || "",
           isManualEntry: false,
@@ -285,6 +291,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
         reedChange: Number(entryData.reedChange || 0),
         electrical: Number(entryData.electrical || 0),
         maintenance: Number(entryData.maintenance || 0),
+        reKnotting: Number(entryData.reKnotting || 0),
         other: Number(entryData.other || 0),
       };
 
@@ -365,6 +372,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
         reedChange: Number(entryData.reedChange || 0),
         electrical: Number(entryData.electrical || 0),
         maintenance: Number(entryData.maintenance || 0),
+        reKnotting: Number(entryData.reKnotting || 0),
         other: Number(entryData.other || 0),
         isManualEntry: true,
       };
@@ -389,6 +397,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
     { name: 'Reed Change', value: filteredData.reduce((acc, curr) => acc + curr.reedChange, 0) },
     { name: 'Ele.', value: filteredData.reduce((acc, curr) => acc + curr.electrical, 0) },
     { name: 'Maint.', value: filteredData.reduce((acc, curr) => acc + curr.maintenance, 0) },
+    { name: 'Re-Ktg', value: filteredData.reduce((acc, curr) => acc + (curr.reKnotting || 0), 0) },
     { name: 'Other', value: filteredData.reduce((acc, curr) => acc + curr.other, 0) },
   ].filter(d => d.value > 0);
 
@@ -406,6 +415,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
           reedChange: 0, 
           electrical: 0, 
           maintenance: 0, 
+          reKnotting: 0,
           totalDetention: 0 
         };
       }
@@ -414,6 +424,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
       groups[key].reedChange += (item.reedChange || 0);
       groups[key].electrical += (item.electrical || 0);
       groups[key].maintenance += (item.maintenance || 0);
+      groups[key].reKnotting += (item.reKnotting || 0);
       groups[key].totalDetention += (item.totalDetention || 0);
     });
 
@@ -431,6 +442,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
     { key: 'reedChange' as const, header: 'Reed Change (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
     { key: 'electrical' as const, header: 'Ele. (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
     { key: 'maintenance' as const, header: 'Maint. (Hrs)', align: 'right' as const, render: (val: unknown) => ((val as number) / 60).toFixed(1) },
+    { key: 'reKnotting' as const, header: 'Re-Ktg (Hrs)', align: 'right' as const, render: (val: unknown) => (((val as number) || 0) / 60).toFixed(1) },
     { key: 'remarks' as const, header: 'Remarks' },
     {
       key: 'actions' as const,
@@ -534,6 +546,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
                   <th className="text-right w-20">Reed (Hrs)</th>
                   <th className="text-right w-20">Elec. (Hrs)</th>
                   <th className="text-right w-20">Maint. (Hrs)</th>
+                  <th className="text-right w-20">Re-Ktg (Hrs)</th>
                   <th className="text-left">Remarks</th>
                 </tr>
               </thead>
@@ -546,6 +559,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
                     <td className="text-right">{(row.reedChange / 60).toFixed(1)}</td>
                     <td className="text-right">{(row.electrical / 60).toFixed(1)}</td>
                     <td className="text-right">{(row.maintenance / 60).toFixed(1)}</td>
+                    <td className="text-right">{((row.reKnotting || 0) / 60).toFixed(1)}</td>
                     <td>{row.remarks}</td>
                   </tr>
                 ))}
@@ -556,6 +570,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
                   <td className="text-right">{(aggregatedData.reduce((s, r) => s + r.reedChange, 0) / 60).toFixed(1)}</td>
                   <td className="text-right">{(aggregatedData.reduce((s, r) => s + r.electrical, 0) / 60).toFixed(1)}</td>
                   <td className="text-right">{(aggregatedData.reduce((s, r) => s + r.maintenance, 0) / 60).toFixed(1)}</td>
+                  <td className="text-right">{(aggregatedData.reduce((s, r) => s + (r.reKnotting || 0), 0) / 60).toFixed(1)}</td>
                   <td></td>
                 </tr>
               </tbody>
@@ -634,7 +649,7 @@ export default function DetentionReport({ date: propDate, shift: propShift, isPr
         onUpload={handleImport}
         title="Import Detention Data"
         sampleFileLink="/templates/Detention_Report_Template.xlsx"
-        expectedColumns={['Date', 'Loom', 'Ktg (Hrs)', 'Gtg (Hrs)', 'Reed (Hrs)', 'Elec. (Hrs)', 'Maint. (Hrs)', 'Remarks']}
+        expectedColumns={['Date', 'Loom', 'Ktg (Hrs)', 'Gtg (Hrs)', 'Reed (Hrs)', 'Elec. (Hrs)', 'Maint. (Hrs)', 'Re-Ktg (Hrs)', 'Remarks']}
         validationRules={[
           "File cannot be empty.",
           "Loom numbers must be valid and exist in the system.",

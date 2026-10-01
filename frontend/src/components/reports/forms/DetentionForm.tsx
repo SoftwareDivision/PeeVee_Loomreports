@@ -18,6 +18,7 @@ const formSchema = z.object({
     reedChange: z.string().transform(val => parseFloat(val) || 0),
     electrical: z.string().transform(val => parseFloat(val) || 0),
     maintenance: z.string().transform(val => parseFloat(val) || 0),
+    reKnotting: z.string().transform(val => parseFloat(val) || 0),
     other: z.string().transform(val => parseFloat(val) || 0),
     remarks: z.string().optional(),
 });
@@ -42,6 +43,7 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
             reedChange: 0,
             electrical: 0,
             maintenance: 0,
+            reKnotting: 0,
             other: 0,
             remarks: "",
         },
@@ -58,6 +60,7 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
                     reedChange: String(initialData.reedChange),
                     electrical: String(initialData.electrical),
                     maintenance: String(initialData.maintenance),
+                    reKnotting: String(initialData.reKnotting || 0),
                     other: String(initialData.other),
                     remarks: initialData.remarks || "",
                 });
@@ -70,6 +73,7 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
                     reedChange: 0,
                     electrical: 0,
                     maintenance: 0,
+                    reKnotting: 0,
                     other: 0,
                     remarks: "",
                 });
@@ -134,6 +138,9 @@ export function DetentionForm({ isOpen, onClose, onSubmit, initialData }: Detent
                             )} />
                             <FormField control={form.control} name="maintenance" render={({ field }) => (
                                 <FormItem><FormLabel>Maintenance</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
+                            )} />
+                            <FormField control={form.control} name="reKnotting" render={({ field }) => (
+                                <FormItem><FormLabel>Re-Knotting (Re-Ktg)</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
                             )} />
                             <FormField control={form.control} name="other" render={({ field }) => (
                                 <FormItem><FormLabel>Other</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>

@@ -38,3 +38,4 @@ Thumbs.db
 *.log
 build_error*.txt
 build_output*.txt
+/backend/publish

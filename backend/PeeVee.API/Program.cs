@@ -3,6 +3,9 @@ using PeeVee.API.Data;
 using PeeVee.API.Repositories;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
+// Enable Npgsql legacy timestamp behavior to handle both 'timestamp' and 'timestamptz' columns
+// seamlessly across all PostgreSQL databases (dev, client production, and published environments)
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -92,6 +95,11 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // Add PPC PostgreSQL Database Context (read-only proxy)
 builder.Services.AddDbContext<PeeVee.API.Data.PpcDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("PpcConnection")));
+
+// Register PostgreSQL background live sync service
+builder.Services.AddSingleton<PeeVee.API.Services.PostgresLiveSyncService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<PeeVee.API.Services.PostgresLiveSyncService>());
+builder.Services.AddSingleton<PeeVee.API.Services.IPostgresLiveSyncService>(sp => sp.GetRequiredService<PeeVee.API.Services.PostgresLiveSyncService>());
 
 // Add CORS for local frontend development and configured origins.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
@@ -307,13 +315,16 @@ using (var scope = app.Services.CreateScope())
         }
 
 
+        // 1. Automatically apply any pending EF Core migrations on startup
         try {
-            context.Database.Migrate(); // Apply migrations safely
+            Console.WriteLine("[Database] Checking and applying pending migrations automatically...");
+            await context.Database.MigrateAsync();
+            Console.WriteLine("[Database] Migrations applied successfully.");
         } catch (Exception migEx) {
-            Console.WriteLine("Migration warning: " + migEx.Message);
+            Console.WriteLine("[Database Migration Warning] " + migEx.Message);
         }
 
-        
+        // 2. Automated self-healing schema initialization & seed data
         await DbInitializer.Initialize(context);
     }
     catch (Exception ex)

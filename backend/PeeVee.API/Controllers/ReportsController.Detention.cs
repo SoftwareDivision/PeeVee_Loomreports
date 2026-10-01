@@ -39,11 +39,17 @@ namespace PeeVee.API.Controllers
             // Map KnottingGaittingData to DetentionData
             var mappedKg = kgData.Select(kg => {
                 var cat = (kg.Category ?? "").Trim();
+                bool isReKnotting = cat.Contains("Re-Knot", StringComparison.OrdinalIgnoreCase) 
+                                 || cat.Contains("ReKnot", StringComparison.OrdinalIgnoreCase) 
+                                 || cat.Contains("Re-Ktg", StringComparison.OrdinalIgnoreCase)
+                                 || cat.Contains("ReKtg", StringComparison.OrdinalIgnoreCase);
+
                 var res = new DetentionData {
                     Date = kg.Date,
                     Shift = kg.Shift ?? "All",
                     LoomNo = kg.LoomNo,
-                    BeamKnotting = (cat.Equals("Knotting", StringComparison.OrdinalIgnoreCase) || cat.Contains("Ktg", StringComparison.OrdinalIgnoreCase)) ? kg.TimeHours * 60 : 0,
+                    ReKnotting = isReKnotting ? kg.TimeHours * 60 : 0,
+                    BeamKnotting = (!isReKnotting && (cat.Equals("Knotting", StringComparison.OrdinalIgnoreCase) || cat.Contains("Ktg", StringComparison.OrdinalIgnoreCase))) ? kg.TimeHours * 60 : 0,
                     BeamGaitting = (cat.Equals("Gatting", StringComparison.OrdinalIgnoreCase) || cat.Equals("Gaitting", StringComparison.OrdinalIgnoreCase) || cat.Contains("Gtg", StringComparison.OrdinalIgnoreCase)) ? kg.TimeHours * 60 : 0,
                     ReedChange = (cat.Contains("Reed", StringComparison.OrdinalIgnoreCase)) ? kg.TimeHours * 60 : 0,
                     Electrical = (cat.Contains("Ele", StringComparison.OrdinalIgnoreCase)) ? kg.TimeHours * 60 : 0,
@@ -51,7 +57,7 @@ namespace PeeVee.API.Controllers
                     Remarks = kg.Remarks,
                     IsManualEntry = true
                 };
-                res.Other = (!new[] { "Knotting", "Ktg", "Gatting", "Gaitting", "Gtg", "Reed", "Ele", "Maint" }.Any(s => cat.Contains(s, StringComparison.OrdinalIgnoreCase))) ? kg.TimeHours * 60 : 0;
+                res.Other = (!isReKnotting && !new[] { "Knotting", "Ktg", "Gatting", "Gaitting", "Gtg", "Reed", "Ele", "Maint" }.Any(s => cat.Contains(s, StringComparison.OrdinalIgnoreCase))) ? kg.TimeHours * 60 : 0;
                 return res;
             });
 
@@ -68,12 +74,13 @@ namespace PeeVee.API.Controllers
                         ReedChange = g.Sum(x => x.ReedChange ?? 0),
                         Electrical = g.Sum(x => x.Electrical ?? 0),
                         Maintenance = g.Sum(x => x.Maintenance ?? 0),
+                        ReKnotting = g.Sum(x => x.ReKnotting ?? 0),
                         Other = g.Sum(x => x.Other ?? 0),
                         Remarks = string.Join("; ", g.Where(x => !string.IsNullOrEmpty(x.Remarks)).Select(x => x.Remarks).Distinct()),
                         IsManualEntry = g.Any(x => x.IsManualEntry)
                     };
                     res.TotalDetention = (res.BeamKnotting ?? 0) + (res.BeamGaitting ?? 0) + (res.ReedChange ?? 0) + 
-                                         (res.Electrical ?? 0) + (res.Maintenance ?? 0) + (res.Other ?? 0);
+                                         (res.Electrical ?? 0) + (res.Maintenance ?? 0) + (res.ReKnotting ?? 0) + (res.Other ?? 0);
                     return res;
                 })
                 .OrderBy(d => d.Date)

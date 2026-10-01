@@ -30,6 +30,31 @@ namespace PeeVee.API.Data
             }
             catch (Exception ex) { Console.WriteLine($"ISO Number table creation error: {ex.Message}"); }
 
+            // 0.1 Ensure DetentionData table has all required columns (e.g. ReKnotting, Maintenance, ReedChange)
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync(@"
+                    IF EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'DetentionData')
+                    BEGIN
+                        IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'DetentionData' AND COLUMN_NAME = 'ReKnotting')
+                        BEGIN
+                            ALTER TABLE [DetentionData] ADD [ReKnotting] DECIMAL(18, 2) NULL;
+                        END
+
+                        IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'DetentionData' AND COLUMN_NAME = 'Maintenance')
+                        BEGIN
+                            ALTER TABLE [DetentionData] ADD [Maintenance] DECIMAL(18, 2) NULL;
+                        END
+
+                        IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'DetentionData' AND COLUMN_NAME = 'ReedChange')
+                        BEGIN
+                            ALTER TABLE [DetentionData] ADD [ReedChange] DECIMAL(18, 2) NULL;
+                        END
+                    END
+                ");
+            }
+            catch (Exception ex) { Console.WriteLine($"DetentionData columns check error: {ex.Message}"); }
+
             // 1. Seed Roles
             try {
                 if (!await context.Roles.AnyAsync(r => r.Name == "Administrator"))
