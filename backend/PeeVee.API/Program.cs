@@ -186,8 +186,17 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<AppDbContext>();
-        
-        // Manual fix for GroupId nullability and missing columns if migrations are failing
+
+        // 1. Automatically apply any pending EF Core migrations on startup (ensures DB & base tables exist first)
+        try {
+            Console.WriteLine("[Database] Checking and applying pending migrations automatically...");
+            await context.Database.MigrateAsync();
+            Console.WriteLine("[Database] Migrations applied successfully.");
+        } catch (Exception migEx) {
+            Console.WriteLine("[Database Migration Warning] " + migEx.Message);
+        }
+
+        // 2. Manual fix for GroupId nullability and missing columns (e.g. TotalCmpx, WarpCmpx, WeftCmpx)
         try {
             await context.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[MajorDetentionEntries]') AND name = N'GroupId') ALTER TABLE [MajorDetentionEntries] ALTER COLUMN [GroupId] INT NULL;");
             
@@ -314,17 +323,7 @@ using (var scope = app.Services.CreateScope())
             Console.WriteLine("Manual schema fix warning: " + ex.Message);
         }
 
-
-        // 1. Automatically apply any pending EF Core migrations on startup
-        try {
-            Console.WriteLine("[Database] Checking and applying pending migrations automatically...");
-            await context.Database.MigrateAsync();
-            Console.WriteLine("[Database] Migrations applied successfully.");
-        } catch (Exception migEx) {
-            Console.WriteLine("[Database Migration Warning] " + migEx.Message);
-        }
-
-        // 2. Automated self-healing schema initialization & seed data
+        // 3. Automated self-healing schema initialization & seed data
         await DbInitializer.Initialize(context);
     }
     catch (Exception ex)
